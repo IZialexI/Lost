@@ -1,0 +1,3 @@
+# JDK del proyecto. El juego necesita Java 22 o superior (API FFM).
+[tools]
+java = "temurin-25"

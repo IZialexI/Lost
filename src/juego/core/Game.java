@@ -1,11 +1,15 @@
 package juego.core;
 
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics2D;
-import java.awt.event.KeyEvent;
 import java.time.Duration;
 
+import juego.input.Action;
+import juego.input.DeviceType;
+import juego.input.Input;
 import juego.input.Keyboard;
+import juego.ui.Glyphs;
 
 /**
  * Corazón del juego: contiene el bucle principal y reparte el trabajo de
@@ -15,7 +19,7 @@ import juego.input.Keyboard;
  *   <li>{@link #render(Graphics2D)}: dibuja el estado actual en pantalla.</li>
  * </ul>
  */
-public class Game implements Runnable {
+public final class Game implements Runnable {
 
     public static final String TITLE = "JUEGO";
     public static final int WIDTH = 1280;
@@ -36,8 +40,10 @@ public class Game implements Runnable {
     private static final long MAX_LAG = NANOS_PER_UPDATE * 5;
 
     private static final Color BACKGROUND = new Color(20, 20, 30);
+    private static final Color TEXT = new Color(235, 235, 235);
 
     private final Keyboard keyboard = new Keyboard();
+    private final Input input = new Input(keyboard);
     private final Window window;
 
     // volatile: se escribe desde el hilo de Swing (al cerrar la ventana) y se
@@ -67,6 +73,10 @@ public class Game implements Runnable {
      */
     @Override
     public void run() {
+        // SDL se arranca aquí y no en el constructor: debe usarse siempre
+        // desde el mismo hilo, y este es el hilo del bucle.
+        input.start();
+
         long previous = System.nanoTime();
         long lag = 0;
 
@@ -84,14 +94,16 @@ public class Game implements Runnable {
             sleep(NANOS_PER_UPDATE - lag);
         }
 
+        input.stop();
         window.close();
     }
 
     /** Avanza la lógica del juego un paso fijo. */
     private void update() {
-        keyboard.poll();
+        input.poll();
 
-        if (keyboard.wasPressed(KeyEvent.VK_ESCAPE)) {
+        // Mientras no haya menús, "Atrás" en la pantalla principal es salir.
+        if (input.wasPressed(Action.BACK)) {
             stop();
         }
     }
@@ -100,6 +112,17 @@ public class Game implements Runnable {
     private void render(Graphics2D g) {
         g.setColor(BACKGROUND);
         g.fillRect(0, 0, WIDTH, HEIGHT);
+
+        // Pantalla de prueba de la entrada: cambia sola al usar otro dispositivo.
+        DeviceType device = input.getActiveDevice();
+        g.setColor(TEXT);
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 28f));
+        g.drawString("Dispositivo: " + device.getLabel(), 40, 60);
+
+        int x = 40;
+        for (Action action : Action.values()) {
+            x += Glyphs.drawPrompt(g, action, device, x, 90, 48) + 40;
+        }
     }
 
     private void sleep(long nanos) {

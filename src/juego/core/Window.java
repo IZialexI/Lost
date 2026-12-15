@@ -3,6 +3,7 @@ package juego.core;
 import java.awt.Canvas;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -80,6 +81,9 @@ public class Window {
         do {
             do {
                 Graphics2D g = (Graphics2D) buffer.getDrawGraphics();
+                // Suaviza los bordes de formas y texto (antialiasing).
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 try {
                     painter.accept(g);
                 } finally {

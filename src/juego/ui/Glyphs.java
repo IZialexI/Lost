@@ -1,0 +1,212 @@
+package juego.ui;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.event.KeyEvent;
+
+import juego.input.Action;
+import juego.input.Button;
+import juego.input.DeviceType;
+
+/**
+ * Dibuja el glifo de una acción según el dispositivo activo: la tecla en el
+ * teclado, o el botón con el aspecto de cada mando (A verde en Xbox, cruz
+ * azul en PlayStation...).
+ * <p>
+ * Se dibujan con formas de Java2D en lugar de imágenes: se ven nítidos a
+ * cualquier tamaño y no dependen de ficheros externos.
+ */
+public final class Glyphs {
+
+    private static final Color BUTTON_FILL = new Color(50, 50, 60);
+    private static final Color BUTTON_TEXT = new Color(235, 235, 235);
+    private static final Color KEY_FILL = new Color(220, 220, 225);
+    private static final Color KEY_TEXT = new Color(30, 30, 35);
+    private static final Color PROMPT_TEXT = new Color(235, 235, 235);
+
+    // Colores de los botones principales en cada marca.
+    private static final Color XBOX_A = new Color(96, 176, 64);
+    private static final Color XBOX_B = new Color(220, 50, 50);
+    private static final Color XBOX_X = new Color(40, 120, 215);
+    private static final Color XBOX_Y = new Color(240, 185, 0);
+    private static final Color PS_CROSS = new Color(125, 175, 230);
+    private static final Color PS_CIRCLE = new Color(240, 90, 90);
+    private static final Color PS_SQUARE = new Color(230, 140, 210);
+    private static final Color PS_TRIANGLE = new Color(60, 210, 180);
+
+    private Glyphs() {
+        // Solo métodos estáticos: no se crean objetos de esta clase.
+    }
+
+    /**
+     * Dibuja el glifo de {@code action} con su esquina superior izquierda en
+     * ({@code x}, {@code y}).
+     *
+     * @param size alto del glifo en píxeles.
+     * @return el ancho dibujado, para poder colocar lo siguiente a su derecha.
+     */
+    public static int draw(Graphics2D g, Action action, DeviceType device, int x, int y, int size) {
+        // Se trabaja sobre una copia del contexto gráfico: así los cambios de
+        // color, fuente o grosor de línea no afectan a quien nos llama.
+        Graphics2D copy = (Graphics2D) g.create();
+        try {
+            if (device == DeviceType.KEYBOARD) {
+                return drawLabel(copy, KeyEvent.getKeyText(action.getKey()), KEY_FILL, KEY_TEXT, x, y, size);
+            }
+            Button button = action.getButton();
+            return switch (button) {
+                case SOUTH, EAST, WEST, NORTH -> drawFaceButton(copy, button, device, x, y, size);
+                case DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT -> drawDpad(copy, button, x, y, size);
+                default -> drawLabel(copy, label(button, device), BUTTON_FILL, BUTTON_TEXT, x, y, size);
+            };
+        } finally {
+            copy.dispose();
+        }
+    }
+
+    /**
+     * Dibuja un aviso completo, glifo y texto: "[A] Confirmar".
+     *
+     * @return el ancho total dibujado.
+     */
+    public static int drawPrompt(Graphics2D g, Action action, DeviceType device, int x, int y, int size) {
+        int glyphWidth = draw(g, action, device, x, y, size);
+        int gap = size / 4;
+
+        Graphics2D copy = (Graphics2D) g.create();
+        try {
+            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, size * 0.5f));
+            int textWidth = copy.getFontMetrics().stringWidth(action.getLabel());
+            drawCenteredText(copy, action.getLabel(), PROMPT_TEXT, x + glyphWidth + gap, y, textWidth, size);
+            return glyphWidth + gap + textWidth;
+        } finally {
+            copy.dispose();
+        }
+    }
+
+    /** Botones principales: círculo con la letra (Xbox) o el símbolo (PlayStation). */
+    private static int drawFaceButton(Graphics2D g, Button button, DeviceType device, int x, int y, int size) {
+        g.setColor(BUTTON_FILL);
+        g.fillOval(x, y, size, size);
+
+        if (device == DeviceType.PLAYSTATION) {
+            drawPlayStationSymbol(g, button, x, y, size);
+        } else {
+            g.setFont(g.getFont().deriveFont(Font.BOLD, size * 0.6f));
+            drawCenteredText(g, xboxLetter(button), xboxColor(button), x, y, size, size);
+        }
+        return size;
+    }
+
+    private static void drawPlayStationSymbol(Graphics2D g, Button button, int x, int y, int size) {
+        // El símbolo ocupa la mitad central del círculo.
+        int margin = size / 4;
+        int left = x + margin;
+        int top = y + margin;
+        int inner = size - 2 * margin;
+
+        g.setStroke(new BasicStroke(size / 12f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        switch (button) {
+            case SOUTH -> {
+                g.setColor(PS_CROSS);
+                g.drawLine(left, top, left + inner, top + inner);
+                g.drawLine(left, top + inner, left + inner, top);
+            }
+            case EAST -> {
+                g.setColor(PS_CIRCLE);
+                g.drawOval(left, top, inner, inner);
+            }
+            case WEST -> {
+                g.setColor(PS_SQUARE);
+                g.drawRect(left, top, inner, inner);
+            }
+            case NORTH -> {
+                g.setColor(PS_TRIANGLE);
+                int[] xs = { x + size / 2, left, left + inner };
+                int[] ys = { top, top + inner, top + inner };
+                g.drawPolygon(xs, ys, 3);
+            }
+            default -> throw new IllegalArgumentException("No es un botón principal: " + button);
+        }
+    }
+
+    private static String xboxLetter(Button button) {
+        return switch (button) {
+            case SOUTH -> "A";
+            case EAST -> "B";
+            case WEST -> "X";
+            case NORTH -> "Y";
+            default -> throw new IllegalArgumentException("No es un botón principal: " + button);
+        };
+    }
+
+    private static Color xboxColor(Button button) {
+        return switch (button) {
+            case SOUTH -> XBOX_A;
+            case EAST -> XBOX_B;
+            case WEST -> XBOX_X;
+            case NORTH -> XBOX_Y;
+            default -> throw new IllegalArgumentException("No es un botón principal: " + button);
+        };
+    }
+
+    /** Cruceta: una cruz con resaltado el brazo de la dirección. */
+    private static int drawDpad(Graphics2D g, Button button, int x, int y, int size) {
+        int arm = size / 3;
+        g.setColor(BUTTON_FILL);
+        g.fillRect(x + arm, y, arm, size); // Brazo vertical.
+        g.fillRect(x, y + arm, size, arm); // Brazo horizontal.
+
+        g.setColor(BUTTON_TEXT);
+        switch (button) {
+            case DPAD_UP -> g.fillRect(x + arm, y, arm, arm);
+            case DPAD_DOWN -> g.fillRect(x + arm, y + 2 * arm, arm, arm);
+            case DPAD_LEFT -> g.fillRect(x, y + arm, arm, arm);
+            case DPAD_RIGHT -> g.fillRect(x + 2 * arm, y + arm, arm, arm);
+            default -> throw new IllegalArgumentException("No es de la cruceta: " + button);
+        }
+        return size;
+    }
+
+    /** Nombre impreso en los botones que no tienen símbolo propio. */
+    private static String label(Button button, DeviceType device) {
+        boolean ps = device == DeviceType.PLAYSTATION;
+        return switch (button) {
+            case LEFT_SHOULDER -> ps ? "L1" : "LB";
+            case RIGHT_SHOULDER -> ps ? "R1" : "RB";
+            case LEFT_TRIGGER -> ps ? "L2" : "LT";
+            case RIGHT_TRIGGER -> ps ? "R2" : "RT";
+            case LEFT_STICK -> ps ? "L3" : "LS";
+            case RIGHT_STICK -> ps ? "R3" : "RS";
+            case BACK -> ps ? "Create" : "View";
+            case START -> ps ? "Options" : "Menu";
+            case GUIDE -> ps ? "PS" : "Xbox";
+            default -> throw new IllegalArgumentException("Tiene glifo propio: " + button);
+        };
+    }
+
+    /** Rectángulo redondeado con texto: teclas y botones con nombre. */
+    private static int drawLabel(Graphics2D g, String text, Color fill, Color textColor, int x, int y, int size) {
+        g.setFont(g.getFont().deriveFont(Font.BOLD, size * 0.45f));
+        // Como mínimo es cuadrado; si el texto es largo ("Intro"), se ensancha.
+        int width = Math.max(size, g.getFontMetrics().stringWidth(text) + size / 2);
+
+        g.setColor(fill);
+        g.fillRoundRect(x, y, width, size, size / 2, size / 2);
+        drawCenteredText(g, text, textColor, x, y, width, size);
+        return width;
+    }
+
+    /** Escribe el texto centrado en el rectángulo dado, con la fuente actual. */
+    private static void drawCenteredText(Graphics2D g, String text, Color color, int x, int y, int width, int height) {
+        FontMetrics metrics = g.getFontMetrics();
+        int textX = x + (width - metrics.stringWidth(text)) / 2;
+        // drawString coloca la línea base, no la parte de arriba del texto.
+        int textY = y + (height - metrics.getHeight()) / 2 + metrics.getAscent();
+        g.setColor(color);
+        g.drawString(text, textX, textY);
+    }
+}

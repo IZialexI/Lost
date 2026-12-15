@@ -59,6 +59,16 @@ public class Keyboard extends KeyAdapter {
         return isValid(keyCode) && current[keyCode] && !previous[keyCode];
     }
 
+    /** ¿Se ha pulsado alguna tecla en este paso? Sirve para saber qué dispositivo se usa. */
+    public boolean anyPressed() {
+        for (int keyCode = 0; keyCode < KEY_COUNT; keyCode++) {
+            if (wasPressed(keyCode)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void set(int keyCode, boolean pressed) {
         if (isValid(keyCode)) {
             live[keyCode] = pressed;

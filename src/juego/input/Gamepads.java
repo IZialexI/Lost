@@ -1,0 +1,121 @@
+package juego.input;
+
+import java.lang.foreign.MemorySegment;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Todos los mandos conectados. Los abre al conectarse, los cierra al
+ * desconectarse y combina su estado.
+ * <p>
+ * El juego es para un jugador, así que da igual con qué mando juegue: un
+ * botón cuenta como pulsado si lo está en cualquiera de ellos.
+ * <p>
+ * Si SDL3 no está disponible, no hay mandos y el juego sigue funcionando con
+ * teclado. Todos los métodos deben llamarse desde el hilo del bucle.
+ */
+final class Gamepads {
+
+    /** Mandos abiertos, por su id en SDL. */
+    private final Map<Integer, Gamepad> connected = new HashMap<>();
+
+    /** {@code null} si SDL3 no ha podido arrancar. */
+    private Sdl sdl;
+
+    void start() {
+        try {
+            sdl = new Sdl();
+        } catch (IllegalStateException e) {
+            System.err.println("Mandos desactivados: " + e.getMessage());
+        }
+    }
+
+    void stop() {
+        if (sdl == null) {
+            return;
+        }
+        connected.values().forEach(gamepad -> gamepad.close(sdl));
+        connected.clear();
+        sdl.close();
+        sdl = null;
+    }
+
+    /**
+     * Atiende las conexiones y desconexiones y lee el estado de cada mando.
+     *
+     * @return el tipo del mando con el que se ha pulsado algo en este paso,
+     *         o vacío si no se ha tocado ninguno.
+     */
+    Optional<DeviceType> poll() {
+        if (sdl == null) {
+            return Optional.empty();
+        }
+        handleEvents();
+
+        DeviceType used = null;
+        for (Gamepad gamepad : connected.values()) {
+            gamepad.poll(sdl);
+            if (gamepad.anyPressed()) {
+                used = gamepad.getType();
+            }
+        }
+        return Optional.ofNullable(used);
+    }
+
+    boolean anyConnected() {
+        return !connected.isEmpty();
+    }
+
+    boolean isDown(Button button) {
+        for (Gamepad gamepad : connected.values()) {
+            if (gamepad.isDown(button)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean wasPressed(Button button) {
+        for (Gamepad gamepad : connected.values()) {
+            if (gamepad.wasPressed(button)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Vacía la cola de eventos de SDL. Solo interesan las conexiones; los
+     * botones se leen directamente con {@link Gamepad#poll}. Al arrancar, SDL
+     * también avisa así de los mandos que ya estaban conectados.
+     */
+    private void handleEvents() {
+        int type;
+        while ((type = sdl.nextEvent()) != 0) {
+            switch (type) {
+                case Sdl.EVENT_GAMEPAD_ADDED -> open(sdl.eventGamepadId());
+                case Sdl.EVENT_GAMEPAD_REMOVED -> close(sdl.eventGamepadId());
+                default -> {
+                    // El resto de eventos no se usa.
+                }
+            }
+        }
+    }
+
+    private void open(int id) {
+        MemorySegment handle = sdl.openGamepad(id);
+        if (handle.equals(MemorySegment.NULL)) {
+            System.err.println("No se pudo abrir el mando: " + sdl.error());
+            return;
+        }
+        connected.put(id, new Gamepad(handle, DeviceType.fromSdl(sdl.gamepadType(handle))));
+    }
+
+    private void close(int id) {
+        Gamepad gamepad = connected.remove(id);
+        if (gamepad != null) {
+            gamepad.close(sdl);
+        }
+    }
+}
