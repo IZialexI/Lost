@@ -35,6 +35,8 @@ import juego.input.PlayerInput;
  * </ul>
  * <b>Combo de ataques</b>: encadenar hasta 3 golpes pulsando atacar a
  * tiempo; el 2.º hace ×1,25 y el 3.º ×1,5.
+ * <b>Parry encadenable</b>: tras un parry, el siguiente ataque puede
+ * encadenarse al instante, sin esperar a que el golpe anterior termine.
  * <b>Barra de poder</b>: se llena golpeando y, mucho más, con parrys y
  * esquivas perfectas. Se gasta en el dash especial y en curarse; la vida no
  * se recupera de ninguna otra forma.
@@ -206,6 +208,8 @@ final class Player extends Entity {
     private int comboStep;
     /** Segundos restantes para encadenar el siguiente golpe del combo. */
     private double comboTimer;
+    /** El ataque que parseó dejó este extra: el siguiente se encadena al instante. */
+    private boolean parryChain;
     /** Multiplicador por la carga del dash especial en curso: de 1 a 2. */
     private double chargeMultiplier;
     /** El dash especial hizo una esquiva perfecta: su daño se duplica. */
@@ -287,9 +291,13 @@ final class Player extends Entity {
                     }
                     if (input.wasPressed(Action.DASH)) {
                         startDash(moveX, moveY); // El dash cancela el ataque.
-                    } else if (input.wasPressed(Action.ATTACK) && stateTime >= HIT_END) {
-                        startAttack(moveX, moveY); // Encadena el siguiente golpe del combo.
+                    } else if (input.wasPressed(Action.ATTACK) && (stateTime >= HIT_END || parryChain)) {
+                        // Encadena el siguiente golpe del combo; el extra del
+                        // parry permite hacerlo sin esperar a HIT_END.
+                        parryChain = false;
+                        startAttack(moveX, moveY);
                     } else if (stateTime >= ATTACK_TIME) {
+                        parryChain = false; // Acabó de forma normal: el extra no pasa.
                         setState(State.NORMAL);
                     }
                 }
@@ -390,6 +398,7 @@ final class Player extends Entity {
         }
         if (state == State.ATTACK && stateTime <= PARRY_WINDOW) {
             gainPower(POWER_PER_PARRY);
+            parryChain = true; // El siguiente ataque puede encadenarse al instante.
             return HitOutcome.PARRIED;
         }
         if (invulnerability > 0 || counterWindow > 0) {
@@ -402,6 +411,7 @@ final class Player extends Entity {
         invulnerability = HURT_INVULNERABILITY;
         comboStep = 0; // El golpe recibido rompe el combo.
         comboTimer = 0;
+        parryChain = false; // Y gasta el extra de encadenado del parry.
         if (state == State.SLIDE) {
             endSlide();
         }
