@@ -35,6 +35,13 @@ final class Sdl {
     static final int GAMEPAD_TYPE_PS4 = 5;
     static final int GAMEPAD_TYPE_PS5 = 6;
 
+    // Ejes de mando (SDL_GamepadAxis). Los sticks van de -32768 a 32767 (en
+    // Y, negativo es arriba) y los gatillos de 0 a 32767.
+    static final int AXIS_LEFT_X = 0;
+    static final int AXIS_LEFT_Y = 1;
+    static final int AXIS_LEFT_TRIGGER = 4;
+    static final int AXIS_RIGHT_TRIGGER = 5;
+
     /** SDL_Event es una unión de 128 bytes; de ella solo leemos dos campos. */
     private static final long EVENT_SIZE = 128;
     private static final long EVENT_TYPE_OFFSET = 0;

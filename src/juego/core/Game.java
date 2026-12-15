@@ -1,15 +1,12 @@
 package juego.core;
 
-import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.time.Duration;
 
 import juego.input.Action;
-import juego.input.DeviceType;
 import juego.input.Input;
 import juego.input.Keyboard;
-import juego.ui.Glyphs;
+import juego.world.World;
 
 /**
  * Corazón del juego: contiene el bucle principal y reparte el trabajo de
@@ -31,6 +28,8 @@ public final class Game implements Runnable {
      */
     private static final int UPDATES_PER_SECOND = 60;
     private static final long NANOS_PER_UPDATE = 1_000_000_000L / UPDATES_PER_SECOND;
+    /** Duración de un paso en segundos: lo que avanza la lógica en cada update. */
+    private static final double SECONDS_PER_UPDATE = 1.0 / UPDATES_PER_SECOND;
 
     /**
      * Retraso máximo que intentamos recuperar. Sin este límite, tras una
@@ -39,12 +38,10 @@ public final class Game implements Runnable {
      */
     private static final long MAX_LAG = NANOS_PER_UPDATE * 5;
 
-    private static final Color BACKGROUND = new Color(20, 20, 30);
-    private static final Color TEXT = new Color(235, 235, 235);
-
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
     private final Window window;
+    private final World world = new World(WIDTH, HEIGHT);
 
     // volatile: se escribe desde el hilo de Swing (al cerrar la ventana) y se
     // lee desde el hilo del bucle. Sin volatile, el bucle podría no enterarse.
@@ -102,27 +99,16 @@ public final class Game implements Runnable {
     private void update() {
         input.poll();
 
-        // Mientras no haya menús, "Atrás" en la pantalla principal es salir.
-        if (input.wasPressed(Action.BACK)) {
+        // Mientras no haya menús, esta acción sale del juego.
+        if (input.wasPressed(Action.EXIT)) {
             stop();
         }
+        world.update(input, SECONDS_PER_UPDATE);
     }
 
     /** Dibuja el estado actual. No debe cambiar nada del juego, solo pintarlo. */
     private void render(Graphics2D g) {
-        g.setColor(BACKGROUND);
-        g.fillRect(0, 0, WIDTH, HEIGHT);
-
-        // Pantalla de prueba de la entrada: cambia sola al usar otro dispositivo.
-        DeviceType device = input.getActiveDevice();
-        g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 28f));
-        g.drawString("Dispositivo: " + device.getLabel(), 40, 60);
-
-        int x = 40;
-        for (Action action : Action.values()) {
-            x += Glyphs.drawPrompt(g, action, device, x, 90, 48) + 40;
-        }
+        world.render(g, input.getActiveDevice());
     }
 
     private void sleep(long nanos) {

@@ -27,8 +27,8 @@ public enum Button {
     DPAD_DOWN(12),
     DPAD_LEFT(13),
     DPAD_RIGHT(14),
-    LEFT_TRIGGER(4, true),
-    RIGHT_TRIGGER(5, true);
+    LEFT_TRIGGER(Sdl.AXIS_LEFT_TRIGGER, true),
+    RIGHT_TRIGGER(Sdl.AXIS_RIGHT_TRIGGER, true);
 
     /** Código en SDL: un SDL_GamepadButton o, si es gatillo, un SDL_GamepadAxis. */
     final int sdlCode;

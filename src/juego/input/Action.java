@@ -9,8 +9,19 @@ import java.awt.event.KeyEvent;
  * en un solo sitio, es lo que permite mostrar siempre el glifo correcto.
  */
 public enum Action {
-    CONFIRM("Confirmar", KeyEvent.VK_ENTER, Button.SOUTH),
-    BACK("Atrás", KeyEvent.VK_ESCAPE, Button.EAST);
+    MOVE_LEFT("Izquierda", KeyEvent.VK_A, Button.DPAD_LEFT),
+    MOVE_RIGHT("Derecha", KeyEvent.VK_D, Button.DPAD_RIGHT),
+    MOVE_UP("Arriba", KeyEvent.VK_W, Button.DPAD_UP),
+    MOVE_DOWN("Abajo", KeyEvent.VK_S, Button.DPAD_DOWN),
+    JUMP("Saltar", KeyEvent.VK_SPACE, Button.SOUTH),
+    // Atacar justo cuando llega un golpe es el parry: no hay botón aparte.
+    ATTACK("Atacar / Parry", KeyEvent.VK_J, Button.WEST),
+    DASH("Dash", KeyEvent.VK_K, Button.EAST),
+    SLIDE("Deslizar", KeyEvent.VK_L, Button.RIGHT_SHOULDER),
+    // Solo sirve tras una esquiva perfecta.
+    THROW("Lanzar", KeyEvent.VK_I, Button.NORTH),
+    // Mientras no haya menú de pausa, salir del juego.
+    EXIT("Salir", KeyEvent.VK_ESCAPE, Button.START);
 
     private final String label;
     private final int key;

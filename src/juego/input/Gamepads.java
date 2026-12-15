@@ -44,7 +44,7 @@ final class Gamepads {
     /**
      * Atiende las conexiones y desconexiones y lee el estado de cada mando.
      *
-     * @return el tipo del mando con el que se ha pulsado algo en este paso,
+     * @return el tipo del mando que se ha usado en este paso,
      *         o vacío si no se ha tocado ninguno.
      */
     Optional<DeviceType> poll() {
@@ -56,7 +56,7 @@ final class Gamepads {
         DeviceType used = null;
         for (Gamepad gamepad : connected.values()) {
             gamepad.poll(sdl);
-            if (gamepad.anyPressed()) {
+            if (gamepad.anyInput()) {
                 used = gamepad.getType();
             }
         }
@@ -83,6 +83,31 @@ final class Gamepads {
             }
         }
         return false;
+    }
+
+    /** Stick izquierdo en X (de -1 a 1) del primer mando que lo esté moviendo. */
+    double stickX() {
+        Gamepad gamepad = movingStick();
+        return gamepad == null ? 0 : gamepad.getStickX();
+    }
+
+    /** Stick izquierdo en Y (de -1 a 1, positivo abajo) del primer mando que lo esté moviendo. */
+    double stickY() {
+        Gamepad gamepad = movingStick();
+        return gamepad == null ? 0 : gamepad.getStickY();
+    }
+
+    /**
+     * Mando cuyo stick se está moviendo. Se toman X e Y del mismo mando:
+     * mezclar ejes de mandos distintos daría direcciones sin sentido.
+     */
+    private Gamepad movingStick() {
+        for (Gamepad gamepad : connected.values()) {
+            if (gamepad.isStickMoved()) {
+                return gamepad;
+            }
+        }
+        return null;
     }
 
     /**

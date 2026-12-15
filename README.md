@@ -9,13 +9,22 @@ Juego 2D en Java hecho a mano con Java2D/Swing, sin motores ni librerías extern
 - **Detalle técnico:** [`docs/DISENO.md`](docs/DISENO.md).
 
 ## Ejecutar
-Requiere JDK 21 o superior.
+Requiere JDK 22 o superior (usa la API FFM para leer los mandos con SDL3).
 
 ```sh
 ./run.sh
 ```
 
-`Esc` o la X de la ventana cierran el juego.
+## Controles
+| Acción | Teclado | Mando (Xbox / PlayStation) |
+|---|---|---|
+| Moverse / dirección del dash | WASD | Stick izquierdo o cruceta |
+| Saltar | Espacio | A / ✕ |
+| Atacar (y parry) | J | X / □ |
+| Dash | K | B / ○ |
+| Deslizarse | L | RB / R1 |
+| Lanzar (tras esquiva perfecta) | I | Y / △ |
+| Salir | Esc | Menu / Options |
 
 ## Estructura
 ```
@@ -24,6 +33,15 @@ src/juego/
 ├── core/
 │   ├── Game.java        Bucle principal (lógica a paso fijo + dibujo)
 │   └── Window.java      Ventana y renderizado activo con doble búfer
-└── input/
-    └── Keyboard.java    Estado del teclado por paso (pulsada / recién pulsada)
+├── input/               Teclado + mandos (SDL3) traducidos a acciones
+├── ui/
+│   └── Glyphs.java      Glifos de teclas y botones según el dispositivo
+└── world/
+    ├── World.java       Escena: escenario, entidades y resolución del combate
+    ├── Entity.java      Cuerpo con física y choques con el escenario
+    ├── Player.java      Personaje (máquina de estados)
+    ├── Enemy.java       Base de enemigos: vida, estamina, aturdimiento, lanzado
+    ├── Brute.java       Enemigo de porra (cuerpo a cuerpo)
+    ├── Gunner.java      Enemigo tirador
+    └── Bullet.java      Bala (se puede devolver con parry)
 ```

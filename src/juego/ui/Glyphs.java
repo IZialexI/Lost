@@ -68,19 +68,22 @@ public final class Glyphs {
     }
 
     /**
-     * Dibuja un aviso completo, glifo y texto: "[A] Confirmar".
+     * Dibuja un aviso completo, glifo y texto: "[A] Saltar".
      *
+     * @param label texto junto al glifo. Suele ser {@link Action#getLabel()},
+     *              pero la misma acción puede significar otra cosa según el
+     *              momento (tras una esquiva perfecta, atacar es "Golpear").
      * @return el ancho total dibujado.
      */
-    public static int drawPrompt(Graphics2D g, Action action, DeviceType device, int x, int y, int size) {
+    public static int drawPrompt(Graphics2D g, Action action, String label, DeviceType device, int x, int y, int size) {
         int glyphWidth = draw(g, action, device, x, y, size);
         int gap = size / 4;
 
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setFont(copy.getFont().deriveFont(Font.PLAIN, size * 0.5f));
-            int textWidth = copy.getFontMetrics().stringWidth(action.getLabel());
-            drawCenteredText(copy, action.getLabel(), PROMPT_TEXT, x + glyphWidth + gap, y, textWidth, size);
+            int textWidth = copy.getFontMetrics().stringWidth(label);
+            drawCenteredText(copy, label, PROMPT_TEXT, x + glyphWidth + gap, y, textWidth, size);
             return glyphWidth + gap + textWidth;
         } finally {
             copy.dispose();

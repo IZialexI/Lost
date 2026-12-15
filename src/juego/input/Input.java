@@ -50,8 +50,27 @@ public class Input {
         return keyboard.wasPressed(action.getKey()) || gamepads.wasPressed(action.getButton());
     }
 
+    /**
+     * Dirección horizontal de movimiento, de -1 (izquierda) a 1 (derecha).
+     * Las teclas y la cruceta dan -1, 0 o 1; el stick, cualquier valor
+     * intermedio. Si se usan a la vez, mandan las teclas y la cruceta.
+     */
+    public double moveX() {
+        return axis(Action.MOVE_LEFT, Action.MOVE_RIGHT, gamepads.stickX());
+    }
+
+    /** Dirección vertical de movimiento, de -1 (arriba) a 1 (abajo). */
+    public double moveY() {
+        return axis(Action.MOVE_UP, Action.MOVE_DOWN, gamepads.stickY());
+    }
+
     /** Dispositivo usado por última vez; decide qué glifos se muestran. */
     public DeviceType getActiveDevice() {
         return activeDevice;
+    }
+
+    private double axis(Action negative, Action positive, double stick) {
+        int digital = (isDown(positive) ? 1 : 0) - (isDown(negative) ? 1 : 0);
+        return digital != 0 ? digital : stick;
     }
 }

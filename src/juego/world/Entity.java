@@ -1,0 +1,97 @@
+package juego.world;
+
+import java.awt.geom.Rectangle2D;
+
+/**
+ * Algo del mundo con cuerpo: una caja que se mueve con velocidad y choca con
+ * el escenario. El jugador y los enemigos heredan de aquí.
+ * <p>
+ * Unidades: píxeles y segundos. La Y crece hacia abajo, como en pantalla.
+ */
+abstract class Entity {
+
+    // Esquina superior izquierda y tamaño de la caja.
+    protected double x;
+    protected double y;
+    protected double width;
+    protected double height;
+
+    protected double vx;
+    protected double vy;
+    protected boolean onGround;
+
+    /** Hacia dónde mira: 1 a la derecha, -1 a la izquierda. */
+    protected int facing = 1;
+
+    /** Crea la entidad con los pies en {@code feetY}, que es lo cómodo al colocarla. */
+    protected Entity(double x, double feetY, double width, double height) {
+        this.x = x;
+        this.y = feetY - height;
+        this.width = width;
+        this.height = height;
+    }
+
+    Rectangle2D.Double bounds() {
+        return new Rectangle2D.Double(x, y, width, height);
+    }
+
+    double centerX() {
+        return x + width / 2;
+    }
+
+    double centerY() {
+        return y + height / 2;
+    }
+
+    /** Distancia entre los centros de las dos entidades. */
+    double distanceTo(Entity other) {
+        return Math.hypot(other.centerX() - centerX(), other.centerY() - centerY());
+    }
+
+    protected void applyGravity(double dt) {
+        vy = Math.min(vy + World.GRAVITY * dt, World.MAX_FALL_SPEED);
+    }
+
+    /**
+     * Avanza según la velocidad y resuelve los choques con el escenario.
+     * <p>
+     * Se mueve primero en X y luego en Y, cada eje por separado: así se sabe
+     * en qué dirección se ha chocado y se puede, por ejemplo, deslizar pegado
+     * a una pared mientras se cae.
+     *
+     * @return si ha chocado con algo en cualquiera de los dos ejes.
+     */
+    protected boolean move(World world, double dt) {
+        boolean collided = false;
+
+        x += vx * dt;
+        for (Rectangle2D.Double solid : world.getSolids()) {
+            if (vx != 0 && solid.intersects(x, y, width, height)) {
+                x = vx > 0 ? solid.x - width : solid.x + solid.width;
+                vx = 0;
+                collided = true;
+            }
+        }
+
+        onGround = false;
+        y += vy * dt;
+        for (Rectangle2D.Double solid : world.getSolids()) {
+            if (vy != 0 && solid.intersects(x, y, width, height)) {
+                if (vy > 0) {
+                    y = solid.y - height;
+                    onGround = true;
+                } else {
+                    y = solid.y + solid.height; // Cabezazo contra un techo.
+                }
+                vy = 0;
+                collided = true;
+            }
+        }
+        return collided;
+    }
+
+    /** Acerca {@code value} a {@code target} como mucho {@code step}, sin pasarse. */
+    protected static double approach(double value, double target, double step) {
+        return value < target ? Math.min(value + step, target) : Math.max(value - step, target);
+    }
+}

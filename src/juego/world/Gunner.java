@@ -1,0 +1,145 @@
+package juego.world;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+
+/**
+ * Enemigo a distancia. Mantiene las distancias con el jugador, apunta y
+ * dispara una bala.
+ * <p>
+ * Mientras apunta se ve una línea hacia el jugador que lo sigue; justo antes
+ * de disparar la línea se fija y se vuelve más gruesa. Ese último instante es
+ * la señal para hacer parry, dash o deslizarse por debajo.
+ */
+final class Gunner extends Enemy {
+
+    private static final double WIDTH = 40;
+    private static final double HEIGHT = 62;
+    private static final int MAX_HEALTH = 4;
+    private static final double SPEED = 120;
+
+    /** Distancia que intenta mantener con el jugador. */
+    private static final double MIN_DISTANCE = 280;
+    private static final double MAX_DISTANCE = 520;
+    /** Si lleva este tiempo sin colocarse bien (acorralado), dispara igualmente. */
+    private static final double MAX_REPOSITION_TIME = 1.2;
+
+    private static final double AIM_TIME = 0.8;
+    /** Último tramo del apuntado en el que la dirección ya no cambia. */
+    private static final double AIM_LOCK_TIME = 0.25;
+    private static final double COOLDOWN_TIME = 1.2;
+    private static final double BULLET_SPEED = 560;
+    /** Altura de la boca del arma desde la parte de arriba del cuerpo. */
+    private static final double MUZZLE_HEIGHT = 22;
+
+    private static final Color BODY = new Color(130, 70, 170);
+    private static final Color GUN = new Color(60, 60, 70);
+    private static final Color AIM = new Color(255, 60, 60, 110);
+    private static final Color AIM_LOCKED = new Color(255, 60, 60, 220);
+
+    private enum Phase { REPOSITION, AIM, COOLDOWN }
+
+    private Phase phase = Phase.REPOSITION;
+    private double phaseTime;
+    private double aimX;
+    private double aimY;
+
+    Gunner(double x, double feetY) {
+        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH);
+    }
+
+    @Override
+    protected void think(World world, double dt) {
+        phaseTime += dt;
+        Player player = world.getPlayer();
+
+        switch (phase) {
+            case REPOSITION -> {
+                double dx = player.centerX() - centerX();
+                facing = dx >= 0 ? 1 : -1;
+                double distance = Math.abs(dx);
+
+                if (!player.isAlive()) {
+                    vx = 0;
+                } else if (distance < MIN_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
+                    vx = -facing * SPEED; // Se aleja.
+                } else if (distance > MAX_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
+                    vx = facing * SPEED; // Se acerca.
+                } else {
+                    vx = 0;
+                    setPhase(Phase.AIM);
+                }
+            }
+            case AIM -> {
+                if (phaseTime < AIM_TIME - AIM_LOCK_TIME) {
+                    aimX = player.centerX();
+                    aimY = player.chestY();
+                    facing = aimX >= centerX() ? 1 : -1;
+                }
+                if (phaseTime >= AIM_TIME) {
+                    fire(world);
+                    setPhase(Phase.COOLDOWN);
+                }
+            }
+            case COOLDOWN -> {
+                if (phaseTime >= COOLDOWN_TIME) {
+                    setPhase(Phase.REPOSITION);
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void cancelAttack() {
+        setPhase(Phase.COOLDOWN);
+    }
+
+    @Override
+    protected boolean isAttacking() {
+        return phase == Phase.AIM;
+    }
+
+    @Override
+    protected void renderBody(Graphics2D g, Color tint) {
+        g.setColor(tint != null ? tint : BODY);
+        g.fillRect((int) x, (int) y, (int) width, (int) height);
+
+        g.setColor(Color.BLACK);
+        int eyeX = (int) (facing > 0 ? x + width - 14 : x + 6);
+        g.fillRect(eyeX, (int) y + 10, 8, 8);
+
+        g.setColor(GUN);
+        g.fillRect((int) (facing > 0 ? muzzleX() - 22 : muzzleX()), (int) (muzzleY() - 4), 22, 8);
+
+        if (phase == Phase.AIM) {
+            boolean locked = phaseTime >= AIM_TIME - AIM_LOCK_TIME;
+            g.setColor(locked ? AIM_LOCKED : AIM);
+            g.setStroke(new BasicStroke(locked ? 3 : 1));
+            g.drawLine((int) muzzleX(), (int) muzzleY(), (int) aimX, (int) aimY);
+        }
+    }
+
+    private void fire(World world) {
+        double dx = aimX - muzzleX();
+        double dy = aimY - muzzleY();
+        double length = Math.hypot(dx, dy);
+        if (length == 0) {
+            return;
+        }
+        world.addBullet(new Bullet(muzzleX(), muzzleY(), dx / length * BULLET_SPEED, dy / length * BULLET_SPEED, this));
+    }
+
+    private double muzzleX() {
+        return facing > 0 ? x + width + 18 : x - 18;
+    }
+
+    private double muzzleY() {
+        return y + MUZZLE_HEIGHT;
+    }
+
+    private void setPhase(Phase next) {
+        phase = next;
+        phaseTime = 0;
+    }
+}

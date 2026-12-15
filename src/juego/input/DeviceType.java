@@ -5,19 +5,9 @@ package juego.input;
  * muestran en pantalla.
  */
 public enum DeviceType {
-    KEYBOARD("Teclado"),
-    XBOX("Xbox"),
-    PLAYSTATION("PlayStation");
-
-    private final String label;
-
-    DeviceType(String label) {
-        this.label = label;
-    }
-
-    public String getLabel() {
-        return label;
-    }
+    KEYBOARD,
+    XBOX,
+    PLAYSTATION;
 
     /**
      * Traduce el modelo de mando que da SDL. Todo lo que no es PlayStation
