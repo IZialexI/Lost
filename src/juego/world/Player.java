@@ -7,7 +7,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import juego.input.Action;
-import juego.input.Input;
+import juego.input.PlayerInput;
 
 /**
  * El personaje del jugador.
@@ -228,7 +228,7 @@ final class Player extends Entity {
         super(x, feetY, WIDTH, HEIGHT);
     }
 
-    void update(Input input, World world, double dt) {
+    void update(PlayerInput input, World world, double dt) {
         stateTime += dt;
         invulnerability -= dt;
         healFlash -= dt;
@@ -602,7 +602,7 @@ final class Player extends Entity {
         }
     }
 
-    private void startActions(Input input, double moveX, double moveY) {
+    private void startActions(PlayerInput input, double moveX, double moveY) {
         if (jumpBuffer > 0 && coyoteTimer > 0) {
             jump();
         } else if (input.wasPressed(Action.DASH)) {
@@ -808,7 +808,7 @@ final class Player extends Entity {
      *
      * @return si se ha hecho alguno.
      */
-    private boolean tryCounter(Input input, double moveX, double moveY) {
+    private boolean tryCounter(PlayerInput input, double moveX, double moveY) {
         Enemy target = counterTarget;
         if (input.wasPressed(Action.ATTACK)) {
             leaveCurrentState();

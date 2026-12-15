@@ -1,27 +1,36 @@
 package juego.input;
 
 import java.lang.foreign.MemorySegment;
-import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Todos los mandos conectados. Los abre al conectarse, los cierra al
  * desconectarse y combina su estado.
  * <p>
- * El juego es para un jugador, así que da igual con qué mando juegue: un
- * botón cuenta como pulsado si lo está en cualquiera de ellos.
+ * Se conservan en orden de conexión: el primero es el del jugador 1 (junto
+ * al teclado) y los siguientes son los mandos drop-in de los demás jugadores.
  * <p>
  * Si SDL3 no está disponible, no hay mandos y el juego sigue funcionando con
  * teclado. Todos los métodos deben llamarse desde el hilo del bucle.
  */
 final class Gamepads {
 
-    /** Mandos abiertos, por su id en SDL. */
-    private final Map<Integer, Gamepad> connected = new HashMap<>();
+    /**
+     * Mandos abiertos por su id en SDL. {@code LinkedHashMap} para no perder
+     * el orden de conexión: de él sale qué mando es de cada jugador.
+     */
+    private final Map<Integer, Gamepad> connected = new LinkedHashMap<>();
 
     /** {@code null} si SDL3 no ha podido arrancar. */
     private Sdl sdl;
+
+    /** Avisa cuando un mando se desconecta, para soltar la entrada que lo usaba. */
+    private Consumer<Gamepad> onDisconnect = gamepad -> {
+    };
 
     void start() {
         try {
@@ -35,10 +44,29 @@ final class Gamepads {
         if (sdl == null) {
             return;
         }
-        connected.values().forEach(gamepad -> gamepad.close(sdl));
+        for (Gamepad gamepad : connected.values()) {
+            gamepad.close(sdl);
+        }
         connected.clear();
         sdl.close();
         sdl = null;
+    }
+
+    /** Cambia el aviso de desconexión (lo usa quien ligó una entrada a un mando). */
+    void setOnDisconnect(Consumer<Gamepad> listener) {
+        onDisconnect = listener;
+    }
+
+    /**
+     * El mando que ocupa la posición {@code index} en el orden de conexión
+     * (0 es el del jugador 1), o {@code null} si no hay tantos conectados.
+     */
+    Gamepad gamepadAt(int index) {
+        Iterator<Gamepad> it = connected.values().iterator();
+        for (int i = 0; i < index && it.hasNext(); i++) {
+            it.next();
+        }
+        return it.hasNext() ? it.next() : null;
     }
 
     /**
@@ -141,6 +169,7 @@ final class Gamepads {
         Gamepad gamepad = connected.remove(id);
         if (gamepad != null) {
             gamepad.close(sdl);
+            onDisconnect.accept(gamepad);
         }
     }
 }

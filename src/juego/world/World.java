@@ -10,7 +10,7 @@ import java.util.List;
 
 import juego.input.Action;
 import juego.input.DeviceType;
-import juego.input.Input;
+import juego.input.PlayerInput;
 import juego.ui.Glyphs;
 
 /**
@@ -86,7 +86,7 @@ public final class World {
         restart();
     }
 
-    public void update(Input input, double dt) {
+    public void update(PlayerInput input, double dt) {
         clock += dt;
         player.update(input, this, dt);
         resolveShockwave();

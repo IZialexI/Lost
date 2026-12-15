@@ -6,8 +6,12 @@ package juego.input;
  * La lógica pregunta por acciones ("¿se ha pulsado CONFIRM?"), nunca por
  * teclas o botones concretos. Así todo funciona igual con cualquier
  * dispositivo y se sabe qué glifo mostrar para cada acción.
+ * <p>
+ * Es la entrada del jugador 1 (teclado + cualquier mando) y por eso sirve
+ * como {@link PlayerInput}: el mundo no necesita saber de qué dispositivo
+ * viene, solo que hay un jugador.
  */
-public class Input {
+public class Input implements PlayerInput {
 
     private final Keyboard keyboard;
     private final Gamepads gamepads = new Gamepads();
@@ -41,11 +45,13 @@ public class Input {
     }
 
     /** ¿Se mantiene la acción? Útil para acciones continuas, como andar. */
+    @Override
     public boolean isDown(Action action) {
         return keyboard.isDown(action.getKey()) || gamepads.isDown(action.getButton());
     }
 
     /** ¿Se ha hecho la acción justo en este paso? Útil para acciones únicas, como saltar. */
+    @Override
     public boolean wasPressed(Action action) {
         return keyboard.wasPressed(action.getKey()) || gamepads.wasPressed(action.getButton());
     }
@@ -55,11 +61,13 @@ public class Input {
      * Las teclas y la cruceta dan -1, 0 o 1; el stick, cualquier valor
      * intermedio. Si se usan a la vez, mandan las teclas y la cruceta.
      */
+    @Override
     public double moveX() {
         return axis(Action.MOVE_LEFT, Action.MOVE_RIGHT, gamepads.stickX());
     }
 
     /** Dirección vertical de movimiento, de -1 (arriba) a 1 (abajo). */
+    @Override
     public double moveY() {
         return axis(Action.MOVE_UP, Action.MOVE_DOWN, gamepads.stickY());
     }
