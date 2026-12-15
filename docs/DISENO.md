@@ -11,8 +11,10 @@ La sesión vive en una máquina de estados (menú → partida → fin) y la
 partida sobrevive por rondas hasta que caen todos los jugadores.
 
 ### Jugador (`world/Player`)
-- **Andar** (250 px/s) y **correr** (420 px/s): correr se activa con un toque
-  (hundir el stick / Mayús) y dura hasta que se deja de avanzar.
+- **Andar** (250 px/s) y **correr** (420 px/s): correr = **mantener el botón
+  de dash** (teclado `K` / mando `B`); al soltarlo, se anda. Una pulsación
+  dispara el dash y, si el botón queda mantenido al acabar (o cancelar) el
+  dash, se corre desde ese momento.
 - **Salto** con altura variable (soltar pronto = salto corto), *coyote time*
   (0,08 s) y salto adelantado (0,1 s). Manteniendo **abajo en el aire, cae más
   rápido** (gravedad ×2,5).
@@ -23,6 +25,11 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   vuelve a estar disponible al instante** (cooldown a 0, también en el aire):
   se puede dashar encadenado para huir rápido o para encadenar otra esquiva
   perfecta.
+  - **Canceles**: **atacar** y el **especial** cortan el dash y el dash
+    especial al instante: el ataque sale con su combo e impulsillo, y la
+    especial con barra pasa a carga (sin barra, el dash termina). **Saltar**
+    cancela el deslizamiento y el dash **en tierra** (en el aire, el dash no
+    se cancela): el salto arrastra `vx` tal cual, sin recortes.
   - **Abajo en diagonal = deslizamiento** (0,42 s): el cuerpo baja a menos de
     la mitad y pasa por debajo de las balas. En el aire, se desliza si el dash
     toca el suelo. Se puede saltar desde él conservando la velocidad.
@@ -208,3 +215,4 @@ _Pendiente._
 - 15/12/2026 — Dash especial (cargar y soltar: atraviesa hiriente, devuelve balas, onda SPECIAL más ancha y fuerte, deslizamiento dañino, flota al cargar), curación canalizada de 1 s que se interrumpe y pierde la barra, cooldowns con iconos bajo la barra de poder (onda 5 s, cura 8 s), cámara lenta 0,5 s solo en esquiva perfecta, empuje ×2 tras esquiva perfecta, empujones escalados por tamaño, impulsillo en el ataque normal, poder más difícil de conseguir (+6/+14/+18).
 - 15/12/2026 — Balas más rápidas (560 → 850 px/s), dash encadenable tras esquiva perfecta (cooldown a 0), ráfaga de 3 balas del tirador, combo de 3 porrazos del bruto (parry lo corta) y combo de 3 golpes del jugador (×1,25 y ×1,5).
 - 15/12/2026 — Tanda demo: capa de entrada por jugador (`PlayerInput`; `Input` para el jugador 1, `GamepadInput` para el 2), máquina de estados con menú de entrada y pantalla de fin, supervivencia por rondas (tope de 8) con récord persistente en `~/.local/share/juego/record` (`RecordStore`), coop drop-in (jugador 2 naranja; enemigos ×1,5 como estado `buffed`, retroactivo; apuntan al jugador vivo más cercano; fin solo con todos muertos) y parry encadenable.
+- 15/12/2026 — Correr ahora es **mantener el botón de dash** (fuera la acción RUN, el toque de Mayús/L3); canceles: atacar o el especial cortan el dash y el dash especial al instante (el ataque sale con su combo; la especial pasa a carga si hay barra, si no el dash termina) y **saltar cancela el deslizamiento y el dash en tierra** conservando `vx` sin recorte (el dash en el aire no se cancela).
