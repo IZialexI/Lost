@@ -6,9 +6,9 @@ Documento de diseño detallado. El resumen vive en Outline (Proyectos → JUEGO)
 _Pendiente._
 
 ## Mecánicas
-Vista lateral, combate de reflejos. Por ahora todo se prueba en una arena del
-tamaño de la pantalla: los enemigos reaparecen al acabar con ellos y, si el
-jugador muere, se reinicia.
+Vista lateral, combate de reflejos en una arena del tamaño de la pantalla.
+La sesión vive en una máquina de estados (menú → partida → fin) y la
+partida sobrevive por rondas hasta que caen todos los jugadores.
 
 ### Jugador (`world/Player`)
 - **Andar** (250 px/s) y **correr** (420 px/s): correr se activa con un toque
@@ -38,6 +38,12 @@ jugador muere, se reinicia.
   - **Combo de 3 golpes**: encadenando atacar (desde que el golpe anterior
     ya dio, y hasta 0,5 s después de acabar) el 2.º golpe hace ×1,25 y el
     3.º ×1,5; el 4.º vuelve a ×1. Recibir un golpe rompe el combo.
+  - **Parry encadenable**: tras un parry, el siguiente ataque puede
+    encadenarse al instante, saltándose la espera del `HIT_END` (igual que
+    el dash tras esquiva perfecta). La ventana de parry se aplica a cada
+    ataque encadenado, así que se puede parsear en cadena. El extra se
+    consume al encadenar y se limpia si se recibe un golpe o el ataque
+    acaba de forma normal.
 - **Dash especial** (mantener el botón de especial y soltar): gasta 25 de
   poder y sale un dash al doble de recorrido (~420 px) que **atraviesa
   enemigos hirientes** (el doble que uno normal; cargado hasta 1 s, el
@@ -96,6 +102,39 @@ no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
   (×2 durante 1 s real). Los empujes escalan con el tamaño del enemigo: el
   bruto, casi la mitad que el tirador.
 
+### Menú y máquina de estados
+El juego arranca en un menú de entrada (título «JUEGO», opciones
+«Jugar»/«Salir»), navegable con teclado (W/S o flechas + Enter/Espacio)
+y con cualquier mando conectado (cruceta/stick + A o X para confirmar;
+START sale). Los glifos se dibujan según el dispositivo activo (`Glyphs`).
+Al caer **todos** los jugadores se muestra la pantalla de fin («Rondas
+sobrevividas: N», «Récord: M» y «Otra vez»/«Menú», con la misma navegación).
+Cada partida empieza con un `World` nuevo; jugando, ESC vuelve al menú y
+desde el menú se sale.
+
+### Supervivencia por rondas y récord
+- Ronda 1: 1 bruto + 1 tirador. Cada ronda siguiente añade un enemigo más
+  (mezcla de los dos tipos) hasta un tope de 8 por oleada.
+- Oleada caída → pasada corta de 1,5 s → siguiente ronda. El HUD muestra
+  «Ronda N».
+- **Récord persistente**: entero en `~/.local/share/juego/record`
+  (`core/RecordStore`, con la ruta inyectable para poder probarlo en un
+  directorio temporal). Se carga al arrancar, se actualiza al morir si la
+  ronda alcanzada supera el récord y se muestra en el menú y en la
+  pantalla de fin.
+
+### Coop drop-in
+- Estando en partida, un SEGUNDO mando conectado mete al jugador 2 con
+  cualquier botón de cara (A/B/X/Y): mismo personaje en naranja, con su
+  propia vida/estamina/poder y controlado por su mando vía `GamepadInput`
+  (si el mando se desconecta, ese jugador deja de responder: no revienta).
+- Al entrar, TODOS los enemigos pasan a ×1,5 de daño, vida y estamina como
+  estado del enemigo (`buffed` en `Enemy`): retroactivo a los existentes
+  (escalando lo que tienen, sin curar de más) y a los que nazcan después.
+- Los enemigos apuntan y atacan al jugador vivo más cercano; `World` lleva
+  una lista de jugadores, con el HUD apilado por jugador. GAMEOVER solo
+  cuando todos los jugadores están muertos.
+
 ### Enemigos
 - **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
   (0,5 s de aviso parpadeando en naranja) y golpea (2 de daño). Si el jugador
@@ -153,6 +192,12 @@ _Pendiente._
 - Stick izquierdo con zona muerta circular (25 %) y recorrido reescalado.
 - Glifos dibujados con Java2D según el último dispositivo usado (teclado, Xbox
   o PlayStation).
+- Capa de entrada por jugador (`input/PlayerInput`): el mundo y el personaje
+  solo piden una entrada, sin saber de qué dispositivo viene. El jugador 1
+  usa teclado + mandos (`Input`, que implementa la interfaz) y el jugador 2
+  su mando concreto (`GamepadInput`). `Gamepads` conserva el orden de
+  conexión (el primero es el del jugador 1), da el mando de cada posición y
+  avisa de las desconexiones.
 
 ## Registro de cambios
 - 15/12/2026 — Repositorio creado con nombre provisional.
@@ -162,3 +207,4 @@ _Pendiente._
 - 15/12/2026 — Estamina como escudo (25 % del daño a la vida), resistencia por enemigo, caída rápida, onda expansiva, barra de poder (ataque fuerte cargable y cura), deslizamiento con dash abajo en diagonal, dash en el sitio y más rápido, ataques en cualquier dirección, andar/correr.
 - 15/12/2026 — Dash especial (cargar y soltar: atraviesa hiriente, devuelve balas, onda SPECIAL más ancha y fuerte, deslizamiento dañino, flota al cargar), curación canalizada de 1 s que se interrumpe y pierde la barra, cooldowns con iconos bajo la barra de poder (onda 5 s, cura 8 s), cámara lenta 0,5 s solo en esquiva perfecta, empuje ×2 tras esquiva perfecta, empujones escalados por tamaño, impulsillo en el ataque normal, poder más difícil de conseguir (+6/+14/+18).
 - 15/12/2026 — Balas más rápidas (560 → 850 px/s), dash encadenable tras esquiva perfecta (cooldown a 0), ráfaga de 3 balas del tirador, combo de 3 porrazos del bruto (parry lo corta) y combo de 3 golpes del jugador (×1,25 y ×1,5).
+- 15/12/2026 — Tanda demo: capa de entrada por jugador (`PlayerInput`; `Input` para el jugador 1, `GamepadInput` para el 2), máquina de estados con menú de entrada y pantalla de fin, supervivencia por rondas (tope de 8) con récord persistente en `~/.local/share/juego/record` (`RecordStore`), coop drop-in (jugador 2 naranja; enemigos ×1,5 como estado `buffed`, retroactivo; apuntan al jugador vivo más cercano; fin solo con todos muertos) y parry encadenable.
