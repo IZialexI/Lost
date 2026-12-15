@@ -281,11 +281,13 @@ public final class World {
                     case PERFECT_DODGE -> {
                         enemy.attackResolved();
                         popup("¡ESQUIVA PERFECTA!", player);
+                        enemy.dashedThrough(player, true);
                     }
                     case HIT -> enemy.attackResolved();
                     case AVOIDED -> {
                         // Se esquiva solo mientras dura el dash: si el golpe sigue
                         // activo cuando acaba, aún puede dar.
+                        enemy.dashedThrough(player, false);
                     }
                 }
             }
@@ -336,6 +338,12 @@ public final class World {
                 continue;
             }
             for (Enemy enemy : enemies) {
+                if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && enemy.blocksPlayerAttack(player)) {
+                    // El enemigo le hace parry: el golpe no cuenta y el jugador se queda sin atacar un rato.
+                    player.attackParried();
+                    popup("PARRY", enemy);
+                    break;
+                }
                 if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
                     boolean wasBroken = enemy.isBroken();
                     enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
@@ -490,7 +498,8 @@ public final class World {
 
     /**
      * Lanza la oleada de la ronda actual: 1 bruto + 1 tirador en la 1 y un
-     * enemigo más por ronda (mezcla de los dos tipos), hasta el tope.
+     * enemigo más por ronda (mezcla de tipos; desde la 2, uno de cada tres es
+     * espadachín), hasta el tope.
      * Se reparten por la derecha de la arena para no aparecer encima del
      * jugador.
      */
@@ -502,7 +511,12 @@ public final class World {
         for (int i = 0; i < count; i++) {
             double x = count == 1 ? right : left + (right - left) * i / (count - 1);
             // Alternando tipos: la ronda 1 queda como 1 bruto + 1 tirador.
-            Enemy enemy = i % 2 == 0 ? new Brute(x, floorY) : new Gunner(x, floorY);
+            Enemy enemy;
+            if (round >= 2 && i % 3 == 2) {
+                enemy = new Swordsman(x, floorY); // Desde la ronda 2, uno de cada tres.
+            } else {
+                enemy = i % 2 == 0 ? new Brute(x, floorY) : new Gunner(x, floorY);
+            }
             if (coop) {
                 enemy.applyCoopBuff(); // Con el jugador 2 dentro, la oleada nace reforzada.
             }

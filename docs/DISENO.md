@@ -165,7 +165,8 @@ desde el menú se sale.
 
 ### Supervivencia por rondas y récord
 - Ronda 1: 1 bruto + 1 tirador. Cada ronda siguiente añade un enemigo más
-  (mezcla de los dos tipos) hasta un tope de 8 por oleada.
+  (mezcla de tipos; desde la ronda 2, uno de cada tres es espadachín) hasta
+  un tope de 8 por oleada.
 - Oleada caída → pasada corta de 1,5 s → siguiente ronda. El HUD muestra
   «Ronda N».
 - **Récord persistente**: entero en `~/.local/share/juego/record`
@@ -196,6 +197,29 @@ desde el menú se sale.
   y suelta una **ráfaga de 3 balas** (una cada 0,18 s, todas hacia el mismo
   punto fijado; 1 de daño cada una, 1150 px/s). Apunta a la altura del pecho,
   por eso el deslizamiento la esquiva.
+- **Espadachín** (`world/Swordsman`, 7 de vida, 44×70, estamina ×1,0): más
+  vida que el tirador y menos que el bruto, y más alcance que el bruto
+  (**120 px**). **Combo de 3 tajos** rápidos: preparación de 0,35 s el primero
+  y 0,16 s entre tajos (parpadeo naranja como el bruto), tajo de 0,08 s y
+  0,4 s de recuperación; **1 de daño** por tajo (bruto 2). Un parry corta el
+  combo.
+  - **Dash**: cada 3–4 s, si el jugador está a 200–600 px, **se ilumina 0,4 s**
+    (cian con borde blanco, distinto del aviso naranja de los tajos) y se
+    lanza hacia él a 1100 px/s durante 0,3 s; hace 1 de daño al tocarle.
+  - **Parry al jugador**: si un ataque normal del jugador le va a dar de
+    frente y no está atacando, dashando, aturdido ni roto, y su parry (1,5 s
+    de recarga) está listo, el golpe no le hace nada (destello blanco) y el
+    jugador queda **0,25 s sin poder atacar** (`attackLock`: ni atacar ni, por
+    tanto, parryar; el personaje parpadea en gris). El golpe y el combo en
+    curso se cortan.
+  - **Durante su dash**: el parry del jugador le hace inmune a ese dash, pero
+    no le afecta a él (ni aturdido ni estamina) ni da poder al jugador. Si el
+    jugador dasha en la **misma dirección** y se solapan, el espadachín se
+    queda **aturdido 0,25 s** y su dash termina; si ese dash del jugador es
+    una **esquiva perfecta**, pierde además un 25 % de su estamina máxima. En
+    dirección contraria solo se le esquiva.
+  - Aparece desde la **ronda 2**, uno de cada tres enemigos de la oleada; el
+    buff del coop le aplica igual.
 - Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
   velocidad de golpe, se acercan a la que quieren andar. El empujón se
   multiplica por un factor que sale de su área (`pushScale`): cuanto más
@@ -263,3 +287,4 @@ _Pendiente._
 - 16/12/2026 — Caída rápida con margen de 0,20 s (`FAST_FALL_DELAY`): el contador solo corre en el aire con abajo pulsado y se reinicia al soltar o tocar suelo; arregla el salto desde el deslizamiento, que se clavaba al suelo por seguir con abajo pulsado.
 - 16/12/2026 — Fase A (tanda 6): salto desde el deslizamiento con impulso (`SLIDE_JUMP_SPEED` 1000) e inercia en el aire (`AIR_DRAG` 700); paredes visibles dentro de la pantalla y techo invisible; estado `WALL` (pegarse, correr por la pared, recarga del dash, salto de pared en tres direcciones con margen de 0,1 s, ataques y dash espejados hacia fuera, dash que se pega al chocar); el tirador reposiciona si está contra la pared.
 - 16/12/2026 — Fase B1 (tanda 6): balas del tirador a 1150 px/s; rebote de la esquiva perfecta más alto (1250) y con empujón horizontal (600); combo del jugador más lento (encadenado desde 0,24 s, golpes 2.º y 3.º de 0,38 s) con el 3.er golpe empujando ×3; ventana de parry de 0,15 a 0,10 s.
+- 16/12/2026 — Fase B2 (tanda 6): nuevo enemigo, el espadachín (`Swordsman`): 7 de vida, espada de 120 px, combo de 3 tajos rápidos de 1 de daño, dash con aviso luminoso de 0,4 s, parry al jugador (`attackLock` de 0,25 s en `Player`), inmunidad sin efecto al parry en su dash, aturdimiento de 0,25 s si el jugador dasha en su misma dirección (−25 % de estamina extra con esquiva perfecta) y aparición desde la ronda 2.

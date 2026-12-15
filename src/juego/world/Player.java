@@ -132,6 +132,12 @@ final class Player extends Entity {
     private static final double LUNGE_SPEED = 260;
     private static final double LUNGE_TIME = 0.1;
 
+    /**
+     * Tiempo sin poder atacar (ni, por tanto, hacer parry) tras recibir el
+     * parry del espadachín.
+     */
+    private static final double ATTACK_LOCK_TIME = 0.25;
+
     // Dash especial (ataque fuerte: cargar y soltar).
     private static final double SPECIAL_DAMAGE = ATTACK_DAMAGE * 2;
     private static final double SPECIAL_STAMINA_LOSS = ATTACK_STAMINA_LOSS * 2;
@@ -213,6 +219,8 @@ final class Player extends Entity {
     private static final Color PARRY_COLOR = new Color(255, 255, 255);
     private static final Color SPECIAL_COLOR = new Color(255, 200, 60);
     private static final Color HEAL_COLOR = new Color(90, 230, 120);
+    /** El personaje parpadea en este gris mientras tiene el ataque bloqueado. */
+    private static final Color LOCKED_COLOR = new Color(130, 130, 140);
     private static final Color ATTACK_COLOR = new Color(255, 255, 255, 170);
 
     private enum State { NORMAL, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HEAL, DEAD }
@@ -227,6 +235,8 @@ final class Player extends Entity {
     private double power;
     private double invulnerability;
     private double healFlash;
+    /** Segundos que le quedan sin poder atacar; ver {@link #attackParried()}. */
+    private double attackLock;
 
     private double coyoteTimer;
     private double jumpBuffer;
@@ -292,6 +302,7 @@ final class Player extends Entity {
         stateTime += dt;
         invulnerability -= dt;
         healFlash -= dt;
+        attackLock -= dt;
         coyoteTimer -= dt;
         wallCoyoteTimer -= dt;
         jumpBuffer -= dt;
@@ -350,7 +361,7 @@ final class Player extends Entity {
                     }
                     if (input.wasPressed(Action.DASH)) {
                         startDash(moveX, moveY); // El dash cancela el ataque.
-                    } else if (input.wasPressed(Action.ATTACK) && (stateTime >= COMBO_CHAIN_MIN || parryChain)) {
+                    } else if (attackPressed(input) && (stateTime >= COMBO_CHAIN_MIN || parryChain)) {
                         // Encadena el siguiente golpe del combo; el extra del
                         // parry permite hacerlo sin esperar a HIT_END.
                         parryChain = false;
@@ -374,7 +385,7 @@ final class Player extends Entity {
                 }
                 case SPECIAL_DASH -> {
                     // Los mismos canceles que en el dash normal.
-                    if (input.wasPressed(Action.ATTACK)) {
+                    if (attackPressed(input)) {
                         cancelSpecialDash();
                         startAttack(moveX, moveY);
                     } else if (input.wasPressed(Action.SPECIAL)) {
@@ -394,7 +405,7 @@ final class Player extends Entity {
                         jump();
                     } else if (input.wasPressed(Action.DASH) && counterWindow > 0) {
                         startDash(moveX, moveY); // Dash encadenado tras una esquiva perfecta.
-                    } else if (input.wasPressed(Action.ATTACK)) {
+                    } else if (attackPressed(input)) {
                         // Cancele: el dash se corta y el ataque sale al instante.
                         cancelDash();
                         startAttack(moveX, moveY);
@@ -497,8 +508,10 @@ final class Player extends Entity {
             return HitOutcome.AVOIDED;
         }
         if (state == State.ATTACK && stateTime <= PARRY_WINDOW) {
-            gainPower(POWER_PER_PARRY);
-            parryChain = true; // El siguiente ataque puede encadenarse al instante.
+            if (source.rewardsParry()) {
+                gainPower(POWER_PER_PARRY);
+                parryChain = true; // El siguiente ataque puede encadenarse al instante.
+            }
             return HitOutcome.PARRIED;
         }
         if (invulnerability > 0 || counterWindow > 0) {
@@ -519,6 +532,34 @@ final class Player extends Entity {
         vx = (centerX() >= fromX ? 1 : -1) * KNOCKBACK_X;
         vy = -KNOCKBACK_Y;
         return HitOutcome.HIT;
+    }
+
+    /**
+     * El enemigo le ha hecho parry al ataque: corta el golpe y el combo y le
+     * bloquea el ataque un momento. Como parryar es atacar, tampoco puede
+     * defenderse así mientras dura.
+     */
+    void attackParried() {
+        attackLock = ATTACK_LOCK_TIME;
+        if (state == State.ATTACK) {
+            comboStep = 0;
+            comboTimer = 0;
+            parryChain = false;
+            setState(State.NORMAL);
+        }
+    }
+
+    /** ¿Tiene el ataque bloqueado por un parry enemigo? */
+    boolean isAttackLocked() {
+        return attackLock > 0;
+    }
+
+    /**
+     * Dirección horizontal (1 o -1) del dash en curso; 0 si no está en un
+     * dash normal o es en el sitio. El espadachín la compara con la suya.
+     */
+    int dashSign() {
+        return state == State.DASH ? (int) Math.signum(dashDirX) : 0;
     }
 
     /** Zona de golpe del ataque normal en este paso, o {@code null} si no está golpeando. */
@@ -647,6 +688,9 @@ final class Player extends Entity {
             case DEAD -> Color.GRAY;
             default -> healFlash > 0 ? HEAL_COLOR : bodyColor;
         };
+        if (attackLock > 0 && state != State.DEAD && (int) (attackLock * 24) % 2 == 0) {
+            color = LOCKED_COLOR;
+        }
         g.setColor(color);
         g.fillRect((int) x, (int) y, (int) width, (int) height);
         if (state == State.CHARGE && chargeFraction() >= 1) {
@@ -739,7 +783,7 @@ final class Player extends Entity {
             wallJump(moveX, moveY); // Se acaba de soltar de la pared.
         } else if (input.wasPressed(Action.DASH)) {
             startDash(moveX, moveY);
-        } else if (input.wasPressed(Action.ATTACK)) {
+        } else if (attackPressed(input)) {
             startAttack(moveX, moveY);
         } else if (input.wasPressed(Action.SPECIAL) && power >= SPECIAL_COST) {
             startCharge();
@@ -754,6 +798,11 @@ final class Player extends Entity {
         jumpBuffer = 0;
         coyoteTimer = 0;
         jumpHeld = true;
+    }
+
+    /** ¿Se acaba de pulsar atacar y se puede? El bloqueo por parry enemigo lo impide. */
+    private boolean attackPressed(PlayerInput input) {
+        return attackLock <= 0 && input.wasPressed(Action.ATTACK);
     }
 
     /** Duración del golpe en curso: el primero del combo es el rápido; los encadenados, más largos. */
@@ -813,7 +862,7 @@ final class Player extends Entity {
         }
         if (input.wasPressed(Action.DASH)) {
             startDash(moveX, moveY);
-        } else if (input.wasPressed(Action.ATTACK)) {
+        } else if (attackPressed(input)) {
             startAttack(moveX, moveY);
         }
         if (state == State.WALL) {
@@ -1071,7 +1120,7 @@ final class Player extends Entity {
      */
     private boolean tryCounter(PlayerInput input, double moveX, double moveY) {
         Enemy target = counterTarget;
-        if (input.wasPressed(Action.ATTACK)) {
+        if (attackPressed(input)) {
             leaveCurrentState();
             int side = centerX() >= target.centerX() ? 1 : -1;
             x = side > 0 ? target.x + target.width + 2 : target.x - width - 2;

@@ -143,6 +143,29 @@ abstract class Enemy extends Entity {
         return attackDamage() * (buffed ? COOP_BUFF_SCALE : 1);
     }
 
+    /**
+     * ¿Le hace parry a este ataque normal del jugador? Si sí, el golpe no le
+     * hace nada. Por defecto ningún enemigo lo hace; el espadachín sí.
+     */
+    boolean blocksPlayerAttack(Player attacker) {
+        return false;
+    }
+
+    /**
+     * ¿Da recompensa al jugador que le hace parry (poder y encadenado)? Se
+     * sobrescribe cuando el parry no le afecta, como en el dash del espadachín.
+     */
+    boolean rewardsParry() {
+        return true;
+    }
+
+    /**
+     * El jugador ha pasado por su ataque haciendo un dash (esquivándolo, con
+     * o sin esquiva perfecta). Por defecto no pasa nada.
+     */
+    void dashedThrough(Player player, boolean perfectDodge) {
+    }
+
     /** El golpe ya ha alcanzado (o se lo han parado): no debe volver a contar en este ataque. */
     void attackResolved() {
     }
@@ -201,6 +224,21 @@ abstract class Enemy extends Entity {
         if (!isAttacking()) {
             knockBack(direction, HIT_KNOCKBACK * pushMultiplier);
         }
+    }
+
+    /** Le quita esa fracción de su estamina máxima, sin aplicar su debilidad. Puede romperlo. */
+    void drainStamina(double fraction) {
+        loseStamina(fraction * maxStamina / staminaWeakness);
+    }
+
+    /** ¿Está aturdido, roto o volando? Entonces no puede actuar. */
+    boolean isStunned() {
+        return stun > 0 || thrown;
+    }
+
+    /** Destello blanco, el mismo de recibir un golpe. */
+    protected void flash() {
+        hurtFlash = HURT_FLASH_TIME;
     }
 
     /**
