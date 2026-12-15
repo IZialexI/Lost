@@ -1,5 +1,10 @@
 package juego.input;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
 /**
  * Entrada del juego: une teclado y mandos y la traduce a {@link Action}s.
  * <p>
@@ -107,6 +112,35 @@ public class Input implements PlayerInput {
             secondPlayer = new GamepadInput(secondPlayerPad);
         }
         return secondPlayer;
+    }
+
+    /**
+     * Foto de cada dispositivo por separado: primero el teclado y luego cada
+     * mando en orden de conexión. A diferencia del resto de {@code Input},
+     * no mezcla dispositivos: es para la prueba de entrada.
+     */
+    public List<DeviceState> deviceStates() {
+        List<DeviceState> states = new ArrayList<>();
+        Set<Action> keys = EnumSet.noneOf(Action.class);
+        for (Action action : Action.values()) {
+            if (keyboard.isDown(action.getKey())) {
+                keys.add(action);
+            }
+        }
+        states.add(new DeviceState("Teclado", DeviceType.KEYBOARD, keys, false, 0, 0));
+
+        Gamepad pad;
+        for (int i = 0; (pad = gamepads.gamepadAt(i)) != null; i++) {
+            Set<Action> held = EnumSet.noneOf(Action.class);
+            for (Action action : Action.values()) {
+                if (pad.isDown(action.getButton())) {
+                    held.add(action);
+                }
+            }
+            String model = pad.getType() == DeviceType.PLAYSTATION ? "PlayStation" : "Xbox";
+            states.add(new DeviceState("Mando " + model + " " + (i + 1), pad.getType(), held, true, pad.getStickX(), pad.getStickY()));
+        }
+        return states;
     }
 
     private double axis(Action negative, Action positive, double stick) {

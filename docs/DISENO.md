@@ -7,7 +7,7 @@ _Pendiente._
 
 ## Mecánicas
 Vista lateral, combate de reflejos en una arena del tamaño de la pantalla.
-La sesión vive en una máquina de estados (menú → partida → fin) y la
+La sesión vive en una máquina de estados (menú → opciones → partida → pausa → fin) y la
 partida sobrevive por rondas hasta que caen todos los jugadores.
 
 ### Jugador (`world/Player`)
@@ -153,15 +153,37 @@ no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
   (×2 durante 1 s real). Los empujes escalan con el tamaño del enemigo: el
   bruto, casi la mitad que el tirador.
 
-### Menú y máquina de estados
-El juego arranca en un menú de entrada (título «JUEGO», opciones
-«Jugar»/«Salir»), navegable con teclado (W/S o flechas + Enter/Espacio)
-y con cualquier mando conectado (cruceta/stick + A o X para confirmar;
-START sale). Los glifos se dibujan según el dispositivo activo (`Glyphs`).
-Al caer **todos** los jugadores se muestra la pantalla de fin («Rondas
-sobrevividas: N», «Récord: M» y «Otra vez»/«Menú», con la misma navegación).
-Cada partida empieza con un `World` nuevo; jugando, ESC vuelve al menú y
-desde el menú se sale.
+### Menús, pausa y máquina de estados
+`core/Game` es una máquina de estados: `MENU → OPTIONS → INPUT_TEST`, `PLAYING ⇄
+PAUSED` y `GAMEOVER`. Cada pantalla es una clase de `juego.ui` con una sola
+responsabilidad (`MenuScreen`, `OptionsScreen`, `InputTestScreen`,
+`PauseScreen`, `GameOverScreen`); `Game` solo decide a cuál se pasa. Por debajo
+comparten `MenuList` (opciones, navegación y opciones deshabilitadas),
+`MenuNav` (entrada) y `MenuPainter` (fondo, texto centrado y glifos de ayuda).
+Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
+(cruceta/stick + A o X); los glifos se dibujan según el dispositivo activo.
+- **Menú principal**: Historia · Supervivencia · Entrenamiento · Opciones ·
+  Salir, con el récord bajo el título. Solo funcionan Supervivencia, Opciones
+  y Salir; Historia y Entrenamiento salen en gris con «Próximamente» y
+  confirmarlos no hace nada. Esc / Start salen directo.
+- **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
+  Controles · Vídeo · Sonido · Volver. Solo funcionan Prueba de entrada y
+  Volver (Esc también vuelve); el resto, en gris «Próximamente». «Volver»
+  regresa a donde se abrieron.
+- **Prueba de entrada**: una columna por dispositivo (teclado y cada mando,
+  con su tipo y número) con todas las acciones de `Action` y su glifo,
+  iluminadas mientras se mantienen, y el stick izquierdo de cada mando
+  dibujado con su posición. Como Salir también se prueba, para volver hay que
+  **mantenerlo 1 s** (barra de progreso y «Mantén Salir para volver»); soltar
+  reinicia la cuenta. La foto por dispositivo sale de `Input.deviceStates()`.
+- **Pausa**: jugando, Esc / Start de cualquier jugador abre el menú de pausa
+  sobre la partida congelada (`Game` deja de actualizar el `World`: ni
+  enemigos, ni balas, ni cámara lenta, ni tiempo). Opciones: Continuar ·
+  Opciones · Menú principal (abandona la partida). Esc en la pausa =
+  Continuar.
+- **Fin de partida**: al caer **todos** los jugadores, «Rondas sobrevividas:
+  N», «Récord: M» y «Otra vez»/«Menú». Cada partida empieza con un `World`
+  nuevo.
 
 ### Supervivencia por rondas y récord
 - Ronda 1: 1 bruto + 1 tirador. Cada ronda siguiente añade un enemigo más
@@ -288,3 +310,4 @@ _Pendiente._
 - 16/12/2026 — Fase A (tanda 6): salto desde el deslizamiento con impulso (`SLIDE_JUMP_SPEED` 1000) e inercia en el aire (`AIR_DRAG` 700); paredes visibles dentro de la pantalla y techo invisible; estado `WALL` (pegarse, correr por la pared, recarga del dash, salto de pared en tres direcciones con margen de 0,1 s, ataques y dash espejados hacia fuera, dash que se pega al chocar); el tirador reposiciona si está contra la pared.
 - 16/12/2026 — Fase B1 (tanda 6): balas del tirador a 1150 px/s; rebote de la esquiva perfecta más alto (1250) y con empujón horizontal (600); combo del jugador más lento (encadenado desde 0,24 s, golpes 2.º y 3.º de 0,38 s) con el 3.er golpe empujando ×3; ventana de parry de 0,15 a 0,10 s.
 - 16/12/2026 — Fase B2 (tanda 6): nuevo enemigo, el espadachín (`Swordsman`): 7 de vida, espada de 120 px, combo de 3 tajos rápidos de 1 de daño, dash con aviso luminoso de 0,4 s, parry al jugador (`attackLock` de 0,25 s en `Player`), inmunidad sin efecto al parry en su dash, aturdimiento de 0,25 s si el jugador dasha en su misma dirección (−25 % de estamina extra con esquiva perfecta) y aparición desde la ronda 2.
+- 16/12/2026 — Fase C (tanda 6): pausa (Esc / Start congelan la partida y abren Continuar · Opciones · Menú principal; ya no se sale de la partida), menú principal completo (Historia · Supervivencia · Entrenamiento · Opciones · Salir, con las no implementadas en gris «Próximamente»), submenú de opciones (Prueba de entrada · Controles · Vídeo · Sonido · Volver) y pantalla de prueba de entrada (acciones iluminadas por dispositivo, stick de cada mando, salir manteniendo Salir 1 s). Nuevos estados `OPTIONS`, `INPUT_TEST` y `PAUSED` en `Game`, con `MenuList` y `MenuPainter` compartidos por todas las pantallas.

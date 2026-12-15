@@ -8,12 +8,15 @@ import juego.input.DeviceType;
 import juego.input.Input;
 import juego.input.Keyboard;
 import juego.ui.GameOverScreen;
+import juego.ui.InputTestScreen;
 import juego.ui.MenuScreen;
+import juego.ui.OptionsScreen;
+import juego.ui.PauseScreen;
 import juego.world.World;
 
 /**
  * Corazón del juego: la máquina de estados de la partida completa
- * (menú → jugando → fin) y el bucle principal que reparte el trabajo de
+ * (menú → opciones → jugando → pausa → fin) y el bucle principal que reparte el trabajo de
  * cada vuelta en dos fases.
  * <ul>
  *   <li>{@link #update()}: avanza la lógica (movimiento, colisiones...).</li>
@@ -44,8 +47,11 @@ public final class Game implements Runnable {
      */
     private static final long MAX_LAG = NANOS_PER_UPDATE * 5;
 
-    /** Estados de la sesión completa: el juego empieza en el menú. */
-    private enum State { MENU, PLAYING, GAMEOVER }
+    /**
+     * Estados de la sesión completa: el juego empieza en el menú. Cada pantalla
+     * es una clase de {@code juego.ui}; aquí solo se decide a cuál se pasa.
+     */
+    private enum State { MENU, OPTIONS, INPUT_TEST, PLAYING, PAUSED, GAMEOVER }
 
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
@@ -59,6 +65,12 @@ public final class Game implements Runnable {
     /** Solo existe mientras se juega o se muestra el fin de esa partida. */
     private World world;
     private GameOverScreen gameOver;
+    /** Pantallas que se crean al abrirlas, para que empiecen sin selección ni cuentas a medias. */
+    private PauseScreen pause;
+    private OptionsScreen options;
+    private InputTestScreen inputTest;
+    /** Desde dónde se abrieron las opciones (menú o pausa): a donde se vuelve con «Volver». */
+    private State optionsReturn = State.MENU;
     private State state = State.MENU;
 
     // volatile: se escribe desde el hilo de Swing (al cerrar la ventana) y se
@@ -120,24 +132,54 @@ public final class Game implements Runnable {
         input.poll();
         switch (state) {
             case MENU -> updateMenu();
+            case OPTIONS -> updateOptions();
+            case INPUT_TEST -> updateInputTest();
             case PLAYING -> updatePlaying();
+            case PAUSED -> updatePaused();
             case GAMEOVER -> updateGameOver();
         }
     }
 
-    /** El menú decide: «Jugar» empieza una partida nueva; «Salir», termina el juego. */
+    /** El menú decide: «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
     private void updateMenu() {
-        MenuScreen.Result result = menu.update(input, keyboard, SECONDS_PER_UPDATE);
-        if (result == MenuScreen.Result.PLAY) {
-            startGame();
-        } else if (result == MenuScreen.Result.QUIT) {
-            stop();
+        switch (menu.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case SURVIVAL -> startGame();
+            case OPTIONS -> openOptions(State.MENU);
+            case QUIT -> stop();
+            case NONE -> {
+            }
+        }
+    }
+
+    private void openOptions(State from) {
+        optionsReturn = from;
+        options = new OptionsScreen(WIDTH, HEIGHT);
+        state = State.OPTIONS;
+    }
+
+    private void updateOptions() {
+        switch (options.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case INPUT_TEST -> {
+                inputTest = new InputTestScreen(WIDTH, HEIGHT);
+                state = State.INPUT_TEST;
+            }
+            case BACK -> state = optionsReturn;
+            case NONE -> {
+            }
+        }
+    }
+
+    private void updateInputTest() {
+        if (inputTest.update(input, SECONDS_PER_UPDATE)) {
+            state = State.OPTIONS; // Tras mantener Salir 1 s se vuelve a las opciones.
         }
     }
 
     private void updatePlaying() {
         if (input.wasPressed(Action.EXIT)) {
-            state = State.MENU; // ESC vuelve al menú; desde el menú se sale.
+            // Esc / Start de cualquier jugador: pausa. El mundo no se toca, así queda congelado.
+            pause = new PauseScreen(WIDTH, HEIGHT);
+            state = State.PAUSED;
             return;
         }
         tryJoinSecondPlayer();
@@ -157,6 +199,19 @@ public final class Game implements Runnable {
             return;
         }
         world.addSecondPlayer(input.secondPlayerInput());
+    }
+
+    private void updatePaused() {
+        switch (pause.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case CONTINUE -> state = State.PLAYING;
+            case OPTIONS -> openOptions(State.PAUSED);
+            case MAIN_MENU -> {
+                world = null; // Se abandona la partida.
+                state = State.MENU;
+            }
+            case NONE -> {
+            }
+        }
     }
 
     private void updateGameOver() {
@@ -191,7 +246,13 @@ public final class Game implements Runnable {
         DeviceType device = input.getActiveDevice();
         switch (state) {
             case MENU -> menu.render(g, device);
+            case OPTIONS -> options.render(g, device);
+            case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());
             case PLAYING -> world.render(g, device);
+            case PAUSED -> {
+                world.render(g, device);
+                pause.render(g, device);
+            }
             case GAMEOVER -> gameOver.render(g, device);
         }
     }
