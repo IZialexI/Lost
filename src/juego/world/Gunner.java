@@ -16,7 +16,9 @@ final class Gunner extends Enemy {
 
     private static final double WIDTH = 40;
     private static final double HEIGHT = 62;
-    private static final int MAX_HEALTH = 4;
+    private static final double MAX_HEALTH = 4;
+    /** Frágil: pierde la estamina más rápido que el resto. */
+    private static final double STAMINA_WEAKNESS = 1.5;
     private static final double SPEED = 120;
 
     /** Distancia que intenta mantener con el jugador. */
@@ -46,7 +48,7 @@ final class Gunner extends Enemy {
     private double aimY;
 
     Gunner(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH);
+        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH, STAMINA_WEAKNESS);
     }
 
     @Override
@@ -61,13 +63,13 @@ final class Gunner extends Enemy {
                 double distance = Math.abs(dx);
 
                 if (!player.isAlive()) {
-                    vx = 0;
+                    walkSpeed = 0;
                 } else if (distance < MIN_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
-                    vx = -facing * SPEED; // Se aleja.
+                    walkSpeed = -facing * SPEED; // Se aleja.
                 } else if (distance > MAX_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
-                    vx = facing * SPEED; // Se acerca.
+                    walkSpeed = facing * SPEED; // Se acerca.
                 } else {
-                    vx = 0;
+                    walkSpeed = 0;
                     setPhase(Phase.AIM);
                 }
             }

@@ -9,10 +9,15 @@ import java.awt.geom.Rectangle2D;
  * estado de "lanzado" tras una esquiva perfecta. Cada tipo de enemigo decide
  * en {@link #think} cómo se mueve y ataca.
  * <p>
- * <b>Estamina</b> (como la postura de un souls-like): baja con cada parry o
- * rebote que recibe y se recupera sola si se le deja tranquilo un rato. Si
- * llega a cero, el enemigo queda <em>roto</em>: aturdido mucho más tiempo y
- * recibiendo el doble de daño.
+ * <b>Estamina</b> (como la postura de un souls-like): hace de escudo.
+ * Mientras le quede, cada golpe le quita sobre todo estamina y muy poca
+ * vida. Baja con los golpes y mucho más con los parrys, y se recupera sola
+ * si se le deja tranquilo un rato; la vida no se recupera nunca. Si la
+ * estamina llega a cero, el enemigo queda <em>roto</em>: aturdido mucho más
+ * tiempo y recibiendo el doble de daño.
+ * <p>
+ * Cada tipo aguanta la estamina distinto ({@code staminaWeakness}): el
+ * tirador la pierde rápido y el bruto cuesta más romperlo.
  * <p>
  * Los golpes normales no interrumpen sus ataques: para cortarlos hay que
  * hacerle parry. Así el parry tiene sentido y no basta con aporrear el botón.
@@ -21,20 +26,32 @@ abstract class Enemy extends Entity {
 
     private static final double MAX_STAMINA = 100;
     private static final double PARRY_STAMINA_LOSS = 35;
+    private static final double SHOCKWAVE_STAMINA_LOSS = 15;
+    /** Parte del daño que llega a la vida mientras queda estamina. */
+    private static final double SHIELDED_DAMAGE = 0.25;
     private static final double STAMINA_REGEN_PER_SECOND = 25;
     /** Segundos sin perder estamina antes de que empiece a recuperarse. */
     private static final double STAMINA_REGEN_DELAY = 1.5;
 
     private static final double PARRY_STUN = 0.25;
     private static final double BROKEN_STUN = 1.6;
-    private static final int BROKEN_DAMAGE_MULTIPLIER = 2;
+    private static final double BROKEN_DAMAGE_MULTIPLIER = 2;
 
     /** Daño al estrellarse tras ser lanzado, y al enemigo contra el que choque. */
-    private static final int THROW_IMPACT_DAMAGE = 2;
+    private static final double THROW_IMPACT_DAMAGE = 2;
+    private static final double THROW_IMPACT_STAMINA_LOSS = 20;
     private static final double THROW_LANDING_STUN = 0.6;
 
     private static final double HIT_KNOCKBACK = 200;
-    private static final double FRICTION = 1500;
+    /** Empuje de la onda expansiva; si ya está roto, sale despedido más lejos. */
+    private static final double SHOCKWAVE_PUSH = 550;
+    private static final double SHOCKWAVE_BROKEN_PUSH = 950;
+    private static final double SHOCKWAVE_LIFT = 300;
+    /**
+     * Lo rápido que cambia de velocidad. Se frena con esto tras un empujón y
+     * arranca con esto al andar, así los empujones se notan y se pasan solos.
+     */
+    private static final double ACCELERATION = 1500;
     private static final double HURT_FLASH_TIME = 0.12;
 
     private static final Color HURT_COLOR = Color.WHITE;
@@ -44,8 +61,10 @@ abstract class Enemy extends Entity {
     private static final Color BROKEN_COLOR = new Color(255, 120, 30);
     private static final Color BAR_BACKGROUND = new Color(0, 0, 0, 150);
 
-    private final int maxHealth;
-    private int health;
+    private final double maxHealth;
+    private double health;
+    /** Multiplica la estamina que pierde: más de 1 se rompe antes; menos de 1 aguanta más. */
+    private final double staminaWeakness;
     private double stamina = MAX_STAMINA;
     private double staminaRegenDelay;
     private double stun;
@@ -53,13 +72,17 @@ abstract class Enemy extends Entity {
     private boolean thrown;
     private double hurtFlash;
 
-    protected Enemy(double x, double feetY, double width, double height, int maxHealth) {
+    /** Velocidad a la que quiere andar; la decide {@link #think}. */
+    protected double walkSpeed;
+
+    protected Enemy(double x, double feetY, double width, double height, double maxHealth, double staminaWeakness) {
         super(x, feetY, width, height);
         this.maxHealth = maxHealth;
         this.health = maxHealth;
+        this.staminaWeakness = staminaWeakness;
     }
 
-    /** IA de cada enemigo: decide velocidad y ataques. Solo se llama si puede actuar. */
+    /** IA de cada enemigo: decide {@link #walkSpeed} y ataques. Solo se llama si puede actuar. */
     protected abstract void think(World world, double dt);
 
     /** Corta el ataque en curso (parry, aturdimiento, lanzamiento...). */
@@ -108,17 +131,28 @@ abstract class Enemy extends Entity {
                 broken = false;
                 stamina = MAX_STAMINA;
             }
-            vx = approach(vx, 0, FRICTION * dt);
+            walkSpeed = 0;
         } else {
             think(world, dt);
         }
+        vx = approach(vx, walkSpeed, ACCELERATION * dt);
         applyGravity(dt);
         move(world, dt);
     }
 
-    /** Recibe un golpe del jugador. {@code direction} es hacia dónde lo empuja (1 o -1). */
-    void takeHit(int damage, int direction) {
-        health -= broken ? damage * BROKEN_DAMAGE_MULTIPLIER : damage;
+    /**
+     * Recibe un golpe. Si le queda estamina, el golpe se la quita y a la vida
+     * solo le llega una parte; si está roto, recibe el doble.
+     *
+     * @param direction hacia dónde lo empuja (1 o -1; 0 no lo empuja).
+     */
+    void takeHit(double damage, double staminaLoss, int direction) {
+        if (broken) {
+            health -= damage * BROKEN_DAMAGE_MULTIPLIER;
+        } else {
+            health -= damage * SHIELDED_DAMAGE;
+            loseStamina(staminaLoss);
+        }
         hurtFlash = HURT_FLASH_TIME;
         if (!isAttacking() && !thrown) {
             vx = direction * HIT_KNOCKBACK;
@@ -130,17 +164,22 @@ abstract class Enemy extends Entity {
         stagger(PARRY_STAMINA_LOSS);
     }
 
-    /** Corta su ataque, lo aturde y le quita estamina. Lo usan el parry y el rebote. */
+    /** Corta su ataque, lo aturde un instante y le quita estamina. Lo usan el parry, el rebote y la onda expansiva. */
     void stagger(double staminaLoss) {
         cancelAttack();
         stun = Math.max(stun, PARRY_STUN);
-        stamina -= staminaLoss;
-        staminaRegenDelay = STAMINA_REGEN_DELAY;
-        if (stamina <= 0) {
-            stamina = 0;
-            broken = true;
-            stun = BROKEN_STUN;
-        }
+        loseStamina(staminaLoss);
+    }
+
+    /**
+     * Le alcanza la onda expansiva: aturdido un instante y empujado. No quita
+     * vida; quita algo de estamina y, si ya está roto, lo empuja más lejos.
+     */
+    void shockwave(int direction) {
+        boolean wasBroken = broken;
+        stagger(SHOCKWAVE_STAMINA_LOSS);
+        vx = direction * (wasBroken ? SHOCKWAVE_BROKEN_PUSH : SHOCKWAVE_PUSH);
+        vy = -SHOCKWAVE_LIFT;
     }
 
     /** Sale despedido con esa velocidad hasta que choque con algo. */
@@ -154,7 +193,7 @@ abstract class Enemy extends Entity {
 
     /** Un enemigo lanzado ha chocado con este: los dos se llevan el golpe. */
     void hitByThrown(Enemy projectile) {
-        takeHit(THROW_IMPACT_DAMAGE, (int) Math.signum(projectile.vx));
+        takeHit(THROW_IMPACT_DAMAGE, THROW_IMPACT_STAMINA_LOSS, (int) Math.signum(projectile.vx));
         stun = Math.max(stun, THROW_LANDING_STUN);
         cancelAttack();
         projectile.land();
@@ -198,9 +237,24 @@ abstract class Enemy extends Entity {
         g.setColor(BAR_BACKGROUND);
         g.fillRect(left - 1, top - 1, barWidth + 2, 12);
         g.setColor(HEALTH_COLOR);
-        g.fillRect(left, top, barWidth * Math.max(health, 0) / maxHealth, 5);
+        g.fillRect(left, top, (int) (barWidth * Math.max(health, 0) / maxHealth), 5);
         g.setColor(broken ? BROKEN_COLOR : STAMINA_COLOR);
         g.fillRect(left, top + 6, (int) (barWidth * stamina / MAX_STAMINA), 4);
+    }
+
+    /** Si se queda sin estamina, se rompe. Estando roto no pierde más: si no, se le podría tener roto para siempre. */
+    private void loseStamina(double amount) {
+        if (broken) {
+            return;
+        }
+        stamina -= amount * staminaWeakness;
+        staminaRegenDelay = STAMINA_REGEN_DELAY;
+        if (stamina <= 0) {
+            stamina = 0;
+            broken = true;
+            stun = BROKEN_STUN;
+            cancelAttack();
+        }
     }
 
     private void recoverStamina(double dt) {
@@ -218,8 +272,7 @@ abstract class Enemy extends Entity {
     private void land() {
         thrown = false;
         vx = 0;
-        health -= THROW_IMPACT_DAMAGE;
-        hurtFlash = HURT_FLASH_TIME;
-        stun = THROW_LANDING_STUN;
+        takeHit(THROW_IMPACT_DAMAGE, THROW_IMPACT_STAMINA_LOSS, 0);
+        stun = Math.max(stun, THROW_LANDING_STUN);
     }
 }

@@ -18,11 +18,13 @@ Requiere JDK 22 o superior (usa la API FFM para leer los mandos con SDL3).
 ## Controles
 | Acción | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
-| Moverse / dirección del dash | WASD | Stick izquierdo o cruceta |
+| Moverse / apuntar dash y ataques | WASD | Stick izquierdo o cruceta |
+| Correr (hasta pararse) | Mayús | Hundir stick izquierdo (LS / L3) |
 | Saltar | Espacio | A / ✕ |
 | Atacar (y parry) | J | X / □ |
-| Dash | K | B / ○ |
-| Deslizarse | L | RB / R1 |
+| Dash (abajo en diagonal: deslizarse) | K | B / ○ |
+| Ataque fuerte (mantener para cargar) | L | RB / R1 |
+| Curar | U | LB / L1 |
 | Lanzar (tras esquiva perfecta) | I | Y / △ |
 | Salir | Esc | Menu / Options |
 

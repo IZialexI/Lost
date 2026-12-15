@@ -11,45 +11,72 @@ tamaño de la pantalla: los enemigos reaparecen al acabar con ellos y, si el
 jugador muere, se reinicia.
 
 ### Jugador (`world/Player`)
-- Correr, **salto** con altura variable (soltar pronto = salto corto), *coyote
-  time* (0,08 s) y salto adelantado (0,1 s).
-- **Deslizamiento** (0,42 s): el cuerpo baja a menos de la mitad y pasa por
-  debajo de las balas. Se puede saltar desde él conservando la velocidad.
-- **Dash** en cualquier dirección (8 con teclas, analógico con el stick), 0,16 s.
-  Invulnerable y **atraviesa a los enemigos** sin hacerles daño. Uno en el aire
-  hasta tocar suelo.
-- **Ataque** (0,3 s, 1 de daño). Sus primeros 0,15 s son la ventana de
-  **parry**: si llega un golpe o una bala, no hace daño.
+- **Andar** (250 px/s) y **correr** (420 px/s): correr se activa con un toque
+  (hundir el stick / Mayús) y dura hasta que se deja de avanzar.
+- **Salto** con altura variable (soltar pronto = salto corto), *coyote time*
+  (0,08 s) y salto adelantado (0,1 s). Manteniendo **abajo en el aire, cae más
+  rápido** (gravedad ×2,5).
+- **Dash** en cualquier dirección (8 con teclas, analógico con el stick):
+  1400 px/s durante 0,15 s, invulnerable y **atraviesa a los enemigos** sin
+  hacerles daño. **Sin dirección se hace en el sitio**: solo invulnerable.
+  Uno en el aire hasta tocar suelo.
+  - **Abajo en diagonal = deslizamiento** (0,42 s): el cuerpo baja a menos de
+    la mitad y pasa por debajo de las balas. En el aire, se desliza si el dash
+    toca el suelo. Se puede saltar desde él conservando la velocidad.
+  - **Abajo recto en el aire = onda expansiva** si el dash llega al suelo:
+    zona de 300 px (algo más que una plataforma) que aturde 0,25 s y empuja.
+    No quita vida; quita 15 de estamina, y si el enemigo ya está roto solo lo
+    empuja más lejos.
+- **Ataque** (0,3 s) **en cualquier dirección**. Sus primeros 0,15 s son la
+  ventana de **parry**: si llega un golpe o una bala, no hace daño.
+- **Ataque fuerte** (botón del antiguo deslizamiento): gasta 25 de poder, en
+  cualquier dirección, con más alcance (110 px frente a 64) y un impulso que
+  desplaza al jugador. Hace el doble que uno normal; manteniendo el botón se
+  carga hasta 1 s y llega al cuádruple.
+- **Curar**: gasta toda la barra de poder y cura en proporción (barra llena =
+  3 de vida). La vida no se recupera de ninguna otra forma.
 - 6 de vida; tras recibir daño, 0,8 s invulnerable.
 
-### Parry y estamina
-- Parry a un porrazo: el enemigo queda **aturdido 0,25 s** y pierde 35 de
-  **estamina** (de 100).
-- Parry a una bala: sale devuelta hacia el tirador, más rápida, y al darle le
-  hace el mismo efecto (más 1 de daño).
-- La estamina se recupera sola (25/s) tras 1,5 s sin perderla. Si llega a 0 el
-  enemigo queda **roto**: 1,6 s aturdido y recibiendo el doble de daño.
+### Barra de poder
+Máximo 100. Se llena con los ataques normales que aciertan (+8) y, mucho más,
+con los parrys (+20) y las esquivas perfectas (+25). Se gasta en ataques
+fuertes y en curarse. El nombre definitivo está pendiente.
+
+### Estamina de los enemigos (escudo)
+- Mientras al enemigo le queda estamina, **a su vida solo llega el 25 % del
+  daño**; el golpe se lleva sobre todo estamina: 10 un ataque normal, 20 uno
+  fuerte (más si está cargado), 35 un parry.
+- Cada enemigo aguanta distinto: el **tirador** pierde ×1,5 y el **bruto**
+  ×0,65 (cuesta más, pero se puede).
+- La estamina se recupera sola (25/s) tras 1,5 s sin perderla; la vida no.
+- A 0 de estamina el enemigo queda **roto**: 1,6 s aturdido y recibiendo el
+  doble de daño. Al salir vuelve con la estamina llena.
+- Parry a un porrazo: aturdido 0,25 s. Parry a una bala: sale devuelta hacia
+  el tirador, más rápida, y al darle le hace el mismo efecto.
 - Los golpes normales no interrumpen los ataques enemigos: para cortarlos hay
   que hacer parry.
 
 ### Esquiva perfecta
-Si un ataque llega en los primeros 0,1 s del dash, el tiempo se ralentiza (los
-enemigos y las balas van al 20 %) y durante 0,6 s se puede contraatacar al
-enemigo que atacó, si está a menos de 260 px:
+Si un ataque llega en los primeros 0,1 s del dash (también en el sitio), el
+tiempo se ralentiza (los enemigos y las balas van al 20 %) y durante 0,6 s se
+puede contraatacar al enemigo que atacó, si está a menos de 260 px:
 - **Golpear** (atacar): se planta junto a él y le da un golpe normal.
-- **Rebotar** (saltar): salta sobre él (1 de daño, aturdido, −25 de estamina)
-  y sale disparado hacia arriba con el dash del aire recuperado.
-- **Lanzar**: lo tira en la dirección marcada (en arco). Al estrellarse pierde
-  2 de vida, y si choca con otro enemigo, también le hace 2.
+- **Rebotar** (saltar): salta sobre él (aturdido, −25 de estamina) y sale
+  disparado hacia arriba con el dash del aire recuperado.
+- **Lanzar**: lo tira en la dirección marcada (en arco). Al estrellarse se
+  lleva un golpe de 2 (y 20 de estamina), y si choca con otro enemigo, también
+  se lo da.
 
 ### Enemigos
-- **Bruto** (`world/Brute`, 8 de vida): va a por el jugador, levanta la porra
+- **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
   (0,5 s de aviso parpadeando en naranja), golpea (2 de daño) y se queda 0,55 s
   expuesto.
 - **Tirador** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
   0,8 s con una línea que sigue al jugador y que se fija en los últimos 0,25 s,
   y dispara (1 de daño). Apunta a la altura del pecho, por eso el
   deslizamiento la esquiva.
+- Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
+  velocidad de golpe, se acercan a la que quieren andar.
 
 Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
@@ -95,3 +122,4 @@ _Pendiente._
 - 15/12/2026 — Base del motor: ventana, bucle de paso fijo y teclado.
 - 15/12/2026 — Mandos con SDL3 (Xbox/DualSense) y glifos por tipo de mando.
 - 15/12/2026 — Personaje con salto, deslizamiento, dash, ataque y parry; esquiva perfecta con golpear/rebotar/lanzar; enemigos bruto (porra) y tirador; estamina tipo souls-like.
+- 15/12/2026 — Estamina como escudo (25 % del daño a la vida), resistencia por enemigo, caída rápida, onda expansiva, barra de poder (ataque fuerte cargable y cura), deslizamiento con dash abajo en diagonal, dash en el sitio y más rápido, ataques en cualquier dirección, andar/correr.

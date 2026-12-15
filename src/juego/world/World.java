@@ -1,5 +1,6 @@
 package juego.world;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -34,12 +35,23 @@ public final class World {
     private static final double RESPAWN_DELAY = 2;
     private static final double POPUP_TIME = 0.7;
 
+    /**
+     * Zona de la onda expansiva del dash hacia abajo, centrada en los pies del
+     * jugador: algo más ancha que una plataforma (220) y a ras de suelo.
+     */
+    private static final double SHOCKWAVE_WIDTH = 300;
+    private static final double SHOCKWAVE_HEIGHT = 90;
+    private static final double SHOCKWAVE_VISUAL_TIME = 0.3;
+
     private static final Color BACKGROUND = new Color(20, 20, 30);
     private static final Color COUNTER_TINT = new Color(60, 120, 255, 45);
     private static final Color SOLID = new Color(70, 70, 90);
     private static final Color TEXT = new Color(235, 235, 235);
     private static final Color HEART = new Color(230, 60, 80);
     private static final Color HEART_EMPTY = new Color(80, 80, 90);
+    private static final Color POWER = new Color(150, 110, 255);
+    private static final Color POWER_EMPTY = new Color(50, 45, 75);
+    private static final Color SHOCKWAVE = new Color(255, 230, 150);
 
     /** Texto flotante que sube y se desvanece ("PARRY", "¡ROTO!"...). */
     private record Popup(String text, double x, double y, double createdAt) {
@@ -58,6 +70,10 @@ public final class World {
     private double clock;
     /** Cuenta atrás para reiniciar (jugador muerto) o para reaparecer enemigos. */
     private double resetTimer;
+    /** Última onda expansiva, solo para dibujarla: dónde y cuándo. */
+    private double shockwaveX;
+    private double shockwaveY;
+    private double shockwaveAt = Double.NEGATIVE_INFINITY;
 
     public World(int width, int height) {
         this.width = width;
@@ -78,6 +94,7 @@ public final class World {
     public void update(Input input, double dt) {
         clock += dt;
         player.update(input, this, dt);
+        resolveShockwave();
 
         // Enemigos y balas a cámara lenta durante el contraataque.
         double enemyDt = player.isInCounterWindow() ? dt * COUNTER_TIME_SCALE : dt;
@@ -122,6 +139,7 @@ public final class World {
         player.render(copy);
         copy.dispose();
 
+        renderShockwave(g);
         if (player.isInCounterWindow()) {
             g.setColor(COUNTER_TINT);
             g.fillRect(0, 0, width, height);
@@ -191,7 +209,7 @@ public final class World {
                 for (Enemy enemy : enemies) {
                     if (enemy.isAlive() && bullet.bounds().intersects(enemy.bounds())) {
                         bullet.destroy();
-                        enemy.takeHit(Bullet.DAMAGE, (int) Math.signum(enemy.centerX() - bullet.getX()));
+                        enemy.takeHit(Bullet.DAMAGE, 0, (int) Math.signum(enemy.centerX() - bullet.getX()));
                         parry(enemy);
                         break;
                     }
@@ -219,7 +237,29 @@ public final class World {
         }
         for (Enemy enemy : enemies) {
             if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
-                enemy.takeHit(Player.ATTACK_DAMAGE, player.facing);
+                boolean wasBroken = enemy.isBroken();
+                enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), awayFrom(player, enemy));
+                announceBreak(enemy, wasBroken);
+            }
+        }
+    }
+
+    /** Onda expansiva del dash hacia abajo: aturde y empuja a los enemigos cercanos, sin quitar vida. */
+    private void resolveShockwave() {
+        if (!player.consumeShockwave()) {
+            return;
+        }
+        shockwaveX = player.centerX();
+        shockwaveY = player.y + player.height;
+        shockwaveAt = clock;
+
+        Rectangle2D.Double area = new Rectangle2D.Double(
+                shockwaveX - SHOCKWAVE_WIDTH / 2, shockwaveY - SHOCKWAVE_HEIGHT, SHOCKWAVE_WIDTH, SHOCKWAVE_HEIGHT);
+        for (Enemy enemy : enemies) {
+            if (!enemy.isThrown() && area.intersects(enemy.bounds())) {
+                boolean wasBroken = enemy.isBroken();
+                enemy.shockwave(awayFrom(player, enemy));
+                announceBreak(enemy, wasBroken);
             }
         }
     }
@@ -257,6 +297,18 @@ public final class World {
             if (collidesWithSolid(player.bounds())) {
                 player.x = oldX;
             }
+        }
+    }
+
+    /** Hacia dónde empujar a {@code target} para alejarlo de {@code from}: 1 o -1. */
+    private static int awayFrom(Entity from, Entity target) {
+        return target.centerX() >= from.centerX() ? 1 : -1;
+    }
+
+    /** Avisa con un texto si el enemigo se acaba de quedar sin estamina. */
+    private void announceBreak(Enemy enemy, boolean wasBroken) {
+        if (!wasBroken && enemy.isBroken()) {
+            popup("¡ROTO!", enemy);
         }
     }
 
@@ -308,11 +360,42 @@ public final class World {
         }
     }
 
+    /** Anillo que se abre desde los pies del jugador y se desvanece. */
+    private void renderShockwave(Graphics2D g) {
+        double age = (clock - shockwaveAt) / SHOCKWAVE_VISUAL_TIME;
+        if (age >= 1) {
+            return;
+        }
+        int radiusX = (int) (SHOCKWAVE_WIDTH / 2 * age);
+        int radiusY = (int) (SHOCKWAVE_HEIGHT * age);
+        g.setColor(new Color(SHOCKWAVE.getRed(), SHOCKWAVE.getGreen(), SHOCKWAVE.getBlue(), (int) (255 * (1 - age))));
+        g.setStroke(new BasicStroke(4));
+        g.drawArc((int) shockwaveX - radiusX, (int) shockwaveY - radiusY, radiusX * 2, radiusY * 2, 0, 180);
+        g.setStroke(new BasicStroke());
+    }
+
     private void renderHud(Graphics2D g, DeviceType device) {
-        // Vida en corazones (cuadrados, por ahora).
-        for (int i = 0; i < player.getMaxHealth(); i++) {
-            g.setColor(i < player.getHealth() ? HEART : HEART_EMPTY);
-            g.fillRoundRect(24 + i * 34, 20, 26, 26, 8, 8);
+        // Vida en corazones (cuadrados, por ahora). Un corazón a medias se
+        // rellena solo en parte: la cura puede devolver fracciones.
+        for (int i = 0; i < Player.MAX_HEALTH; i++) {
+            int left = 24 + i * 34;
+            double fill = Math.clamp(player.getHealth() - i, 0, 1);
+            g.setColor(HEART_EMPTY);
+            g.fillRoundRect(left, 20, 26, 26, 8, 8);
+            g.setColor(HEART);
+            g.fillRoundRect(left, 20, (int) (26 * fill), 26, 8, 8);
+        }
+
+        // Barra de poder, con una marca por cada ataque fuerte que cabe.
+        int barWidth = (int) (Player.MAX_HEALTH * 34 - 8);
+        g.setColor(POWER_EMPTY);
+        g.fillRect(24, 54, barWidth, 12);
+        g.setColor(POWER);
+        g.fillRect(24, 54, (int) (barWidth * player.getPower() / Player.MAX_POWER), 12);
+        g.setColor(BACKGROUND);
+        for (double mark = Player.STRONG_COST; mark < Player.MAX_POWER; mark += Player.STRONG_COST) {
+            int markX = 24 + (int) (barWidth * mark / Player.MAX_POWER);
+            g.fillRect(markX - 1, 54, 2, 12);
         }
 
         // Controles abajo. En el contraataque, encima del jugador, solo los
@@ -326,13 +409,18 @@ public final class World {
             Glyphs.drawPrompt(g, Action.THROW, "Lanzar", device, x, y, size);
         }
 
+        // Abajo, en la franja del suelo: botones y, encima, las combinaciones.
+        size = 24;
         int x = 24;
-        int y = height - 46;
-        for (Action action : new Action[] { Action.JUMP, Action.ATTACK, Action.DASH, Action.SLIDE, Action.EXIT }) {
-            x += Glyphs.drawPrompt(g, action, action.getLabel(), device, x, y, size) + 28;
+        int y = height - 31;
+        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.STRONG_ATTACK, Action.HEAL, Action.RUN, Action.EXIT };
+        for (Action action : shown) {
+            x += Glyphs.drawPrompt(g, action, action.getLabel(), device, x, y, size) + 20;
         }
         g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 16f));
-        g.drawString("Moverse: " + (device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta"), x, y + 20);
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
+        String move = device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta";
+        g.drawString("Moverse: " + move + "   ·   Deslizarse: Dash hacia abajo en diagonal"
+                + "   ·   Caer rápido: abajo en el aire   ·   Onda expansiva: Dash hacia abajo en el aire", 24, y - 9);
     }
 }

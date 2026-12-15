@@ -16,7 +16,9 @@ final class Brute extends Enemy {
 
     private static final double WIDTH = 56;
     private static final double HEIGHT = 80;
-    private static final int MAX_HEALTH = 8;
+    private static final double MAX_HEALTH = 12;
+    /** Grande y aguantador: pierde la estamina más despacio que el resto. */
+    private static final double STAMINA_WEAKNESS = 0.65;
     private static final double SPEED = 150;
 
     /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
@@ -42,7 +44,7 @@ final class Brute extends Enemy {
     private boolean swingResolved;
 
     Brute(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH);
+        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH, STAMINA_WEAKNESS);
     }
 
     @Override
@@ -58,12 +60,12 @@ final class Brute extends Enemy {
                 boolean sameHeight = Math.abs(player.centerY() - centerY()) < ATTACK_HEIGHT_TOLERANCE;
 
                 if (!player.isAlive()) {
-                    vx = 0;
+                    walkSpeed = 0;
                 } else if (gap <= ATTACK_DISTANCE && sameHeight) {
-                    vx = 0;
+                    walkSpeed = 0;
                     setPhase(Phase.WINDUP);
                 } else {
-                    vx = facing * SPEED;
+                    walkSpeed = facing * SPEED;
                 }
             }
             case WINDUP -> {
