@@ -14,12 +14,14 @@ import juego.input.PlayerInput;
 import juego.ui.Glyphs;
 
 /**
- * La escena de juego: el escenario, el jugador, los enemigos y las balas.
+ * La escena de juego: el escenario, los jugadores, los enemigos y las balas.
  * Mueve a todos y resuelve el combate entre ellos.
  * <p>
- * Por ahora es una arena de pruebas del tamaño de la pantalla: cuando se
- * acaba con todos los enemigos aparecen otra vez, y si el jugador muere, todo
- * vuelve a empezar.
+ * La partida sobrevive por rondas: cada ronda lanza una oleada (la 1 es un
+ * bruto y un tirador; cada ronda siguiente añade un enemigo más, hasta un
+ * tope) y, cuando todos caen, pasa una corta pasada antes de la siguiente.
+ * Cuando todos los jugadores mueren, la partida termina: de eso se encarga
+ * {@link juego.core.Game}.
  */
 public final class World {
 
@@ -31,9 +33,12 @@ public final class World {
      * jugador sigue a velocidad normal: así tiene tiempo de elegir.
      */
     private static final double COUNTER_TIME_SCALE = 0.2;
-    private static final double RESTART_DELAY = 1.5;
-    private static final double RESPAWN_DELAY = 2;
+    /** Pasada corta entre la ronda que cae y la siguiente. */
+    private static final double WAVE_BREAK = 1.5;
     private static final double POPUP_TIME = 0.7;
+
+    /** Tope de enemigos por oleada: más que no caben o se amontonan. */
+    private static final int MAX_ENEMIES_PER_ROUND = 8;
 
     private static final double SHOCKWAVE_VISUAL_TIME = 0.3;
 
@@ -62,8 +67,9 @@ public final class World {
 
     /** Tiempo total de juego. Sirve para la vida de los textos flotantes. */
     private double clock;
-    /** Cuenta atrás para reiniciar (jugador muerto) o para reaparecer enemigos. */
-    private double resetTimer;
+    /** Ronda en curso (empieza en 1) y cuenta atrás de la pasada entre rondas. */
+    private int round = 1;
+    private double waveTimer;
     /** Última onda expansiva, solo para dibujarla: dónde, cuándo y de qué tipo. */
     private double shockwaveX;
     private double shockwaveY;
@@ -83,7 +89,8 @@ public final class World {
         solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
         solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
 
-        restart();
+        player = new Player(120, floorY);
+        spawnEnemies();
     }
 
     public void update(PlayerInput input, double dt) {
@@ -111,7 +118,7 @@ public final class World {
         enemies.removeIf(enemy -> !enemy.isAlive());
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
-        updateResets(dt);
+        updateRounds(dt);
     }
 
     public void render(Graphics2D g, DeviceType device) {
@@ -165,6 +172,11 @@ public final class World {
 
     Player getPlayer() {
         return player;
+    }
+
+    /** La ronda en curso, empezando en 1: es lo que se muestra en el HUD. */
+    public int getRound() {
+        return round;
     }
 
     /** ¿Está muerto todo el mundo? Entonces la partida ha terminado. */
@@ -356,31 +368,38 @@ public final class World {
         popup(enemy.isBroken() ? "¡ROTO!" : "PARRY", enemy);
     }
 
-    private void updateResets(double dt) {
-        boolean waiting = !player.isAlive() || enemies.isEmpty();
-        if (!waiting) {
+    /**
+     * Avanza las rondas: mientras quede algún enemigo no pasa nada; con la
+     * oleada caída, cuenta una pasada corta y lanza la siguiente.
+     */
+    private void updateRounds(double dt) {
+        if (!enemies.isEmpty()) {
             return;
         }
-        resetTimer += dt;
-        if (!player.isAlive() && resetTimer >= RESTART_DELAY) {
-            restart();
-        } else if (player.isAlive() && resetTimer >= RESPAWN_DELAY) {
+        waveTimer += dt;
+        if (waveTimer >= WAVE_BREAK) {
+            round++;
             spawnEnemies();
         }
     }
 
-    private void restart() {
-        player = new Player(120, floorY);
-        bullets.clear();
-        popups.clear();
-        spawnEnemies();
-    }
-
+    /**
+     * Lanza la oleada de la ronda actual: 1 bruto + 1 tirador en la 1 y un
+     * enemigo más por ronda (mezcla de los dos tipos), hasta el tope.
+     * Se reparten por la derecha de la arena para no aparecer encima del
+     * jugador.
+     */
     private void spawnEnemies() {
         enemies.clear();
-        enemies.add(new Brute(width - 420, floorY));
-        enemies.add(new Gunner(width - 140, floorY));
-        resetTimer = 0;
+        int count = Math.min(round + 1, MAX_ENEMIES_PER_ROUND);
+        double left = width * 0.4;
+        double right = width - 140;
+        for (int i = 0; i < count; i++) {
+            double x = count == 1 ? right : left + (right - left) * i / (count - 1);
+            // Alternando tipos: la ronda 1 queda como 1 bruto + 1 tirador.
+            enemies.add(i % 2 == 0 ? new Brute(x, floorY) : new Gunner(x, floorY));
+        }
+        waveTimer = 0;
     }
 
     private void popup(String text, Entity where) {
@@ -413,6 +432,13 @@ public final class World {
     }
 
     private void renderHud(Graphics2D g, DeviceType device) {
+        // Ronda actual, arriba a la derecha, con el mismo estilo de texto
+        // del resto del HUD.
+        g.setColor(TEXT);
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
+        String roundText = "Ronda " + round;
+        g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
+
         // Vida en corazones (cuadrados, por ahora). Un corazón a medias se
         // rellena solo en parte: la cura puede devolver fracciones.
         for (int i = 0; i < Player.MAX_HEALTH; i++) {

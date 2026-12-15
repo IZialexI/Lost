@@ -49,8 +49,12 @@ public final class Game implements Runnable {
 
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
+    private final RecordStore records = RecordStore.defaults();
     private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT);
     private final Window window;
+
+    /** Rondas máximas alcanzadas en cualquier partida de siempre. */
+    private int record;
 
     /** Solo existe mientras se juega o se muestra el fin de esa partida. */
     private World world;
@@ -63,6 +67,8 @@ public final class Game implements Runnable {
 
     public Game() {
         window = new Window(TITLE, WIDTH, HEIGHT, keyboard, this::stop);
+        record = records.load(); // El récord se muestra ya en el menú.
+        menu.setRecord(record);
     }
 
     /** Arranca el bucle en un hilo propio para no bloquear el de Swing. */
@@ -156,9 +162,14 @@ public final class Game implements Runnable {
     }
 
     private void enterGameOver() {
-        // Provisional: las cifras reales (rondas y récord) llegan con las
-        // rondas y el récord persistente de la tanda.
-        gameOver = new GameOverScreen(WIDTH, HEIGHT, 0, 0);
+        int reached = world.getRound(); // La ronda en la que cayó es la alcanzada.
+        if (reached > record) {
+            record = reached;
+            records.save(record);
+        }
+        // Se sobreviven las rondas completadas: la última no se llegó a cerrar.
+        gameOver = new GameOverScreen(WIDTH, HEIGHT, reached - 1, record);
+        menu.setRecord(record);
         state = State.GAMEOVER;
     }
 

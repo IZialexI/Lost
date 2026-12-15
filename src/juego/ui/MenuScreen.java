@@ -30,10 +30,16 @@ public final class MenuScreen {
     private final int width;
     private final int height;
     private final MenuNav nav = new MenuNav(OPTIONS.length);
+    private int record;
 
     public MenuScreen(int width, int height) {
         this.width = width;
         this.height = height;
+    }
+
+    /** Rondas máximas alcanzadas, para mostrarlas bajo el título. */
+    public void setRecord(int record) {
+        this.record = record;
     }
 
     /** Avanza la navegación un paso y dice qué decidió el jugador. */
@@ -58,6 +64,12 @@ public final class MenuScreen {
             copy.setFont(copy.getFont().deriveFont(Font.BOLD, 96f));
             drawCentered(copy, TITLE, height / 2 - 190);
 
+            // El récord persistente, debajo del título.
+            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 26f));
+            copy.setColor(DIM);
+            drawCentered(copy, "Récord: " + record, height / 2 - 140);
+
+            copy.setColor(TEXT);
             copy.setFont(copy.getFont().deriveFont(Font.BOLD, 40f));
             for (int i = 0; i < OPTIONS.length; i++) {
                 boolean selected = i == nav.selected();
