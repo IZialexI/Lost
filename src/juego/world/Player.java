@@ -16,7 +16,9 @@ import juego.input.PlayerInput;
  * uno solo ({@link State}) y cada estado decide qué se puede hacer. Así no
  * hay combinaciones raras. La excepción son los canceles deliberados:
  * atacar o pulsar el especial cortan el dash (también el especial) al
- * instante, y la acción nueva pasa a gestionar la velocidad.
+ * instante, y saltar cancela el deslizamiento y el dash en tierra, en los
+ * tres casos la acción nueva pasa a gestionar la velocidad y la que sale
+ * la arrastra tal cual.
  * <p>
  * Defensas, de más fácil a más difícil:
  * <ul>
@@ -323,7 +325,12 @@ final class Player extends Entity {
                     }
                 }
                 case DASH -> {
-                    if (input.wasPressed(Action.DASH) && counterWindow > 0) {
+                    if (onGround && input.wasPressed(Action.JUMP)) {
+                        // Cancele: el salto arrastra la velocidad tal cual
+                        // (el dash en el aire no se cancela con salto).
+                        cancelDash();
+                        jump();
+                    } else if (input.wasPressed(Action.DASH) && counterWindow > 0) {
                         startDash(moveX, moveY); // Dash encadenado tras una esquiva perfecta.
                     } else if (input.wasPressed(Action.ATTACK)) {
                         // Cancele: el dash se corta y el ataque sale al instante.
@@ -343,9 +350,10 @@ final class Player extends Entity {
                 case SLIDE -> {
                     // Frena poco a poco: sale disparado y termina a media velocidad.
                     vx = facing * SLIDE_SPEED * (1 - 0.5 * stateTime / SLIDE_TIME);
-                    if (jumpBuffer > 0 && onGround) {
+                    if (input.wasPressed(Action.JUMP)) {
+                        // Cancele: el salto sale del deslizamiento conservando la velocidad.
                         endSlide();
-                        jump(); // Saltar desde el deslizamiento conserva la velocidad.
+                        jump();
                     } else if (stateTime >= SLIDE_TIME) {
                         endSlide();
                     }
