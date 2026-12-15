@@ -547,14 +547,15 @@ public final class World {
         int size = 24;
         int x = 24;
         int y = height - 31;
-        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.SPECIAL, Action.HEAL, Action.RUN, Action.EXIT };
+        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.SPECIAL, Action.HEAL, Action.EXIT };
         for (Action action : shown) {
             x += Glyphs.drawPrompt(g, action, action.getLabel(), device, x, y, size) + 20;
         }
         g.setColor(TEXT);
         g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
         String move = device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta";
-        g.drawString("Moverse: " + move + "   ·   Deslizarse: Dash hacia abajo en diagonal"
+        g.drawString("Moverse: " + move + "   ·   Correr: mantener Dash" +
+                "   ·   Deslizarse: Dash hacia abajo en diagonal"
                 + "   ·   Caer rápido: abajo en el aire   ·   Onda expansiva: Dash hacia abajo en el aire"
                 + "   ·   Especial: mantener y soltar", 24, y - 9);
     }

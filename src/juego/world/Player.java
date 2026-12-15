@@ -186,7 +186,6 @@ final class Player extends Entity {
     private double jumpBuffer;
     /** Se está manteniendo el botón del salto que lo empezó (para el salto corto). */
     private boolean jumpHeld;
-    private boolean running;
 
     private double dashCooldown;
     /** En el aire solo se puede hacer un dash; se recupera al tocar el suelo o al rebotar. */
@@ -269,25 +268,19 @@ final class Player extends Entity {
             coyoteTimer = COYOTE_TIME;
             airDashAvailable = true;
         }
-        if (moveX == 0) {
-            running = false;
-        }
-        if (input.wasPressed(Action.RUN)) {
-            running = true;
-        }
 
         // Si hay contraataque, sustituye a lo que haría ese botón normalmente.
         if (!(isCounterAvailable() && tryCounter(input, moveX, moveY))) {
             switch (state) {
                 case NORMAL -> {
-                    run(moveX, dt);
+                    run(moveX, dt, input);
                     startActions(input, moveX, moveY);
                 }
                 case ATTACK -> {
                     if (stateTime < LUNGE_TIME && attackDirX != 0) {
                         vx = attackDirX * LUNGE_SPEED;
                     } else {
-                        run(moveX, dt);
+                        run(moveX, dt, input);
                     }
                     if (input.wasPressed(Action.DASH)) {
                         startDash(moveX, moveY); // El dash cancela el ataque.
@@ -606,9 +599,14 @@ final class Player extends Entity {
         }
     }
 
-    private void run(double moveX, double dt) {
+    /**
+     * Se anda o se corre según se mantenga pulsado el botón de dash (teclado
+     * {@code K} / mando {@code B}): una pulsación dispara el dash y, si se
+     * sigue manteniendo, se corre desde ese momento hasta soltarlo.
+     */
+    private void run(double moveX, double dt, PlayerInput input) {
         double acceleration = onGround ? GROUND_ACCELERATION : AIR_ACCELERATION;
-        double speed = running ? RUN_SPEED : WALK_SPEED;
+        double speed = input.isDown(Action.DASH) ? RUN_SPEED : WALK_SPEED;
         vx = approach(vx, moveX * speed, acceleration * dt);
         // Atacando no se gira: el golpe sale hacia donde empezó.
         if (moveX != 0 && state == State.NORMAL) {

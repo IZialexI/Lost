@@ -13,13 +13,11 @@ public enum Action {
     MOVE_RIGHT("Derecha", KeyEvent.VK_D, Button.DPAD_RIGHT),
     MOVE_UP("Arriba", KeyEvent.VK_W, Button.DPAD_UP),
     MOVE_DOWN("Abajo", KeyEvent.VK_S, Button.DPAD_DOWN),
-    // Un toque y se corre hasta que se deja de avanzar. En el mando es
-    // hundir el stick con el que se mueve.
-    RUN("Correr", KeyEvent.VK_SHIFT, Button.LEFT_STICK),
     JUMP("Saltar", KeyEvent.VK_SPACE, Button.SOUTH),
     // Atacar justo cuando llega un golpe es el parry: no hay botón aparte.
     ATTACK("Atacar / Parry", KeyEvent.VK_J, Button.WEST),
-    // Hacia abajo en diagonal, el dash es un deslizamiento.
+    // Hacia abajo en diagonal, el dash es un deslizamiento. Se dispara con
+    // una pulsación y se corre mientras se mantiene pulsado.
     DASH("Dash", KeyEvent.VK_K, Button.EAST),
     // Dash especial que daña lo que atraviesa. Se mantiene para cargarlo y
     // gasta barra de poder, igual que curarse.
