@@ -14,7 +14,9 @@ import juego.input.PlayerInput;
  * <p>
  * Funciona como una <em>máquina de estados</em>: en cada momento está en
  * uno solo ({@link State}) y cada estado decide qué se puede hacer. Así no
- * hay combinaciones raras, como atacar en mitad de un dash.
+ * hay combinaciones raras. La excepción son los canceles deliberados:
+ * atacar o pulsar el especial cortan el dash (también el especial) al
+ * instante, y la acción nueva pasa a gestionar la velocidad.
  * <p>
  * Defensas, de más fácil a más difícil:
  * <ul>
@@ -306,10 +308,34 @@ final class Player extends Entity {
                         releaseSpecial(moveX, moveY);
                     }
                 }
-                case SPECIAL_DASH -> updateSpecialDash();
+                case SPECIAL_DASH -> {
+                    // Los mismos canceles que en el dash normal.
+                    if (input.wasPressed(Action.ATTACK)) {
+                        cancelSpecialDash();
+                        startAttack(moveX, moveY);
+                    } else if (input.wasPressed(Action.SPECIAL)) {
+                        cancelSpecialDash();
+                        if (power >= SPECIAL_COST) {
+                            startCharge();
+                        }
+                    } else {
+                        updateSpecialDash();
+                    }
+                }
                 case DASH -> {
                     if (input.wasPressed(Action.DASH) && counterWindow > 0) {
                         startDash(moveX, moveY); // Dash encadenado tras una esquiva perfecta.
+                    } else if (input.wasPressed(Action.ATTACK)) {
+                        // Cancele: el dash se corta y el ataque sale al instante.
+                        cancelDash();
+                        startAttack(moveX, moveY);
+                    } else if (input.wasPressed(Action.SPECIAL)) {
+                        // Cancele: con barra sale la carga; sin ella, el dash
+                        // simplemente termina.
+                        cancelDash();
+                        if (power >= SPECIAL_COST) {
+                            startCharge();
+                        }
                     } else {
                         updateDash();
                     }
@@ -622,12 +648,7 @@ final class Player extends Entity {
         } else if (input.wasPressed(Action.ATTACK)) {
             startAttack(moveX, moveY);
         } else if (input.wasPressed(Action.SPECIAL) && power >= SPECIAL_COST) {
-            // Plantado desde este mismo frame: ni se mueve ni cae mientras carga.
-            vx = 0;
-            if (!onGround) {
-                vy = 0; // En el aire, la carga empieza a flotar ya.
-            }
-            setState(State.CHARGE);
+            startCharge();
         } else if (input.wasPressed(Action.HEAL)) {
             startHeal();
         }
@@ -780,6 +801,35 @@ final class Player extends Entity {
         vx *= DASH_END_SPEED_KEPT;
         vy *= DASH_END_SPEED_KEPT;
         setState(State.NORMAL);
+    }
+
+    /**
+     * Corta el dash porque otro botón lo cancela: la acción que empieza
+     * pasa a gestionar la velocidad, así que aquí no se aplica el recorte
+     * de fin de dash. El dash sí cuenta como gastado (mismo cooldown que
+     * si hubiera terminado solo).
+     */
+    private void cancelDash() {
+        // Tras una esquiva perfecta el dash queda listo ya: se puede encadenar.
+        dashCooldown = counterWindow > 0 ? 0 : DASH_COOLDOWN;
+        setState(State.NORMAL);
+    }
+
+    /** Igual que {@link #cancelDash()} pero para el dash especial, que no fija cooldown de dash. */
+    private void cancelSpecialDash() {
+        setState(State.NORMAL);
+    }
+
+    /**
+     * Empieza la carga del dash especial: plantado y flotando desde este
+     * mismo frame; la barra se gasta al soltar.
+     */
+    private void startCharge() {
+        vx = 0;
+        if (!onGround) {
+            vy = 0; // En el aire, la carga empieza a flotar ya.
+        }
+        setState(State.CHARGE);
     }
 
     /**
