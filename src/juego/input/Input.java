@@ -16,9 +16,18 @@ public class Input implements PlayerInput {
     private final Keyboard keyboard;
     private final Gamepads gamepads = new Gamepads();
     private DeviceType activeDevice = DeviceType.KEYBOARD;
+    /** Entrada del jugador 2, creada al ligarla al segundo mando (drop-in coop). */
+    private GamepadInput secondPlayer;
+    /** El mando al que está ligada esa entrada, para avisarle si se desconecta. */
+    private Gamepad secondPlayerPad;
 
     public Input(Keyboard keyboard) {
         this.keyboard = keyboard;
+        gamepads.setOnDisconnect(gamepad -> {
+            if (gamepad == secondPlayerPad && secondPlayer != null) {
+                secondPlayer.onDisconnected(); // Deja de responder: todo a 0.
+            }
+        });
     }
 
     /** Arranca los mandos. Debe llamarse desde el hilo del bucle. */
@@ -75,6 +84,29 @@ public class Input implements PlayerInput {
     /** Dispositivo usado por última vez; decide qué glifos se muestran. */
     public DeviceType getActiveDevice() {
         return activeDevice;
+    }
+
+    /** ¿Hay un segundo mando conectado? El primero es el del jugador 1, junto al teclado. */
+    public boolean hasSecondGamepad() {
+        return gamepads.gamepadAt(1) != null;
+    }
+
+    /** ¿Se ha pulsado un botón de cara (A/B/X/Y) en el segundo mando? */
+    public boolean secondGamepadFaceButtonPressed() {
+        return gamepads.faceButtonJustPressed(1);
+    }
+
+    /**
+     * La entrada del jugador 2, ligada al segundo mando conectado. Se crea
+     * una sola vez: si ese mando se desconecta, la entrada queda muda en vez
+     * de reventar (ver {@link GamepadInput#onDisconnected}).
+     */
+    public GamepadInput secondPlayerInput() {
+        if (secondPlayer == null) {
+            secondPlayerPad = gamepads.gamepadAt(1);
+            secondPlayer = new GamepadInput(secondPlayerPad);
+        }
+        return secondPlayer;
     }
 
     private double axis(Action negative, Action positive, double stick) {

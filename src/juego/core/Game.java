@@ -140,10 +140,23 @@ public final class Game implements Runnable {
             state = State.MENU; // ESC vuelve al menú; desde el menú se sale.
             return;
         }
+        tryJoinSecondPlayer();
         world.update(input, SECONDS_PER_UPDATE);
         if (world.allPlayersDead()) {
             enterGameOver();
         }
+    }
+
+    /**
+     * Coop drop-in: habiendo un segundo mando conectado, cualquier botón de
+     * cara (A/B/X/Y) del segundo mando mete al jugador 2 en la partida en
+     * curso, con su propio mando.
+     */
+    private void tryJoinSecondPlayer() {
+        if (world.hasSecondPlayer() || !input.hasSecondGamepad() || !input.secondGamepadFaceButtonPressed()) {
+            return;
+        }
+        world.addSecondPlayer(input.secondPlayerInput());
     }
 
     private void updateGameOver() {

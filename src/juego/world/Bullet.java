@@ -82,6 +82,11 @@ final class Bullet {
         return reflected;
     }
 
+    /** Daño contra los jugadores: ×1,5 si la disparó un enemigo reforzado por el coop. */
+    double getDamage() {
+        return shooter.isBuffed() ? DAMAGE * Enemy.COOP_BUFF_SCALE : DAMAGE;
+    }
+
     boolean isAlive() {
         return alive;
     }

@@ -20,7 +20,8 @@ import juego.ui.Glyphs;
  * La partida sobrevive por rondas: cada ronda lanza una oleada (la 1 es un
  * bruto y un tirador; cada ronda siguiente añade un enemigo más, hasta un
  * tope) y, cuando todos caen, pasa una corta pasada antes de la siguiente.
- * Cuando todos los jugadores mueren, la partida termina: de eso se encarga
+ * Puede haber un segundo jugador (coop drop-in, naranja) con su propia
+ * entrada; cuando TODOS mueren, la partida termina: de eso se encarga
  * {@link juego.core.Game}.
  */
 public final class World {
@@ -51,6 +52,9 @@ public final class World {
     private static final Color POWER = new Color(150, 110, 255);
     private static final Color POWER_EMPTY = new Color(50, 45, 75);
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
+    /** Mismo personaje para los dos; el jugador 2 se distingue por el color. */
+    private static final Color PLAYER_ONE = new Color(70, 150, 230);
+    private static final Color PLAYER_TWO = new Color(240, 140, 40);
 
     /** Texto flotante que sube y se desvanece ("PARRY", "¡ROTO!"...). */
     private record Popup(String text, double x, double y, double createdAt) {
@@ -63,7 +67,15 @@ public final class World {
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
-    private Player player;
+    /** Los jugadores en juego: el 1 desde el principio, el 2 si entra al drop-in. */
+    private final List<Player> players = new ArrayList<>();
+    /**
+     * La entrada de cada jugador, en paralelo a {@code players}: la del 1
+     * llega en cada {@link #update}; la del 2 se liga a su mando al entrar.
+     */
+    private final List<PlayerInput> inputs = new ArrayList<>();
+    /** Hay jugador 2: los enemigos nacen reforzados (y ya lo estaban los vivos). */
+    private boolean coop;
 
     /** Tiempo total de juego. Sirve para la vida de los textos flotantes. */
     private double clock;
@@ -89,17 +101,21 @@ public final class World {
         solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
         solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
 
-        player = new Player(120, floorY);
+        players.add(new Player(120, floorY, PLAYER_ONE));
+        inputs.add(null); // La entrada del jugador 1 llega en update().
         spawnEnemies();
     }
 
     public void update(PlayerInput input, double dt) {
         clock += dt;
-        player.update(input, this, dt);
+        inputs.set(0, input);
+        for (int i = 0; i < players.size(); i++) {
+            players.get(i).update(inputs.get(i), this, dt);
+        }
         resolveShockwave();
 
-        // Enemigos y balas a cámara lenta durante el contraataque.
-        double enemyDt = player.isInCounterWindow() ? dt * COUNTER_TIME_SCALE : dt;
+        // Enemigos y balas a cámara lenta si alguien está en contraataque.
+        double enemyDt = anyCounterWindow() ? dt * COUNTER_TIME_SCALE : dt;
         for (Enemy enemy : enemies) {
             enemy.update(this, enemyDt);
         }
@@ -139,12 +155,14 @@ public final class World {
         for (Bullet bullet : bullets) {
             bullet.render(g);
         }
-        Graphics2D copy = (Graphics2D) g.create();
-        player.render(copy);
-        copy.dispose();
+        for (Player player : players) {
+            Graphics2D copy = (Graphics2D) g.create();
+            player.render(copy);
+            copy.dispose();
+        }
 
         renderShockwave(g);
-        if (player.isInCounterWindow()) {
+        if (anyCounterWindow()) {
             g.setColor(COUNTER_TINT);
             g.fillRect(0, 0, width, height);
         }
@@ -170,8 +188,23 @@ public final class World {
         return box.intersects(0, 0, width, height);
     }
 
+    /** El jugador 1; los demás solo existen si entra el coop drop-in. */
     Player getPlayer() {
-        return player;
+        return players.get(0);
+    }
+
+    /**
+     * El jugador vivo más cercano a {@code from}, o {@code null} si todos
+     * caen: los enemigos van a por el que más tienen delante.
+     */
+    Player nearestLivingPlayer(Entity from) {
+        Player nearest = null;
+        for (Player player : players) {
+            if (player.isAlive() && (nearest == null || from.distanceTo(player) < from.distanceTo(nearest))) {
+                nearest = player;
+            }
+        }
+        return nearest;
     }
 
     /** La ronda en curso, empezando en 1: es lo que se muestra en el HUD. */
@@ -181,34 +214,67 @@ public final class World {
 
     /** ¿Está muerto todo el mundo? Entonces la partida ha terminado. */
     public boolean allPlayersDead() {
-        return !player.isAlive();
+        for (Player player : players) {
+            if (player.isAlive()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** ¿Ya está el segundo jugador en la partida? */
+    public boolean hasSecondPlayer() {
+        return players.size() > 1;
+    }
+
+    /**
+     * Entra el jugador 2 (coop drop-in): mismo personaje en naranja, con su
+     * propia vida, estamina y poder, ligados a su mando vía {@code input}.
+     * Todos los enemigos presentes se refuerzan ×1,5 (daño, vida y
+     * estamina) y los que nazcan también.
+     */
+    public void addSecondPlayer(PlayerInput input) {
+        if (coop) {
+            return;
+        }
+        players.add(new Player(220, floorY, PLAYER_TWO));
+        inputs.add(input);
+        coop = true;
+        for (Enemy enemy : enemies) {
+            enemy.applyCoopBuff();
+        }
     }
 
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
     }
 
-    /** Porrazos de los enemigos contra el jugador. */
+    /** Porrazos de los enemigos contra los jugadores: alcanza a quien esté en la zona. */
     private void resolveEnemyAttacks() {
         for (Enemy enemy : enemies) {
             Rectangle2D.Double hitbox = enemy.attackHitbox();
-            if (hitbox == null || !hitbox.intersects(player.bounds())) {
+            if (hitbox == null) {
                 continue;
             }
-            Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamage());
-            switch (outcome) {
-                case PARRIED -> {
-                    enemy.attackResolved();
-                    parry(enemy);
+            for (Player player : players) {
+                if (!hitbox.intersects(player.bounds())) {
+                    continue;
                 }
-                case PERFECT_DODGE -> {
-                    enemy.attackResolved();
-                    popup("¡ESQUIVA PERFECTA!", player);
-                }
-                case HIT -> enemy.attackResolved();
-                case AVOIDED -> {
-                    // Se esquiva solo mientras dura el dash: si el golpe sigue
-                    // activo cuando acaba, aún puede dar.
+                Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled());
+                switch (outcome) {
+                    case PARRIED -> {
+                        enemy.attackResolved();
+                        parry(enemy);
+                    }
+                    case PERFECT_DODGE -> {
+                        enemy.attackResolved();
+                        popup("¡ESQUIVA PERFECTA!", player);
+                    }
+                    case HIT -> enemy.attackResolved();
+                    case AVOIDED -> {
+                        // Se esquiva solo mientras dura el dash: si el golpe sigue
+                        // activo cuando acaba, aún puede dar.
+                    }
                 }
             }
         }
@@ -228,32 +294,41 @@ public final class World {
                         break;
                     }
                 }
-            } else if (bullet.bounds().intersects(player.bounds())) {
-                switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), Bullet.DAMAGE)) {
-                    case PARRIED -> {
-                        bullet.reflect();
-                        popup("PARRY", player);
+            } else {
+                // Una bala solo puede alcanzar a un jugador: al primero que la toca.
+                for (Player player : players) {
+                    if (!bullet.bounds().intersects(player.bounds())) {
+                        continue;
                     }
-                    case PERFECT_DODGE -> popup("¡ESQUIVA PERFECTA!", player);
-                    case HIT -> bullet.destroy();
-                    case AVOIDED -> {
-                        // La bala sigue su camino.
+                    switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage())) {
+                        case PARRIED -> {
+                            bullet.reflect();
+                            popup("PARRY", player);
+                        }
+                        case PERFECT_DODGE -> popup("¡ESQUIVA PERFECTA!", player);
+                        case HIT -> bullet.destroy();
+                        case AVOIDED -> {
+                            // La bala sigue su camino.
+                        }
                     }
+                    break;
                 }
             }
         }
     }
 
     private void resolvePlayerAttack() {
-        Rectangle2D.Double hitbox = player.attackHitbox();
-        if (hitbox == null) {
-            return;
-        }
-        for (Enemy enemy : enemies) {
-            if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
-                boolean wasBroken = enemy.isBroken();
-                enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
-                announceBreak(enemy, wasBroken);
+        for (Player player : players) {
+            Rectangle2D.Double hitbox = player.attackHitbox();
+            if (hitbox == null) {
+                continue;
+            }
+            for (Enemy enemy : enemies) {
+                if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
+                    boolean wasBroken = enemy.isBroken();
+                    enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
+                    announceBreak(enemy, wasBroken);
+                }
             }
         }
     }
@@ -263,22 +338,24 @@ public final class World {
      * cercanos, sin quitar vida. La del dash especial es más ancha y fuerte.
      */
     private void resolveShockwave() {
-        Shockwave wave = player.consumeShockwave();
-        if (wave == null) {
-            return;
-        }
-        shockwaveX = player.centerX();
-        shockwaveY = player.y + player.height;
-        shockwaveAt = clock;
-        lastShockwave = wave;
+        for (Player player : players) {
+            Shockwave wave = player.consumeShockwave();
+            if (wave == null) {
+                continue;
+            }
+            shockwaveX = player.centerX();
+            shockwaveY = player.y + player.height;
+            shockwaveAt = clock;
+            lastShockwave = wave;
 
-        Rectangle2D.Double area = new Rectangle2D.Double(
-                shockwaveX - wave.width / 2, shockwaveY - Shockwave.HEIGHT, wave.width, Shockwave.HEIGHT);
-        for (Enemy enemy : enemies) {
-            if (!enemy.isThrown() && area.intersects(enemy.bounds())) {
-                boolean wasBroken = enemy.isBroken();
-                enemy.shockwave(wave, awayFrom(player, enemy));
-                announceBreak(enemy, wasBroken);
+            Rectangle2D.Double area = new Rectangle2D.Double(
+                    shockwaveX - wave.width / 2, shockwaveY - Shockwave.HEIGHT, wave.width, Shockwave.HEIGHT);
+            for (Enemy enemy : enemies) {
+                if (!enemy.isThrown() && area.intersects(enemy.bounds())) {
+                    boolean wasBroken = enemy.isBroken();
+                    enemy.shockwave(wave, awayFrom(player, enemy));
+                    announceBreak(enemy, wasBroken);
+                }
             }
         }
     }
@@ -288,27 +365,31 @@ public final class World {
      * hirientes: a cada uno solo le puede dar una vez por pasada.
      */
     private void resolvePiercing() {
-        if (!player.isPiercing()) {
-            return;
-        }
-        for (Enemy enemy : enemies) {
-            if (enemy.isAlive() && player.bounds().intersects(enemy.bounds()) && player.registerHit(enemy)) {
-                boolean wasBroken = enemy.isBroken();
-                enemy.takeHit(player.pierceDamage(), player.pierceStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
-                announceBreak(enemy, wasBroken);
+        for (Player player : players) {
+            if (!player.isPiercing()) {
+                continue;
+            }
+            for (Enemy enemy : enemies) {
+                if (enemy.isAlive() && player.bounds().intersects(enemy.bounds()) && player.registerHit(enemy)) {
+                    boolean wasBroken = enemy.isBroken();
+                    enemy.takeHit(player.pierceDamage(), player.pierceStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
+                    announceBreak(enemy, wasBroken);
+                }
             }
         }
     }
 
     /** El dash especial devuelve las balas que toca, como un parry. */
     private void reflectBulletsOnSpecialDash() {
-        if (!player.isSpecialDashing()) {
-            return;
-        }
-        for (Bullet bullet : bullets) {
-            if (bullet.isAlive() && !bullet.isReflected() && bullet.bounds().intersects(player.bounds())) {
-                bullet.reflect();
-                popup("DEVUELTA", player);
+        for (Player player : players) {
+            if (!player.isSpecialDashing()) {
+                continue;
+            }
+            for (Bullet bullet : bullets) {
+                if (bullet.isAlive() && !bullet.isReflected() && bullet.bounds().intersects(player.bounds())) {
+                    bullet.reflect();
+                    popup("DEVUELTA", player);
+                }
             }
         }
     }
@@ -334,20 +415,32 @@ public final class World {
      * perfora (dash especial y su deslizamiento dañino).
      */
     private void pushPlayerOutOfEnemies() {
-        if (player.isDashing() || player.isPiercing() || !player.isAlive()) {
-            return;
-        }
-        for (Enemy enemy : enemies) {
-            if (enemy.isThrown() || !player.bounds().intersects(enemy.bounds())) {
+        for (Player player : players) {
+            if (player.isDashing() || player.isPiercing() || !player.isAlive()) {
                 continue;
             }
-            double oldX = player.x;
-            player.x = player.centerX() < enemy.centerX() ? enemy.x - player.width : enemy.x + enemy.width;
-            // Contra una pared no cabe por ese lado: se le deja donde estaba.
-            if (collidesWithSolid(player.bounds())) {
-                player.x = oldX;
+            for (Enemy enemy : enemies) {
+                if (enemy.isThrown() || !player.bounds().intersects(enemy.bounds())) {
+                    continue;
+                }
+                double oldX = player.x;
+                player.x = player.centerX() < enemy.centerX() ? enemy.x - player.width : enemy.x + enemy.width;
+                // Contra una pared no cabe por ese lado: se le deja donde estaba.
+                if (collidesWithSolid(player.bounds())) {
+                    player.x = oldX;
+                }
             }
         }
+    }
+
+    /** ¿Algún jugador en contraataque? Entonces el mundo va a cámara lenta. */
+    private boolean anyCounterWindow() {
+        for (Player player : players) {
+            if (player.isInCounterWindow()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Hacia dónde empujar a {@code target} para alejarlo de {@code from}: 1 o -1. */
@@ -397,7 +490,11 @@ public final class World {
         for (int i = 0; i < count; i++) {
             double x = count == 1 ? right : left + (right - left) * i / (count - 1);
             // Alternando tipos: la ronda 1 queda como 1 bruto + 1 tirador.
-            enemies.add(i % 2 == 0 ? new Brute(x, floorY) : new Gunner(x, floorY));
+            Enemy enemy = i % 2 == 0 ? new Brute(x, floorY) : new Gunner(x, floorY);
+            if (coop) {
+                enemy.applyCoopBuff(); // Con el jugador 2 dentro, la oleada nace reforzada.
+            }
+            enemies.add(enemy);
         }
         waveTimer = 0;
     }
@@ -439,43 +536,15 @@ public final class World {
         String roundText = "Ronda " + round;
         g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
 
-        // Vida en corazones (cuadrados, por ahora). Un corazón a medias se
-        // rellena solo en parte: la cura puede devolver fracciones.
-        for (int i = 0; i < Player.MAX_HEALTH; i++) {
-            int left = 24 + i * 34;
-            double fill = Math.clamp(player.getHealth() - i, 0, 1);
-            g.setColor(HEART_EMPTY);
-            g.fillRoundRect(left, 20, 26, 26, 8, 8);
-            g.setColor(HEART);
-            g.fillRoundRect(left, 20, (int) (26 * fill), 26, 8, 8);
-        }
-
-        // Barra de poder, con una marca por cada dash especial que cabe.
-        int barWidth = (int) (Player.MAX_HEALTH * 34 - 8);
-        g.setColor(POWER_EMPTY);
-        g.fillRect(24, 54, barWidth, 12);
-        g.setColor(POWER);
-        g.fillRect(24, 54, (int) (barWidth * player.getPower() / Player.MAX_POWER), 12);
-        g.setColor(BACKGROUND);
-        for (double mark = Player.SPECIAL_COST; mark < Player.MAX_POWER; mark += Player.SPECIAL_COST) {
-            int markX = 24 + (int) (barWidth * mark / Player.MAX_POWER);
-            g.fillRect(markX - 1, 54, 2, 12);
-        }
-        renderCooldownIcons(g);
-
-        // Controles abajo. En el contraataque, encima del jugador, solo los
-        // que se pueden usar y con lo que hacen en ese momento.
-        int size = 30;
-        if (player.isCounterAvailable()) {
-            int x = (int) Math.clamp(player.centerX() - 230, 10, width - 480);
-            int y = (int) player.y - 100;
-            x += Glyphs.drawPrompt(g, Action.ATTACK, "Golpear", device, x, y, size) + 24;
-            x += Glyphs.drawPrompt(g, Action.JUMP, "Rebotar", device, x, y, size) + 24;
-            Glyphs.drawPrompt(g, Action.THROW, "Lanzar", device, x, y, size);
+        // Un bloque de HUD por jugador (corazones + barra de poder + iconos),
+        // apilados: con el jugador 2, el suyo va debajo.
+        int rowHeight = 94;
+        for (int i = 0; i < players.size(); i++) {
+            renderPlayerHud(g, players.get(i), device, i * rowHeight);
         }
 
         // Abajo, en la franja del suelo: botones y, encima, las combinaciones.
-        size = 24;
+        int size = 24;
         int x = 24;
         int y = height - 31;
         Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.SPECIAL, Action.HEAL, Action.RUN, Action.EXIT };
@@ -491,15 +560,59 @@ public final class World {
     }
 
     /**
+     * El bloque de HUD de un jugador: corazones, barra de poder con marcas
+     * de dash especial, iconos de recarga y, en el contraataque, los
+     * controles disponibles encima del personaje.
+     *
+     * @param top desplazamiento vertical: el jugador 2 se apila debajo.
+     */
+    private void renderPlayerHud(Graphics2D g, Player player, DeviceType device, int top) {
+        // Vida en corazones (cuadrados, por ahora). Un corazón a medias se
+        // rellena solo en parte: la cura puede devolver fracciones.
+        for (int i = 0; i < Player.MAX_HEALTH; i++) {
+            int left = 24 + i * 34;
+            double fill = Math.clamp(player.getHealth() - i, 0, 1);
+            g.setColor(HEART_EMPTY);
+            g.fillRoundRect(left, 20 + top, 26, 26, 8, 8);
+            g.setColor(HEART);
+            g.fillRoundRect(left, 20 + top, (int) (26 * fill), 26, 8, 8);
+        }
+
+        // Barra de poder, con una marca por cada dash especial que cabe.
+        int barWidth = (int) (Player.MAX_HEALTH * 34 - 8);
+        g.setColor(POWER_EMPTY);
+        g.fillRect(24, 54 + top, barWidth, 12);
+        g.setColor(POWER);
+        g.fillRect(24, 54 + top, (int) (barWidth * player.getPower() / Player.MAX_POWER), 12);
+        g.setColor(BACKGROUND);
+        for (double mark = Player.SPECIAL_COST; mark < Player.MAX_POWER; mark += Player.SPECIAL_COST) {
+            int markX = 24 + (int) (barWidth * mark / Player.MAX_POWER);
+            g.fillRect(markX - 1, 54 + top, 2, 12);
+        }
+        renderCooldownIcons(g, player, top);
+
+        // Controles abajo. En el contraataque, encima del jugador, solo los
+        // que se pueden usar y con lo que hacen en ese momento.
+        if (player.isCounterAvailable()) {
+            int size = 30;
+            int x = (int) Math.clamp(player.centerX() - 230, 10, width - 480);
+            int y = (int) player.y - 100;
+            x += Glyphs.drawPrompt(g, Action.ATTACK, "Golpear", device, x, y, size) + 24;
+            x += Glyphs.drawPrompt(g, Action.JUMP, "Rebotar", device, x, y, size) + 24;
+            Glyphs.drawPrompt(g, Action.THROW, "Lanzar", device, x, y, size);
+        }
+    }
+
+    /**
      * Iconos de recarga debajo de la barra de poder, estilo Cyberpunk 2077:
      * solo se ven mientras se recargan; cuando están listos, desaparecen.
      */
-    private void renderCooldownIcons(Graphics2D g) {
+    private void renderCooldownIcons(Graphics2D g, Player player, int top) {
         int size = 22;
-        int top = 54 + 12 + 6;
+        int y = 54 + 12 + 6 + top;
         int x = 24;
-        x = drawCooldownIcon(g, x, top, size, "onda", player.getShockwaveCooldown(), Player.SHOCKWAVE_COOLDOWN);
-        drawCooldownIcon(g, x, top, size, "cura", player.getHealCooldown(), Player.HEAL_COOLDOWN);
+        x = drawCooldownIcon(g, x, y, size, "onda", player.getShockwaveCooldown(), Player.SHOCKWAVE_COOLDOWN);
+        drawCooldownIcon(g, x, y, size, "cura", player.getHealCooldown(), Player.HEAL_COOLDOWN);
     }
 
     /**

@@ -25,6 +25,11 @@ import java.awt.geom.Rectangle2D;
 abstract class Enemy extends Entity {
 
     private static final double MAX_STAMINA = 100;
+    /**
+     * El buff coop (entra el jugador 2) multiplica daño, vida y estamina.
+     * Se aplica como estado ({@code buffed}), no copiando valores sueltos.
+     */
+    static final double COOP_BUFF_SCALE = 1.5;
     private static final double PARRY_STAMINA_LOSS = 35;
     /** Parte del daño que llega a la vida mientras queda estamina. */
     private static final double SHIELDED_DAMAGE = 0.25;
@@ -61,10 +66,12 @@ abstract class Enemy extends Entity {
     private static final Color BROKEN_COLOR = new Color(255, 120, 30);
     private static final Color BAR_BACKGROUND = new Color(0, 0, 0, 150);
 
-    private final double maxHealth;
+    private double maxHealth;
     private double health;
     /** Multiplica la estamina que pierde: más de 1 se rompe antes; menos de 1 aguanta más. */
     private final double staminaWeakness;
+    /** La estamina máxima real: la base, o ×1,5 con el buff coop. */
+    private double maxStamina = MAX_STAMINA;
     /** Multiplica los empujes que recibe; sale de su tamaño. */
     private final double pushScale;
     private double stamina = MAX_STAMINA;
@@ -73,6 +80,8 @@ abstract class Enemy extends Entity {
     private boolean broken;
     private boolean thrown;
     private double hurtFlash;
+    /** Reforzado por el coop: más daño, vida y estamina (ver {@link #applyCoopBuff}). */
+    private boolean buffed;
 
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
@@ -83,6 +92,25 @@ abstract class Enemy extends Entity {
         this.health = maxHealth;
         this.staminaWeakness = staminaWeakness;
         this.pushScale = PUSH_REFERENCE_AREA / (width * height);
+    }
+
+    /**
+     * El buff coop: daño, vida y estamina a ×1,5. También a los que ya
+     * estaban, escalando lo que tienen para no curar de más.
+     */
+    void applyCoopBuff() {
+        if (buffed) {
+            return;
+        }
+        buffed = true;
+        maxHealth *= COOP_BUFF_SCALE;
+        health *= COOP_BUFF_SCALE;
+        maxStamina *= COOP_BUFF_SCALE;
+        stamina *= COOP_BUFF_SCALE;
+    }
+
+    boolean isBuffed() {
+        return buffed;
     }
 
     /** IA de cada enemigo: decide {@link #walkSpeed} y ataques. Solo se llama si puede actuar. */
@@ -110,6 +138,11 @@ abstract class Enemy extends Entity {
         return 0;
     }
 
+    /** El daño real del ataque cuerpo a cuerpo, con el buff coop aplicado. */
+    final double attackDamageScaled() {
+        return attackDamage() * (buffed ? COOP_BUFF_SCALE : 1);
+    }
+
     /** El golpe ya ha alcanzado (o se lo han parado): no debe volver a contar en este ataque. */
     void attackResolved() {
     }
@@ -132,7 +165,7 @@ abstract class Enemy extends Entity {
                 // Al salir de la rotura vuelve con la estamina llena: si no,
                 // el siguiente parry lo rompería otra vez al momento.
                 broken = false;
-                stamina = MAX_STAMINA;
+                stamina = maxStamina;
             }
             walkSpeed = 0;
         } else {
@@ -258,7 +291,7 @@ abstract class Enemy extends Entity {
         g.setColor(HEALTH_COLOR);
         g.fillRect(left, top, (int) (barWidth * Math.max(health, 0) / maxHealth), 5);
         g.setColor(broken ? BROKEN_COLOR : STAMINA_COLOR);
-        g.fillRect(left, top + 6, (int) (barWidth * stamina / MAX_STAMINA), 4);
+        g.fillRect(left, top + 6, (int) (barWidth * stamina / maxStamina), 4);
     }
 
     /** Si se queda sin estamina, se rompe. Estando roto no pierde más: si no, se le podría tener roto para siempre. */
@@ -283,7 +316,7 @@ abstract class Enemy extends Entity {
         if (staminaRegenDelay > 0) {
             staminaRegenDelay -= dt;
         } else {
-            stamina = Math.min(MAX_STAMINA, stamina + STAMINA_REGEN_PER_SECOND * dt);
+            stamina = Math.min(maxStamina, stamina + STAMINA_REGEN_PER_SECOND * dt);
         }
     }
 

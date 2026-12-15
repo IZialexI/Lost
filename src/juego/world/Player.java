@@ -161,7 +161,6 @@ final class Player extends Entity {
     private static final double KNOCKBACK_X = 320;
     private static final double KNOCKBACK_Y = 380;
 
-    private static final Color BODY = new Color(70, 150, 230);
     private static final Color DASH_COLOR = new Color(150, 220, 255);
     private static final Color PARRY_COLOR = new Color(255, 255, 255);
     private static final Color SPECIAL_COLOR = new Color(255, 200, 60);
@@ -224,8 +223,12 @@ final class Player extends Entity {
     /** Enemigos ya golpeados en este ataque: cada ataque les da una sola vez. */
     private final Set<Enemy> hitThisAttack = new HashSet<>();
 
-    Player(double x, double feetY) {
+    /** Color del personaje: el mismo para los dos jugadores, se distinguen por esto. */
+    private final Color bodyColor;
+
+    Player(double x, double feetY, Color color) {
         super(x, feetY, WIDTH, HEIGHT);
+        this.bodyColor = color;
     }
 
     void update(PlayerInput input, World world, double dt) {
@@ -360,8 +363,9 @@ final class Player extends Entity {
      *
      * @param source enemigo que ataca; si es una esquiva perfecta, será el objetivo del contraataque.
      * @param fromX  de dónde viene el golpe, para empujar al jugador hacia el otro lado.
+     * @param damage daño del golpe (los enemigos reforzados por el coop dan más).
      */
-    HitOutcome receiveAttack(Enemy source, double fromX, int damage) {
+    HitOutcome receiveAttack(Enemy source, double fromX, double damage) {
         if (state == State.DEAD) {
             return HitOutcome.AVOIDED;
         }
@@ -525,11 +529,11 @@ final class Player extends Entity {
         Color color = switch (state) {
             case DASH -> DASH_COLOR;
             case SPECIAL_DASH, SLIDE -> slideDamaging || state == State.SPECIAL_DASH ? SPECIAL_COLOR : DASH_COLOR;
-            case ATTACK -> stateTime <= PARRY_WINDOW ? PARRY_COLOR : BODY;
-            case CHARGE -> mix(BODY, SPECIAL_COLOR, chargeFraction());
+            case ATTACK -> stateTime <= PARRY_WINDOW ? PARRY_COLOR : bodyColor;
+            case CHARGE -> mix(bodyColor, SPECIAL_COLOR, chargeFraction());
             case HEAL -> HEAL_COLOR;
             case DEAD -> Color.GRAY;
-            default -> healFlash > 0 ? HEAL_COLOR : BODY;
+            default -> healFlash > 0 ? HEAL_COLOR : bodyColor;
         };
         g.setColor(color);
         g.fillRect((int) x, (int) y, (int) width, (int) height);

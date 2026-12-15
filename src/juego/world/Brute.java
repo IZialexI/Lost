@@ -58,7 +58,12 @@ final class Brute extends Enemy {
     @Override
     protected void think(World world, double dt) {
         phaseTime += dt;
-        Player player = world.getPlayer();
+        // Va a por el jugador vivo más cercano; si todos caen, se para.
+        Player player = world.nearestLivingPlayer(this);
+        if (player == null) {
+            walkSpeed = 0;
+            return;
+        }
 
         switch (phase) {
             case CHASE -> {
@@ -67,9 +72,7 @@ final class Brute extends Enemy {
                 double gap = Math.abs(dx) - (width + player.width) / 2;
                 boolean sameHeight = Math.abs(player.centerY() - centerY()) < ATTACK_HEIGHT_TOLERANCE;
 
-                if (!player.isAlive()) {
-                    walkSpeed = 0;
-                } else if (gap <= ATTACK_DISTANCE && sameHeight) {
+                if (gap <= ATTACK_DISTANCE && sameHeight) {
                     walkSpeed = 0;
                     comboHits = 0;
                     setPhase(Phase.WINDUP);
@@ -92,7 +95,7 @@ final class Brute extends Enemy {
                     double dx = player.centerX() - centerX();
                     double gap = Math.abs(dx) - (width + player.width) / 2;
                     boolean sameHeight = Math.abs(player.centerY() - centerY()) < ATTACK_HEIGHT_TOLERANCE;
-                    boolean keepGoing = comboHits < COMBO_HITS && player.isAlive() && gap <= ATTACK_DISTANCE && sameHeight;
+                    boolean keepGoing = comboHits < COMBO_HITS && gap <= ATTACK_DISTANCE && sameHeight;
                     setPhase(keepGoing ? Phase.WINDUP : Phase.RECOVER);
                 }
             }

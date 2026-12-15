@@ -19,6 +19,9 @@ import java.util.function.Consumer;
  */
 final class Gamepads {
 
+    /** Los cuatro botones de cara: con cualquiera entra el jugador 2. */
+    private static final Button[] FACE_BUTTONS = { Button.SOUTH, Button.EAST, Button.WEST, Button.NORTH };
+
     /**
      * Mandos abiertos por su id en SDL. {@code LinkedHashMap} para no perder
      * el orden de conexión: de él sale qué mando es de cada jugador.
@@ -67,6 +70,20 @@ final class Gamepads {
             it.next();
         }
         return it.hasNext() ? it.next() : null;
+    }
+
+    /** ¿Se pulsó algún botón de cara (A/B/X/Y) en el mando {@code index}? */
+    boolean faceButtonJustPressed(int index) {
+        Gamepad gamepad = gamepadAt(index);
+        if (gamepad == null) {
+            return false;
+        }
+        for (Button button : FACE_BUTTONS) {
+            if (gamepad.wasPressed(button)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

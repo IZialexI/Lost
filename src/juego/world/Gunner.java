@@ -60,7 +60,12 @@ final class Gunner extends Enemy {
     @Override
     protected void think(World world, double dt) {
         phaseTime += dt;
-        Player player = world.getPlayer();
+        // Apunta al jugador vivo más cercano; si todos caen, se para.
+        Player player = world.nearestLivingPlayer(this);
+        if (player == null) {
+            walkSpeed = 0;
+            return;
+        }
 
         switch (phase) {
             case REPOSITION -> {
@@ -68,9 +73,7 @@ final class Gunner extends Enemy {
                 facing = dx >= 0 ? 1 : -1;
                 double distance = Math.abs(dx);
 
-                if (!player.isAlive()) {
-                    walkSpeed = 0;
-                } else if (distance < MIN_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
+                if (distance < MIN_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
                     walkSpeed = -facing * SPEED; // Se aleja.
                 } else if (distance > MAX_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
                     walkSpeed = facing * SPEED; // Se acerca.
