@@ -7,10 +7,12 @@ import java.awt.geom.Rectangle2D;
 
 /**
  * Enemigo cuerpo a cuerpo con una porra. Va a por el jugador y, cuando lo
- * tiene cerca, levanta la porra, golpea y se queda un momento expuesto.
+ * tiene cerca, levanta la porra y golpea: si el jugador sigue cerca, encadena
+ * un combo de 3 porrazos y solo entonces se queda expuesto un rato.
  * <p>
  * Ese momento de levantar la porra es el <em>aviso</em>: el jugador tiene
- * tiempo de verlo venir y elegir entre parry, dash o apartarse.
+ * tiempo de verlo venir y elegir entre parry, dash o apartarse. El parry
+ * corta el combo entero.
  */
 final class Brute extends Enemy {
 
@@ -27,8 +29,12 @@ final class Brute extends Enemy {
     private static final double ATTACK_HEIGHT_TOLERANCE = 90;
 
     private static final double WINDUP_TIME = 0.5;
+    /** El aviso de los porrazos encadenados es más corto: el combo aprieta. */
+    private static final double COMBO_WINDUP_TIME = 0.32;
     private static final double SWING_TIME = 0.12;
     private static final double RECOVER_TIME = 0.55;
+    /** Porrazos del combo: el tercero acaba en recuperación larga. */
+    private static final int COMBO_HITS = 3;
     private static final double CLUB_REACH = 80;
     private static final int DAMAGE = 2;
 
@@ -42,6 +48,8 @@ final class Brute extends Enemy {
     private double phaseTime;
     /** Cada porrazo solo puede dar una vez, aunque la zona de golpe dure varios pasos. */
     private boolean swingResolved;
+    /** Porrazos ya dados en el combo en curso. */
+    private int comboHits;
 
     Brute(double x, double feetY) {
         super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH, STAMINA_WEAKNESS);
@@ -63,20 +71,29 @@ final class Brute extends Enemy {
                     walkSpeed = 0;
                 } else if (gap <= ATTACK_DISTANCE && sameHeight) {
                     walkSpeed = 0;
+                    comboHits = 0;
                     setPhase(Phase.WINDUP);
                 } else {
                     walkSpeed = facing * SPEED;
                 }
             }
             case WINDUP -> {
-                if (phaseTime >= WINDUP_TIME) {
+                // El primer aviso es el largo de siempre; los del combo, más cortos.
+                double windup = comboHits == 0 ? WINDUP_TIME : COMBO_WINDUP_TIME;
+                if (phaseTime >= windup) {
                     swingResolved = false;
                     setPhase(Phase.SWING);
                 }
             }
             case SWING -> {
                 if (phaseTime >= SWING_TIME) {
-                    setPhase(Phase.RECOVER);
+                    comboHits++;
+                    // Si aún tiene al jugador al lado, sigue el combo; si no, a recuperarse.
+                    double dx = player.centerX() - centerX();
+                    double gap = Math.abs(dx) - (width + player.width) / 2;
+                    boolean sameHeight = Math.abs(player.centerY() - centerY()) < ATTACK_HEIGHT_TOLERANCE;
+                    boolean keepGoing = comboHits < COMBO_HITS && player.isAlive() && gap <= ATTACK_DISTANCE && sameHeight;
+                    setPhase(keepGoing ? Phase.WINDUP : Phase.RECOVER);
                 }
             }
             case RECOVER -> {
@@ -89,6 +106,8 @@ final class Brute extends Enemy {
 
     @Override
     protected void cancelAttack() {
+        // Un parry (o un aturdimiento) corta el combo entero.
+        comboHits = 0;
         setPhase(Phase.RECOVER);
     }
 

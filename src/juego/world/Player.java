@@ -29,8 +29,12 @@ import juego.input.Input;
  *   <li><b>Parry</b>: atacar justo cuando llega un golpe o una bala.</li>
  *   <li><b>Esquiva perfecta</b>: que el golpe llegue al principio del dash.
  *       El tiempo se ralentiza 0,5 s y se puede contraatacar (golpear,
- *       rebotar o lanzar al enemigo).</li>
+ *       rebotar o lanzar al enemigo). Desde ese mismo momento se puede
+ *       dashar otra vez: para huir rápido o encadenar otra esquiva
+ *       perfecta.</li>
  * </ul>
+ * <b>Combo de ataques</b>: encadenar hasta 3 golpes pulsando atacar a
+ * tiempo; el 2.º hace ×1,25 y el 3.º ×1,5.
  * <b>Barra de poder</b>: se llena golpeando y, mucho más, con parrys y
  * esquivas perfectas. Se gasta en el dash especial y en curarse; la vida no
  * se recupera de ninguna otra forma.
@@ -87,6 +91,13 @@ final class Player extends Entity {
     private static final double ATTACK_SIZE = 64;
     private static final double ATTACK_DAMAGE = 1;
     private static final double ATTACK_STAMINA_LOSS = 10;
+    /**
+     * Combo de 3 golpes: el segundo y el tercero hacen más daño. Se
+     * encadena pulsando atacar mientras el combo sigue caliente.
+     */
+    private static final double[] COMBO_MULTIPLIERS = { 1, 1.25, 1.5 };
+    /** Segundos extra, además del ataque en curso, para encadenar el siguiente golpe. */
+    private static final double COMBO_CHAIN_WINDOW = 0.5;
     /**
      * El ataque normal empuja al jugador hacia donde se ataca, como el dash
      * especial pero mucho menor: un pequeño impulso que le da peso al golpe.
@@ -192,6 +203,10 @@ final class Player extends Entity {
     /** Dirección del ataque en curso. */
     private double attackDirX;
     private double attackDirY;
+    /** Paso del combo de ataques en curso: 0, 1 o 2. */
+    private int comboStep;
+    /** Segundos restantes para encadenar el siguiente golpe del combo. */
+    private double comboTimer;
     /** Multiplicador por la carga del dash especial en curso: de 1 a 2. */
     private double chargeMultiplier;
     /** El dash especial hizo una esquiva perfecta: su daño se duplica. */
@@ -220,6 +235,12 @@ final class Player extends Entity {
         coyoteTimer -= dt;
         jumpBuffer -= dt;
         dashCooldown -= dt;
+        if (comboTimer > 0) {
+            comboTimer -= dt;
+            if (comboTimer <= 0) {
+                comboStep = 0; // Se enfrió: el combo empieza de cero.
+            }
+        }
         shockwaveCooldown -= dt;
         healCooldown -= dt;
         counterWindow -= dt;
@@ -263,6 +284,8 @@ final class Player extends Entity {
                     }
                     if (input.wasPressed(Action.DASH)) {
                         startDash(moveX, moveY); // El dash cancela el ataque.
+                    } else if (input.wasPressed(Action.ATTACK) && stateTime >= HIT_END) {
+                        startAttack(moveX, moveY); // Encadena el siguiente golpe del combo.
                     } else if (stateTime >= ATTACK_TIME) {
                         setState(State.NORMAL);
                     }
@@ -280,7 +303,13 @@ final class Player extends Entity {
                     }
                 }
                 case SPECIAL_DASH -> updateSpecialDash();
-                case DASH -> updateDash();
+                case DASH -> {
+                    if (input.wasPressed(Action.DASH) && counterWindow > 0) {
+                        startDash(moveX, moveY); // Dash encadenado tras una esquiva perfecta.
+                    } else {
+                        updateDash();
+                    }
+                }
                 case SLIDE -> {
                     // Frena poco a poco: sale disparado y termina a media velocidad.
                     vx = facing * SLIDE_SPEED * (1 - 0.5 * stateTime / SLIDE_TIME);
@@ -343,6 +372,10 @@ final class Player extends Entity {
                 counterTarget = source;
                 gainPower(POWER_PER_PERFECT_DODGE);
                 empoweredPush = EMPOWERED_PUSH_TIME;
+                // Desde este mismo momento el dash vuelve a estar disponible:
+                // para huir rápido o encadenar otra esquiva perfecta.
+                dashCooldown = 0;
+                airDashAvailable = true;
                 if (state == State.SPECIAL_DASH) {
                     // El dash especial que esquiva perfectamente golpea más fuerte.
                     specialDodgeEmpowered = true;
@@ -363,6 +396,8 @@ final class Player extends Entity {
         // (la barra ya se gastó al empezar y no vuelve).
         health -= damage;
         invulnerability = HURT_INVULNERABILITY;
+        comboStep = 0; // El golpe recibido rompe el combo.
+        comboTimer = 0;
         if (state == State.SLIDE) {
             endSlide();
         }
@@ -378,9 +413,9 @@ final class Player extends Entity {
                 ? hitboxToward(ATTACK_SIZE) : null;
     }
 
-    /** Daño del golpe normal en curso. */
+    /** Daño del golpe normal en curso, según el paso del combo (×1, ×1,25 o ×1,5). */
     double attackDamage() {
-        return ATTACK_DAMAGE;
+        return ATTACK_DAMAGE * COMBO_MULTIPLIERS[comboStep];
     }
 
     /** Estamina que quita el golpe normal en curso. */
@@ -595,6 +630,9 @@ final class Player extends Entity {
     }
 
     private void startAttack(double moveX, double moveY) {
+        // Con el combo caliente se encadena el siguiente golpe; si no, empieza de cero.
+        comboStep = comboTimer > 0 ? (comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
+        comboTimer = ATTACK_TIME + COMBO_CHAIN_WINDOW;
         aimAttack(moveX, moveY);
         hitThisAttack.clear();
         setState(State.ATTACK);
@@ -721,7 +759,8 @@ final class Player extends Entity {
     private void endDash() {
         vx *= DASH_END_SPEED_KEPT;
         vy *= DASH_END_SPEED_KEPT;
-        dashCooldown = DASH_COOLDOWN;
+        // Tras una esquiva perfecta el dash queda listo ya: se puede encadenar.
+        dashCooldown = counterWindow > 0 ? 0 : DASH_COOLDOWN;
         setState(State.NORMAL);
     }
 

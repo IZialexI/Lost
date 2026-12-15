@@ -19,7 +19,10 @@ jugador muere, se reinicia.
 - **Dash** en cualquier dirección (8 con teclas, analógico con el stick):
   1400 px/s durante 0,15 s, invulnerable y **atraviesa a los enemigos** sin
   hacerles daño. **Sin dirección se hace en el sitio**: solo invulnerable.
-  Uno en el aire hasta tocar suelo.
+  Uno en el aire hasta tocar suelo. **Tras una esquiva perfecta, el dash
+  vuelve a estar disponible al instante** (cooldown a 0, también en el aire):
+  se puede dashar encadenado para huir rápido o para encadenar otra esquiva
+  perfecta.
   - **Abajo en diagonal = deslizamiento** (0,42 s): el cuerpo baja a menos de
     la mitad y pasa por debajo de las balas. En el aire, se desliza si el dash
     toca el suelo. Se puede saltar desde él conservando la velocidad.
@@ -32,6 +35,9 @@ jugador muere, se reinicia.
   ventana de **parry**: si llega un golpe o una bala, no hace daño. Al dar,
   empuja un poco al jugador hacia donde ataca (impulsillo, mucho menor que el
   dash especial).
+  - **Combo de 3 golpes**: encadenando atacar (desde que el golpe anterior
+    ya dio, y hasta 0,5 s después de acabar) el 2.º golpe hace ×1,25 y el
+    3.º ×1,5; el 4.º vuelve a ×1. Recibir un golpe rompe el combo.
 - **Dash especial** (mantener el botón de especial y soltar): gasta 25 de
   poder y sale un dash al doble de recorrido (~420 px) que **atraviesa
   enemigos hirientes** (el doble que uno normal; cargado hasta 1 s, el
@@ -92,12 +98,14 @@ no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
 
 ### Enemigos
 - **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
-  (0,5 s de aviso parpadeando en naranja), golpea (2 de daño) y se queda 0,55 s
-  expuesto.
+  (0,5 s de aviso parpadeando en naranja) y golpea (2 de daño). Si el jugador
+  sigue cerca, **encadena un combo de 3 porrazos** (aviso más corto, 0,32 s)
+  y solo entonces se queda 0,55 s expuesto. Un parry corta el combo entero.
 - **Tirador** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
   0,8 s con una línea que sigue al jugador y que se fija en los últimos 0,25 s,
-  y dispara (1 de daño). Apunta a la altura del pecho, por eso el
-  deslizamiento la esquiva.
+  y suelta una **ráfaga de 3 balas** (una cada 0,18 s, todas hacia el mismo
+  punto fijado; 1 de daño cada una, 850 px/s). Apunta a la altura del pecho,
+  por eso el deslizamiento la esquiva.
 - Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
   velocidad de golpe, se acercan a la que quieren andar. El empujón se
   multiplica por un factor que sale de su área (`pushScale`): cuanto más
@@ -153,3 +161,4 @@ _Pendiente._
 - 15/12/2026 — Personaje con salto, deslizamiento, dash, ataque y parry; esquiva perfecta con golpear/rebotar/lanzar; enemigos bruto (porra) y tirador; estamina tipo souls-like.
 - 15/12/2026 — Estamina como escudo (25 % del daño a la vida), resistencia por enemigo, caída rápida, onda expansiva, barra de poder (ataque fuerte cargable y cura), deslizamiento con dash abajo en diagonal, dash en el sitio y más rápido, ataques en cualquier dirección, andar/correr.
 - 15/12/2026 — Dash especial (cargar y soltar: atraviesa hiriente, devuelve balas, onda SPECIAL más ancha y fuerte, deslizamiento dañino, flota al cargar), curación canalizada de 1 s que se interrumpe y pierde la barra, cooldowns con iconos bajo la barra de poder (onda 5 s, cura 8 s), cámara lenta 0,5 s solo en esquiva perfecta, empuje ×2 tras esquiva perfecta, empujones escalados por tamaño, impulsillo en el ataque normal, poder más difícil de conseguir (+6/+14/+18).
+- 15/12/2026 — Balas más rápidas (560 → 850 px/s), dash encadenable tras esquiva perfecta (cooldown a 0), ráfaga de 3 balas del tirador, combo de 3 porrazos del bruto (parry lo corta) y combo de 3 golpes del jugador (×1,25 y ×1,5).

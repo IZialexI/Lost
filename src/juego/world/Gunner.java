@@ -6,11 +6,12 @@ import java.awt.Graphics2D;
 
 /**
  * Enemigo a distancia. Mantiene las distancias con el jugador, apunta y
- * dispara una bala.
+ * suelta una ráfaga de 3 balas en poco tiempo.
  * <p>
  * Mientras apunta se ve una línea hacia el jugador que lo sigue; justo antes
  * de disparar la línea se fija y se vuelve más gruesa. Ese último instante es
- * la señal para hacer parry, dash o deslizarse por debajo.
+ * la señal para hacer parry, dash o deslizarse por debajo: la ráfaga va en
+ * línea ya fijada, así que la primera bala marca el resto.
  */
 final class Gunner extends Enemy {
 
@@ -30,8 +31,11 @@ final class Gunner extends Enemy {
     private static final double AIM_TIME = 0.8;
     /** Último tramo del apuntado en el que la dirección ya no cambia. */
     private static final double AIM_LOCK_TIME = 0.25;
-    private static final double COOLDOWN_TIME = 1.2;
-    private static final double BULLET_SPEED = 560;
+    private static final double COOLDOWN_TIME = 1.4;
+    private static final double BULLET_SPEED = 850;
+    /** La ráfaga son 3 disparos; estos son el hueco entre el primero y los siguientes. */
+    private static final int BURST_SHOTS = 3;
+    private static final double BURST_INTERVAL = 0.18;
     /** Altura de la boca del arma desde la parte de arriba del cuerpo. */
     private static final double MUZZLE_HEIGHT = 22;
 
@@ -40,12 +44,14 @@ final class Gunner extends Enemy {
     private static final Color AIM = new Color(255, 60, 60, 110);
     private static final Color AIM_LOCKED = new Color(255, 60, 60, 220);
 
-    private enum Phase { REPOSITION, AIM, COOLDOWN }
+    private enum Phase { REPOSITION, AIM, BURST, COOLDOWN }
 
     private Phase phase = Phase.REPOSITION;
     private double phaseTime;
     private double aimX;
     private double aimY;
+    /** Disparos que quedan por soltar en la ráfaga en curso. */
+    private int shotsLeft;
 
     Gunner(double x, double feetY) {
         super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH, STAMINA_WEAKNESS);
@@ -80,8 +86,20 @@ final class Gunner extends Enemy {
                     facing = aimX >= centerX() ? 1 : -1;
                 }
                 if (phaseTime >= AIM_TIME) {
+                    shotsLeft = BURST_SHOTS - 1;
+                    setPhase(Phase.BURST);
                     fire(world);
-                    setPhase(Phase.COOLDOWN);
+                }
+            }
+            case BURST -> {
+                // La dirección se queda fija: la ráfaga entera va hacia el mismo punto.
+                if (phaseTime >= BURST_INTERVAL && shotsLeft > 0) {
+                    fire(world);
+                    shotsLeft--;
+                    phaseTime = 0;
+                    if (shotsLeft == 0) {
+                        setPhase(Phase.COOLDOWN);
+                    }
                 }
             }
             case COOLDOWN -> {
@@ -99,7 +117,7 @@ final class Gunner extends Enemy {
 
     @Override
     protected boolean isAttacking() {
-        return phase == Phase.AIM;
+        return phase == Phase.AIM || phase == Phase.BURST;
     }
 
     @Override
@@ -114,8 +132,8 @@ final class Gunner extends Enemy {
         g.setColor(GUN);
         g.fillRect((int) (facing > 0 ? muzzleX() - 22 : muzzleX()), (int) (muzzleY() - 4), 22, 8);
 
-        if (phase == Phase.AIM) {
-            boolean locked = phaseTime >= AIM_TIME - AIM_LOCK_TIME;
+        if (phase == Phase.AIM || phase == Phase.BURST) {
+            boolean locked = phase == Phase.BURST || phaseTime >= AIM_TIME - AIM_LOCK_TIME;
             g.setColor(locked ? AIM_LOCKED : AIM);
             g.setStroke(new BasicStroke(locked ? 3 : 1));
             g.drawLine((int) muzzleX(), (int) muzzleY(), (int) aimX, (int) aimY);
