@@ -167,6 +167,11 @@ public final class World {
         return player;
     }
 
+    /** ¿Está muerto todo el mundo? Entonces la partida ha terminado. */
+    public boolean allPlayersDead() {
+        return !player.isAlive();
+    }
+
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
     }

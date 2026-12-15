@@ -27,7 +27,7 @@ public enum Action {
     HEAL("Curar", KeyEvent.VK_U, Button.LEFT_SHOULDER),
     // Solo sirve tras una esquiva perfecta.
     THROW("Lanzar", KeyEvent.VK_I, Button.NORTH),
-    // Mientras no haya menú de pausa, salir del juego.
+    // En el menú sale del juego; en el juego, vuelve al menú.
     EXIT("Salir", KeyEvent.VK_ESCAPE, Button.START);
 
     private final String label;

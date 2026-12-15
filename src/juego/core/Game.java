@@ -4,17 +4,23 @@ import java.awt.Graphics2D;
 import java.time.Duration;
 
 import juego.input.Action;
+import juego.input.DeviceType;
 import juego.input.Input;
 import juego.input.Keyboard;
+import juego.ui.GameOverScreen;
+import juego.ui.MenuScreen;
 import juego.world.World;
 
 /**
- * Corazón del juego: contiene el bucle principal y reparte el trabajo de
+ * Corazón del juego: la máquina de estados de la partida completa
+ * (menú → jugando → fin) y el bucle principal que reparte el trabajo de
  * cada vuelta en dos fases.
  * <ul>
  *   <li>{@link #update()}: avanza la lógica (movimiento, colisiones...).</li>
  *   <li>{@link #render(Graphics2D)}: dibuja el estado actual en pantalla.</li>
  * </ul>
+ * El juego arranca en el menú de entrada y cada partida empieza con un
+ * {@link World} nuevo.
  */
 public final class Game implements Runnable {
 
@@ -38,10 +44,18 @@ public final class Game implements Runnable {
      */
     private static final long MAX_LAG = NANOS_PER_UPDATE * 5;
 
+    /** Estados de la sesión completa: el juego empieza en el menú. */
+    private enum State { MENU, PLAYING, GAMEOVER }
+
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
+    private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT);
     private final Window window;
-    private final World world = new World(WIDTH, HEIGHT);
+
+    /** Solo existe mientras se juega o se muestra el fin de esa partida. */
+    private World world;
+    private GameOverScreen gameOver;
+    private State state = State.MENU;
 
     // volatile: se escribe desde el hilo de Swing (al cerrar la ventana) y se
     // lee desde el hilo del bucle. Sin volatile, el bucle podría no enterarse.
@@ -95,20 +109,67 @@ public final class Game implements Runnable {
         window.close();
     }
 
-    /** Avanza la lógica del juego un paso fijo. */
+    /** Avanza la lógica del estado actual un paso fijo. */
     private void update() {
         input.poll();
+        switch (state) {
+            case MENU -> updateMenu();
+            case PLAYING -> updatePlaying();
+            case GAMEOVER -> updateGameOver();
+        }
+    }
 
-        // Mientras no haya menús, esta acción sale del juego.
-        if (input.wasPressed(Action.EXIT)) {
+    /** El menú decide: «Jugar» empieza una partida nueva; «Salir», termina el juego. */
+    private void updateMenu() {
+        MenuScreen.Result result = menu.update(input, keyboard, SECONDS_PER_UPDATE);
+        if (result == MenuScreen.Result.PLAY) {
+            startGame();
+        } else if (result == MenuScreen.Result.QUIT) {
             stop();
         }
+    }
+
+    private void updatePlaying() {
+        if (input.wasPressed(Action.EXIT)) {
+            state = State.MENU; // ESC vuelve al menú; desde el menú se sale.
+            return;
+        }
         world.update(input, SECONDS_PER_UPDATE);
+        if (world.allPlayersDead()) {
+            enterGameOver();
+        }
+    }
+
+    private void updateGameOver() {
+        GameOverScreen.Result result = gameOver.update(input, keyboard, SECONDS_PER_UPDATE);
+        if (result == GameOverScreen.Result.RETRY) {
+            startGame();
+        } else if (result == GameOverScreen.Result.MENU) {
+            state = State.MENU;
+        }
+    }
+
+    /** Cada partida empieza con un mundo nuevo: sin restos de la anterior. */
+    private void startGame() {
+        world = new World(WIDTH, HEIGHT);
+        state = State.PLAYING;
+    }
+
+    private void enterGameOver() {
+        // Provisional: las cifras reales (rondas y récord) llegan con las
+        // rondas y el récord persistente de la tanda.
+        gameOver = new GameOverScreen(WIDTH, HEIGHT, 0, 0);
+        state = State.GAMEOVER;
     }
 
     /** Dibuja el estado actual. No debe cambiar nada del juego, solo pintarlo. */
     private void render(Graphics2D g) {
-        world.render(g, input.getActiveDevice());
+        DeviceType device = input.getActiveDevice();
+        switch (state) {
+            case MENU -> menu.render(g, device);
+            case PLAYING -> world.render(g, device);
+            case GAMEOVER -> gameOver.render(g, device);
+        }
     }
 
     private void sleep(long nanos) {
