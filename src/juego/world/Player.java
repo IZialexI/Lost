@@ -102,9 +102,18 @@ final class Player extends Entity {
     // Ataque normal y parry.
     private static final double ATTACK_TIME = 0.3;
     /** Al principio del ataque, un golpe recibido se convierte en parry. */
-    private static final double PARRY_WINDOW = 0.15;
+    private static final double PARRY_WINDOW = 0.10;
     private static final double HIT_START = 0.06;
     private static final double HIT_END = 0.16;
+    /**
+     * Combo más pausado: el 2.º y el 3.er golpe solo se encadenan cuando han
+     * pasado estos segundos del golpe anterior (antes bastaba con HIT_END)...
+     */
+    private static final double COMBO_CHAIN_MIN = 0.24;
+    /** ...y duran más que el primero, que sigue en {@link #ATTACK_TIME}. */
+    private static final double COMBO_ATTACK_TIME = 0.38;
+    /** El tercer golpe del combo empuja al enemigo tantas veces el empuje normal. */
+    private static final double FINISHER_PUSH_MULTIPLIER = 3;
     /** Lado de la zona de golpe, que sale pegada al cuerpo hacia donde se ataca. */
     private static final double ATTACK_SIZE = 64;
     private static final double ATTACK_DAMAGE = 1;
@@ -186,7 +195,9 @@ final class Player extends Entity {
     private static final double COUNTER_PUSH_MULTIPLIER = 2;
     /** Durante este tiempo (real) tras la esquiva perfecta, los golpes empujan más. */
     private static final double EMPOWERED_PUSH_TIME = 1;
-    private static final double BOUNCE_SPEED = 950;
+    private static final double BOUNCE_SPEED = 1250;
+    /** El rebote también empuja al enemigo en horizontal (a escala de su tamaño, como los demás empujones). */
+    private static final double BOUNCE_PUSH = 600;
     private static final double BOUNCE_STAMINA_LOSS = 25;
     private static final double BOUNCE_DAMAGE = 1;
     private static final double THROW_SPEED = 950;
@@ -339,12 +350,12 @@ final class Player extends Entity {
                     }
                     if (input.wasPressed(Action.DASH)) {
                         startDash(moveX, moveY); // El dash cancela el ataque.
-                    } else if (input.wasPressed(Action.ATTACK) && (stateTime >= HIT_END || parryChain)) {
+                    } else if (input.wasPressed(Action.ATTACK) && (stateTime >= COMBO_CHAIN_MIN || parryChain)) {
                         // Encadena el siguiente golpe del combo; el extra del
                         // parry permite hacerlo sin esperar a HIT_END.
                         parryChain = false;
                         startAttack(moveX, moveY);
-                    } else if (stateTime >= ATTACK_TIME) {
+                    } else if (stateTime >= attackTime()) {
                         parryChain = false; // Acabó de forma normal: el extra no pasa.
                         setState(State.NORMAL);
                     }
@@ -552,7 +563,9 @@ final class Player extends Entity {
      * perfecta, cualquier ataque empuja más al enemigo.
      */
     double attackKnockback() {
-        return empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
+        double push = empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
+        boolean finisher = state == State.ATTACK && comboStep == COMBO_MULTIPLIERS.length - 1;
+        return finisher ? push * FINISHER_PUSH_MULTIPLIER : push;
     }
 
     /**
@@ -743,6 +756,11 @@ final class Player extends Entity {
         jumpHeld = true;
     }
 
+    /** Duración del golpe en curso: el primero del combo es el rápido; los encadenados, más largos. */
+    private double attackTime() {
+        return comboStep == 0 ? ATTACK_TIME : COMBO_ATTACK_TIME;
+    }
+
     /** ¿Está pegado a la pared, o atacando desde ella? Entonces sus acciones salen hacia fuera. */
     private boolean isClingingToWall() {
         return state == State.WALL || (state == State.ATTACK && attackFromWall);
@@ -836,7 +854,7 @@ final class Player extends Entity {
     private void startAttack(double moveX, double moveY) {
         // Con el combo caliente se encadena el siguiente golpe; si no, empieza de cero.
         comboStep = comboTimer > 0 ? (comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
-        comboTimer = ATTACK_TIME + COMBO_CHAIN_WINDOW;
+        comboTimer = attackTime() + COMBO_CHAIN_WINDOW;
         attackFromWall = isClingingToWall(); // Antes de apuntar: espeja el ataque.
         if (attackFromWall) {
             vy = 0; // Que no arrastre la velocidad de correr por la pared.
@@ -1066,6 +1084,8 @@ final class Player extends Entity {
             leaveCurrentState();
             target.takeHit(BOUNCE_DAMAGE, 0, 0);
             target.stagger(BOUNCE_STAMINA_LOSS);
+            // Empuja hacia donde marca el stick o, sin marcar nada, hacia donde mira.
+            target.knockBack(Math.abs(moveX) > AIM_THRESHOLD ? (int) Math.signum(moveX) : facing, BOUNCE_PUSH);
             x = target.centerX() - width / 2;
             y = target.y - height;
             vx = moveX * RUN_SPEED;

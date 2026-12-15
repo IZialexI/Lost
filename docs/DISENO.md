@@ -47,15 +47,17 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
     No quita vida; quita 15 de estamina, y si el enemigo ya está roto solo lo
     empuja más lejos. **Tiene 5 s de recarga** (icono debajo de la barra de
     poder mientras se recupera).
-- **Ataque** (0,3 s) **en cualquier dirección**. Sus primeros 0,15 s son la
+- **Ataque** (0,3 s) **en cualquier dirección**. Sus primeros 0,10 s son la
   ventana de **parry**: si llega un golpe o una bala, no hace daño. Al dar,
   empuja un poco al jugador hacia donde ataca (impulsillo, mucho menor que el
   dash especial).
-  - **Combo de 3 golpes**: encadenando atacar (desde que el golpe anterior
-    ya dio, y hasta 0,5 s después de acabar) el 2.º golpe hace ×1,25 y el
-    3.º ×1,5; el 4.º vuelve a ×1. Recibir un golpe rompe el combo.
+  - **Combo de 3 golpes**, más pausado: encadenando atacar (a partir de
+    0,24 s del golpe anterior, y hasta 0,5 s después de acabar) el 2.º golpe
+    hace ×1,25 y el 3.º ×1,5; el 4.º vuelve a ×1. El 1.º dura 0,3 s y los
+    encadenados 0,38 s. **El 3.º empuja ×3** al enemigo. Recibir un golpe
+    rompe el combo.
   - **Parry encadenable**: tras un parry, el siguiente ataque puede
-    encadenarse al instante, saltándose la espera del `HIT_END` (igual que
+    encadenarse al instante, saltándose la espera de los 0,24 s (igual que
     el dash tras esquiva perfecta). La ventana de parry se aplica a cada
     ataque encadenado, así que se puede parsear en cadena. El extra se
     consume al encadenar y se limpia si se recibe un golpe o el ataque
@@ -140,8 +142,10 @@ tiempo se ralentiza 0,5 s (los enemigos y las balas van al 20 %; los parries
 no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
 260 px:
 - **Golpear** (atacar): se planta junto a él y le da un golpe normal.
-- **Rebotar** (saltar): salta sobre él (aturdido, −25 de estamina) y sale
-  disparado hacia arriba con el dash del aire recuperado.
+- **Rebotar** (saltar): salta sobre él (aturdido, −25 de estamina), lo
+  **empuja en horizontal** (600, hacia donde marque el stick o, sin marcar,
+  hacia donde mira) y sale disparado hacia arriba (1250) con el dash del aire
+  recuperado.
 - **Lanzar**: lo tira en la dirección marcada (en arco). Al estrellarse se
   lleva un golpe de 2 (y 20 de estamina), y si choca con otro enemigo, también
   se lo da.
@@ -190,7 +194,7 @@ desde el menú se sale.
 - **Tirador** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
   0,8 s con una línea que sigue al jugador y que se fija en los últimos 0,25 s,
   y suelta una **ráfaga de 3 balas** (una cada 0,18 s, todas hacia el mismo
-  punto fijado; 1 de daño cada una, 850 px/s). Apunta a la altura del pecho,
+  punto fijado; 1 de daño cada una, 1150 px/s). Apunta a la altura del pecho,
   por eso el deslizamiento la esquiva.
 - Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
   velocidad de golpe, se acercan a la que quieren andar. El empujón se
@@ -258,3 +262,4 @@ _Pendiente._
 - 15/12/2026 — Correr ahora es **mantener el botón de dash** (fuera la acción RUN, el toque de Mayús/L3); canceles: atacar o el especial cortan el dash y el dash especial al instante (el ataque sale con su combo; la especial pasa a carga si hay barra, si no el dash termina) y **saltar cancela el deslizamiento y el dash en tierra** conservando `vx` sin recorte (el dash en el aire no se cancela).
 - 16/12/2026 — Caída rápida con margen de 0,20 s (`FAST_FALL_DELAY`): el contador solo corre en el aire con abajo pulsado y se reinicia al soltar o tocar suelo; arregla el salto desde el deslizamiento, que se clavaba al suelo por seguir con abajo pulsado.
 - 16/12/2026 — Fase A (tanda 6): salto desde el deslizamiento con impulso (`SLIDE_JUMP_SPEED` 1000) e inercia en el aire (`AIR_DRAG` 700); paredes visibles dentro de la pantalla y techo invisible; estado `WALL` (pegarse, correr por la pared, recarga del dash, salto de pared en tres direcciones con margen de 0,1 s, ataques y dash espejados hacia fuera, dash que se pega al chocar); el tirador reposiciona si está contra la pared.
+- 16/12/2026 — Fase B1 (tanda 6): balas del tirador a 1150 px/s; rebote de la esquiva perfecta más alto (1250) y con empujón horizontal (600); combo del jugador más lento (encadenado desde 0,24 s, golpes 2.º y 3.º de 0,38 s) con el 3.er golpe empujando ×3; ventana de parry de 0,15 a 0,10 s.

@@ -32,7 +32,7 @@ final class Gunner extends Enemy {
     /** Último tramo del apuntado en el que la dirección ya no cambia. */
     private static final double AIM_LOCK_TIME = 0.25;
     private static final double COOLDOWN_TIME = 1.4;
-    private static final double BULLET_SPEED = 850;
+    private static final double BULLET_SPEED = 1150;
     /** La ráfaga son 3 disparos; estos son el hueco entre el primero y los siguientes. */
     private static final int BURST_SHOTS = 3;
     private static final double BURST_INTERVAL = 0.18;
