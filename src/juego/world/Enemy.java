@@ -26,7 +26,6 @@ abstract class Enemy extends Entity {
 
     private static final double MAX_STAMINA = 100;
     private static final double PARRY_STAMINA_LOSS = 35;
-    private static final double SHOCKWAVE_STAMINA_LOSS = 15;
     /** Parte del daño que llega a la vida mientras queda estamina. */
     private static final double SHIELDED_DAMAGE = 0.25;
     private static final double STAMINA_REGEN_PER_SECOND = 25;
@@ -43,10 +42,11 @@ abstract class Enemy extends Entity {
     private static final double THROW_LANDING_STUN = 0.6;
 
     private static final double HIT_KNOCKBACK = 200;
-    /** Empuje de la onda expansiva; si ya está roto, sale despedido más lejos. */
-    private static final double SHOCKWAVE_PUSH = 550;
-    private static final double SHOCKWAVE_BROKEN_PUSH = 950;
-    private static final double SHOCKWAVE_LIFT = 300;
+    /**
+     * Área del tirador. Un enemigo así de grande recibe los empujes tal cual;
+     * uno más grande, menos, en proporción a su área: el bruto, casi la mitad.
+     */
+    private static final double PUSH_REFERENCE_AREA = 40 * 62;
     /**
      * Lo rápido que cambia de velocidad. Se frena con esto tras un empujón y
      * arranca con esto al andar, así los empujones se notan y se pasan solos.
@@ -65,6 +65,8 @@ abstract class Enemy extends Entity {
     private double health;
     /** Multiplica la estamina que pierde: más de 1 se rompe antes; menos de 1 aguanta más. */
     private final double staminaWeakness;
+    /** Multiplica los empujes que recibe; sale de su tamaño. */
+    private final double pushScale;
     private double stamina = MAX_STAMINA;
     private double staminaRegenDelay;
     private double stun;
@@ -80,6 +82,7 @@ abstract class Enemy extends Entity {
         this.maxHealth = maxHealth;
         this.health = maxHealth;
         this.staminaWeakness = staminaWeakness;
+        this.pushScale = PUSH_REFERENCE_AREA / (width * height);
     }
 
     /** IA de cada enemigo: decide {@link #walkSpeed} y ataques. Solo se llama si puede actuar. */
@@ -147,6 +150,14 @@ abstract class Enemy extends Entity {
      * @param direction hacia dónde lo empuja (1 o -1; 0 no lo empuja).
      */
     void takeHit(double damage, double staminaLoss, int direction) {
+        takeHit(damage, staminaLoss, direction, 1);
+    }
+
+    /**
+     * Como {@link #takeHit}, pero el empujón se multiplica por {@code pushMultiplier}.
+     * Los golpes dados tras una esquiva perfecta empujan más.
+     */
+    void takeHit(double damage, double staminaLoss, int direction, double pushMultiplier) {
         if (broken) {
             health -= damage * BROKEN_DAMAGE_MULTIPLIER;
         } else {
@@ -154,8 +165,18 @@ abstract class Enemy extends Entity {
             loseStamina(staminaLoss);
         }
         hurtFlash = HURT_FLASH_TIME;
-        if (!isAttacking() && !thrown) {
-            vx = direction * HIT_KNOCKBACK;
+        if (!isAttacking()) {
+            knockBack(direction, HIT_KNOCKBACK * pushMultiplier);
+        }
+    }
+
+    /**
+     * Lo empuja con esa velocidad (la de un enemigo del tamaño del tirador),
+     * aunque esté atacando. Luego se frena solo.
+     */
+    void knockBack(int direction, double speed) {
+        if (!thrown) {
+            vx = direction * speed * pushScale;
         }
     }
 
@@ -164,22 +185,20 @@ abstract class Enemy extends Entity {
         stagger(PARRY_STAMINA_LOSS);
     }
 
-    /** Corta su ataque, lo aturde un instante y le quita estamina. Lo usan el parry, el rebote y la onda expansiva. */
+    /** Corta su ataque, lo aturde un instante y le quita estamina. Lo usan el parry, el rebote y las ondas expansivas. */
     void stagger(double staminaLoss) {
         cancelAttack();
         stun = Math.max(stun, PARRY_STUN);
         loseStamina(staminaLoss);
     }
 
-    /**
-     * Le alcanza la onda expansiva: aturdido un instante y empujado. No quita
-     * vida; quita algo de estamina y, si ya está roto, lo empuja más lejos.
-     */
-    void shockwave(int direction) {
+    /** Le alcanza una onda expansiva: aturdido y empujado, sin perder vida. */
+    void shockwave(Shockwave wave, int direction) {
         boolean wasBroken = broken;
-        stagger(SHOCKWAVE_STAMINA_LOSS);
-        vx = direction * (wasBroken ? SHOCKWAVE_BROKEN_PUSH : SHOCKWAVE_PUSH);
-        vy = -SHOCKWAVE_LIFT;
+        stagger(wave.staminaLoss);
+        stun = Math.max(stun, wave.stun);
+        knockBack(direction, wasBroken ? wave.brokenPush : wave.push);
+        vy = -wave.lift * pushScale;
     }
 
     /** Sale despedido con esa velocidad hasta que choque con algo. */

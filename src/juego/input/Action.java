@@ -21,8 +21,9 @@ public enum Action {
     ATTACK("Atacar / Parry", KeyEvent.VK_J, Button.WEST),
     // Hacia abajo en diagonal, el dash es un deslizamiento.
     DASH("Dash", KeyEvent.VK_K, Button.EAST),
-    // Se mantiene para cargarlo. Gasta barra de poder, igual que curarse.
-    STRONG_ATTACK("Ataque fuerte", KeyEvent.VK_L, Button.RIGHT_SHOULDER),
+    // Dash especial que daña lo que atraviesa. Se mantiene para cargarlo y
+    // gasta barra de poder, igual que curarse.
+    SPECIAL("Especial", KeyEvent.VK_L, Button.RIGHT_SHOULDER),
     HEAL("Curar", KeyEvent.VK_U, Button.LEFT_SHOULDER),
     // Solo sirve tras una esquiva perfecta.
     THROW("Lanzar", KeyEvent.VK_I, Button.NORTH),

@@ -26,21 +26,40 @@ jugador muere, se reinicia.
   - **Abajo recto en el aire = onda expansiva** si el dash llega al suelo:
     zona de 300 px (algo más que una plataforma) que aturde 0,25 s y empuja.
     No quita vida; quita 15 de estamina, y si el enemigo ya está roto solo lo
-    empuja más lejos.
+    empuja más lejos. **Tiene 5 s de recarga** (icono debajo de la barra de
+    poder mientras se recupera).
 - **Ataque** (0,3 s) **en cualquier dirección**. Sus primeros 0,15 s son la
-  ventana de **parry**: si llega un golpe o una bala, no hace daño.
-- **Ataque fuerte** (botón del antiguo deslizamiento): gasta 25 de poder, en
-  cualquier dirección, con más alcance (110 px frente a 64) y un impulso que
-  desplaza al jugador. Hace el doble que uno normal; manteniendo el botón se
-  carga hasta 1 s y llega al cuádruple.
-- **Curar**: gasta toda la barra de poder y cura en proporción (barra llena =
-  3 de vida). La vida no se recupera de ninguna otra forma.
+  ventana de **parry**: si llega un golpe o una bala, no hace daño. Al dar,
+  empuja un poco al jugador hacia donde ataca (impulsillo, mucho menor que el
+  dash especial).
+- **Dash especial** (mantener el botón de especial y soltar): gasta 25 de
+  poder y sale un dash al doble de recorrido (~420 px) que **atraviesa
+  enemigos hirientes** (el doble que uno normal; cargado hasta 1 s, el
+  cuádruple) y **devuelve las balas** que toca. Si hace una esquiva perfecta
+  con él, su daño se duplica. Al llegar al suelo:
+  - abajo recto → **onda expansiva especial**: más ancha (450 px), aturde 0,5 s,
+    quita 30 de estamina y empuja más fuerte.
+  - abajo en diagonal → **deslizamiento que daña**: atraviesa enemigos
+    hirientes en vez de solo pasar por debajo de las balas.
+  - mientras se carga, el personaje **no se mueve**; en el aire **flota**
+    (sin gravedad ni caída).
+- **Curar**: canalizada 1 s con el personaje plantado. La barra se gasta **al
+  iniciar** y la cura se aplica al acabar, en proporción (barra llena = 3 de
+  vida). Si un golpe interrumpe, **la cura se pierde y la barra no vuelve**.
+  Recarga de 8 s (icono debajo de la barra de poder). La vida no se recupera
+  de ninguna otra forma.
 - 6 de vida; tras recibir daño, 0,8 s invulnerable.
 
 ### Barra de poder
-Máximo 100. Se llena con los ataques normales que aciertan (+8) y, mucho más,
-con los parrys (+20) y las esquivas perfectas (+25). Se gasta en ataques
-fuertes y en curarse. El nombre definitivo está pendiente.
+Máximo 100. Se llena con los ataques normales que aciertan (+6) y, mucho más,
+con los parrys (+14) y las esquivas perfectas (+18). Se gasta en el dash
+especial y en curarse. El nombre definitivo está pendiente.
+
+### Iconos de recarga
+Debajo de la barra de poder se muestran las habilidades con recarga (onda
+expansiva, curación) **solo mientras se recargan**: cuando están listas,
+desaparecen (estilo Cyberpunk 2077). El relleno sube de abajo hacia arriba y
+lleva el segundos que faltan.
 
 ### Estamina de los enemigos (escudo)
 - Mientras al enemigo le queda estamina, **a su vida solo llega el 25 % del
@@ -58,14 +77,18 @@ fuertes y en curarse. El nombre definitivo está pendiente.
 
 ### Esquiva perfecta
 Si un ataque llega en los primeros 0,1 s del dash (también en el sitio), el
-tiempo se ralentiza (los enemigos y las balas van al 20 %) y durante 0,6 s se
-puede contraatacar al enemigo que atacó, si está a menos de 260 px:
+tiempo se ralentiza 0,5 s (los enemigos y las balas van al 20 %; los parries
+no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
+260 px:
 - **Golpear** (atacar): se planta junto a él y le da un golpe normal.
 - **Rebotar** (saltar): salta sobre él (aturdido, −25 de estamina) y sale
   disparado hacia arriba con el dash del aire recuperado.
 - **Lanzar**: lo tira en la dirección marcada (en arco). Al estrellarse se
   lleva un golpe de 2 (y 20 de estamina), y si choca con otro enemigo, también
   se lo da.
+- Tras una esquiva perfecta, **cualquier ataque empuja más** al enemigo
+  (×2 durante 1 s real). Los empujes escalan con el tamaño del enemigo: el
+  bruto, casi la mitad que el tirador.
 
 ### Enemigos
 - **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
@@ -76,7 +99,9 @@ puede contraatacar al enemigo que atacó, si está a menos de 260 px:
   y dispara (1 de daño). Apunta a la altura del pecho, por eso el
   deslizamiento la esquiva.
 - Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
-  velocidad de golpe, se acercan a la que quieren andar.
+  velocidad de golpe, se acercan a la que quieren andar. El empujón se
+  multiplica por un factor que sale de su área (`pushScale`): cuanto más
+  grande, menos volará.
 
 Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
@@ -105,9 +130,13 @@ _Pendiente._
 ### Mundo y combate
 - Unidades en píxeles y segundos; `World` pasa a cada paso su duración (1/60 s).
 - Choques con el escenario por ejes separados (`Entity.move`): primero X y
-  luego Y, así se sabe contra qué lado se ha chocado.
+  luego Y, así se sabe contra qué lado se ha chocado. Si no hay movimiento
+  vertical (`vy == 0`: quieto, o flotando en un dash o una carga), se sondra
+  1 px bajo los pies para que `onGround` no dependa de la gravedad.
 - `World` resuelve el combate después de mover a todos, en un orden fijo:
-  porrazos, balas, ataque del jugador, enemigos lanzados y empuje entre cuerpos.
+  porrazos, balas, devolución de balas con el dash especial, ataque del
+  jugador, perforación del dash especial, enemigos lanzados y empuje entre
+  cuerpos.
 - La cámara lenta de la esquiva perfecta se hace pasando a enemigos y balas un
   paso más corto; el jugador sigue a velocidad normal.
 
@@ -123,3 +152,4 @@ _Pendiente._
 - 15/12/2026 — Mandos con SDL3 (Xbox/DualSense) y glifos por tipo de mando.
 - 15/12/2026 — Personaje con salto, deslizamiento, dash, ataque y parry; esquiva perfecta con golpear/rebotar/lanzar; enemigos bruto (porra) y tirador; estamina tipo souls-like.
 - 15/12/2026 — Estamina como escudo (25 % del daño a la vida), resistencia por enemigo, caída rápida, onda expansiva, barra de poder (ataque fuerte cargable y cura), deslizamiento con dash abajo en diagonal, dash en el sitio y más rápido, ataques en cualquier dirección, andar/correr.
+- 15/12/2026 — Dash especial (cargar y soltar: atraviesa hiriente, devuelve balas, onda SPECIAL más ancha y fuerte, deslizamiento dañino, flota al cargar), curación canalizada de 1 s que se interrumpe y pierde la barra, cooldowns con iconos bajo la barra de poder (onda 5 s, cura 8 s), cámara lenta 0,5 s solo en esquiva perfecta, empuje ×2 tras esquiva perfecta, empujones escalados por tamaño, impulsillo en el ataque normal, poder más difícil de conseguir (+6/+14/+18).

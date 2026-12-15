@@ -20,23 +20,31 @@ import juego.input.Input;
  * <ul>
  *   <li><b>Deslizarse</b> (dash hacia abajo en diagonal): el cuerpo se hace
  *       bajo y pasa por debajo de las balas.</li>
- *   <li><b>Dash</b>: invulnerable mientras dura y atraviesa a los enemigos.
- *       Sin dirección se hace en el sitio.</li>
+ *   <li><b>Dash</b>: invulnerable mientras dura y atraviesa a los enemigos
+ *       sin hacerles daño. Sin dirección se hace en el sitio.</li>
+ *   <li><b>Dash especial</b> (cargar y soltar): como un dash, pero llega al
+ *       doble de lejos, devuelve las balas y hiere a los enemigos que
+ *       atraviesa. Al tocar el suelo con él: onda expansiva (abajo recto) o
+ *       deslizamiento que daña (abajo en diagonal).</li>
  *   <li><b>Parry</b>: atacar justo cuando llega un golpe o una bala.</li>
  *   <li><b>Esquiva perfecta</b>: que el golpe llegue al principio del dash.
- *       El tiempo se ralentiza y se puede contraatacar (golpear, rebotar o
- *       lanzar al enemigo).</li>
+ *       El tiempo se ralentiza 0,5 s y se puede contraatacar (golpear,
+ *       rebotar o lanzar al enemigo).</li>
  * </ul>
  * <b>Barra de poder</b>: se llena golpeando y, mucho más, con parrys y
- * esquivas perfectas. Se gasta en ataques fuertes o en curarse; la vida no
+ * esquivas perfectas. Se gasta en el dash especial y en curarse; la vida no
  * se recupera de ninguna otra forma.
  */
 final class Player extends Entity {
 
     static final double MAX_HEALTH = 6;
     static final double MAX_POWER = 100;
-    /** Barra que gasta cada ataque fuerte. */
-    static final double STRONG_COST = 25;
+    /** Barra que gasta el dash especial. */
+    static final double SPECIAL_COST = 25;
+    /** Segundos que tarda en recargarse la onda expansiva del dash normal. */
+    static final double SHOCKWAVE_COOLDOWN = 5;
+    /** Segundos que tarda en recargarse la curación. */
+    static final double HEAL_COOLDOWN = 8;
 
     private static final double WIDTH = 36;
     private static final double HEIGHT = 64;
@@ -79,26 +87,32 @@ final class Player extends Entity {
     private static final double ATTACK_SIZE = 64;
     private static final double ATTACK_DAMAGE = 1;
     private static final double ATTACK_STAMINA_LOSS = 10;
+    /**
+     * El ataque normal empuja al jugador hacia donde se ataca, como el dash
+     * especial pero mucho menor: un pequeño impulso que le da peso al golpe.
+     */
+    private static final double LUNGE_SPEED = 260;
+    private static final double LUNGE_TIME = 0.1;
 
-    // Ataque fuerte: más alcance, desplaza al jugador y se puede cargar.
-    private static final double STRONG_DAMAGE = ATTACK_DAMAGE * 2;
-    private static final double STRONG_STAMINA_LOSS = ATTACK_STAMINA_LOSS * 2;
-    /** Cargando este tiempo, el ataque fuerte hace el doble (el cuádruple que uno normal). */
+    // Dash especial (ataque fuerte: cargar y soltar).
+    private static final double SPECIAL_DAMAGE = ATTACK_DAMAGE * 2;
+    private static final double SPECIAL_STAMINA_LOSS = ATTACK_STAMINA_LOSS * 2;
+    /** Cargando este tiempo, el daño se multiplica por 2 (el cuádruple que uno normal). */
     private static final double MAX_CHARGE_TIME = 1;
-    private static final double STRONG_TIME = 0.35;
-    private static final double STRONG_HIT_START = 0.03;
-    private static final double STRONG_HIT_END = 0.2;
-    private static final double STRONG_SIZE = 110;
-    /** Impulso que da el ataque fuerte en su dirección al empezar. */
-    private static final double LUNGE_SPEED = 750;
-    private static final double LUNGE_TIME = 0.15;
+    /** Al doble de recorrido que el dash normal: 1500 × 0,28 ≈ 420 px. */
+    private static final double SPECIAL_DASH_SPEED = 1500;
+    private static final double SPECIAL_DASH_TIME = 0.28;
+    /** Un dash especial que hace una esquiva perfectas golpea el doble. */
+    private static final double SPECIAL_PERFECT_MULTIPLIER = 2;
 
     // Barra de poder.
-    private static final double POWER_PER_HIT = 8;
-    private static final double POWER_PER_PARRY = 20;
-    private static final double POWER_PER_PERFECT_DODGE = 25;
+    private static final double POWER_PER_HIT = 6;
+    private static final double POWER_PER_PARRY = 14;
+    private static final double POWER_PER_PERFECT_DODGE = 18;
     /** Vida que cura gastar la barra llena; con menos barra, la parte proporcional. */
     private static final double HEAL_AT_FULL_POWER = 3;
+    /** La curación dura este tiempo con el personaje plantado. */
+    private static final double HEAL_TIME = 1;
     private static final double HEAL_FLASH_TIME = 0.3;
 
     // Dash.
@@ -116,10 +130,14 @@ final class Player extends Entity {
     private static final double SLIDE_TIME = 0.42;
 
     // Contraataques tras la esquiva perfecta.
-    /** Tiempo real (no ralentizado) para elegir contraataque. */
-    private static final double COUNTER_WINDOW = 0.6;
+    /** Tiempo real (no ralentizado) para elegir contraataque; con él dura la cámara lenta. */
+    private static final double COUNTER_WINDOW = 0.5;
     /** Distancia máxima al enemigo para poder contraatacarle. */
     private static final double COUNTER_REACH = 260;
+    /** Cuánto empujan más los golpes dados tras una esquiva perfecta. */
+    private static final double COUNTER_PUSH_MULTIPLIER = 2;
+    /** Durante este tiempo (real) tras la esquiva perfecta, los golpes empujan más. */
+    private static final double EMPOWERED_PUSH_TIME = 1;
     private static final double BOUNCE_SPEED = 950;
     private static final double BOUNCE_STAMINA_LOSS = 25;
     private static final double BOUNCE_DAMAGE = 1;
@@ -135,12 +153,11 @@ final class Player extends Entity {
     private static final Color BODY = new Color(70, 150, 230);
     private static final Color DASH_COLOR = new Color(150, 220, 255);
     private static final Color PARRY_COLOR = new Color(255, 255, 255);
-    private static final Color STRONG_COLOR = new Color(255, 200, 60);
+    private static final Color SPECIAL_COLOR = new Color(255, 200, 60);
     private static final Color HEAL_COLOR = new Color(90, 230, 120);
     private static final Color ATTACK_COLOR = new Color(255, 255, 255, 170);
-    private static final Color STRONG_ATTACK_COLOR = new Color(255, 200, 60, 150);
 
-    private enum State { NORMAL, ATTACK, CHARGE, STRONG_ATTACK, DASH, SLIDE, DEAD }
+    private enum State { NORMAL, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, HEAL, DEAD }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
     enum HitOutcome { HIT, PARRIED, PERFECT_DODGE, AVOIDED }
@@ -167,17 +184,27 @@ final class Player extends Entity {
     /** Dirección del dash en curso (0, 0 si es en el sitio). */
     private double dashDirX;
     private double dashDirY;
-    /** El dash hacia abajo ha llegado al suelo; {@link World} la recoge y aplica la onda. */
-    private boolean shockwavePending;
+    /** Onda expansiva pendiente de que {@link World} la aplique; {@code null} si no hay. */
+    private Shockwave pendingShockwave;
+    private double shockwaveCooldown;
+    private double healCooldown;
 
-    /** Dirección del ataque en curso, normal o fuerte. */
+    /** Dirección del ataque en curso. */
     private double attackDirX;
     private double attackDirY;
-    /** Multiplicador por la carga del ataque fuerte en curso: de 1 a 2. */
+    /** Multiplicador por la carga del dash especial en curso: de 1 a 2. */
     private double chargeMultiplier;
+    /** El dash especial hizo una esquiva perfecta: su daño se duplica. */
+    private boolean specialDodgeEmpowered;
+    /** El deslizamiento viene del dash especial: atraviesa enemigos haciendo daño. */
+    private boolean slideDamaging;
 
     private double counterWindow;
     private Enemy counterTarget;
+    /** Segundos (reales) de empuje mejorado tras una esquiva perfecta. */
+    private double empoweredPush;
+    /** Cura pendiente de aplicar al acabar la canalización. */
+    private double healAmount;
 
     /** Enemigos ya golpeados en este ataque: cada ataque les da una sola vez. */
     private final Set<Enemy> hitThisAttack = new HashSet<>();
@@ -193,7 +220,10 @@ final class Player extends Entity {
         coyoteTimer -= dt;
         jumpBuffer -= dt;
         dashCooldown -= dt;
+        shockwaveCooldown -= dt;
+        healCooldown -= dt;
         counterWindow -= dt;
+        empoweredPush -= dt;
 
         if (state == State.DEAD) {
             vx = approach(vx, 0, GROUND_ACCELERATION * dt);
@@ -226,7 +256,11 @@ final class Player extends Entity {
                     startActions(input, moveX, moveY);
                 }
                 case ATTACK -> {
-                    run(moveX, dt);
+                    if (stateTime < LUNGE_TIME && attackDirX != 0) {
+                        vx = attackDirX * LUNGE_SPEED;
+                    } else {
+                        run(moveX, dt);
+                    }
                     if (input.wasPressed(Action.DASH)) {
                         startDash(moveX, moveY); // El dash cancela el ataque.
                     } else if (stateTime >= ATTACK_TIME) {
@@ -234,25 +268,18 @@ final class Player extends Entity {
                     }
                 }
                 case CHARGE -> {
-                    // Se planta mientras carga; al soltar, sale el golpe hacia donde se apunte.
+                    // Plantado y flotando: ni se mueve ni cae mientras carga.
                     vx = approach(vx, 0, GROUND_ACCELERATION * dt);
+                    if (!onGround) {
+                        vy = 0;
+                    }
                     if (input.wasPressed(Action.DASH)) {
                         startDash(moveX, moveY); // Cancela la carga sin gastar barra.
-                    } else if (!input.isDown(Action.STRONG_ATTACK)) {
-                        releaseStrongAttack(moveX, moveY);
+                    } else if (!input.isDown(Action.SPECIAL)) {
+                        releaseSpecial(moveX, moveY);
                     }
                 }
-                case STRONG_ATTACK -> {
-                    if (isLunging()) {
-                        vx = attackDirX * LUNGE_SPEED;
-                        vy = attackDirY * LUNGE_SPEED;
-                    } else {
-                        run(moveX, dt);
-                    }
-                    if (stateTime >= STRONG_TIME) {
-                        setState(State.NORMAL);
-                    }
-                }
+                case SPECIAL_DASH -> updateSpecialDash();
                 case DASH -> updateDash();
                 case SLIDE -> {
                     // Frena poco a poco: sale disparado y termina a media velocidad.
@@ -262,6 +289,16 @@ final class Player extends Entity {
                         jump(); // Saltar desde el deslizamiento conserva la velocidad.
                     } else if (stateTime >= SLIDE_TIME) {
                         endSlide();
+                    }
+                }
+                case HEAL -> {
+                    // Plantado: la curación solo se interrumpe recibiendo un golpe.
+                    vx = approach(vx, 0, GROUND_ACCELERATION * dt);
+                    if (stateTime >= HEAL_TIME) {
+                        health = Math.min(MAX_HEALTH, health + healAmount);
+                        healFlash = HEAL_FLASH_TIME;
+                        healAmount = 0;
+                        setState(State.NORMAL);
                     }
                 }
                 case DEAD -> {
@@ -276,8 +313,9 @@ final class Player extends Entity {
                 vy *= JUMP_CUT;
             }
         }
-        // El dash y el impulso del ataque fuerte van en línea recta: sin gravedad.
-        if (state != State.DASH && !isLunging()) {
+        // El dash, el dash especial y la carga van en línea recta o flotan: sin gravedad.
+        boolean noGravity = state == State.DASH || state == State.SPECIAL_DASH || state == State.CHARGE;
+        if (!noGravity) {
             boolean canFastFall = state == State.NORMAL || state == State.ATTACK;
             if (canFastFall && !onGround && moveY > FAST_FALL_INPUT) {
                 vy = Math.min(vy + World.GRAVITY * FAST_FALL_GRAVITY * dt, FAST_FALL_MAX_SPEED);
@@ -298,12 +336,17 @@ final class Player extends Entity {
         if (state == State.DEAD) {
             return HitOutcome.AVOIDED;
         }
-        if (state == State.DASH) {
+        if (state == State.DASH || state == State.SPECIAL_DASH) {
             if (!perfectDodgeUsed && stateTime <= PERFECT_DODGE_TIME) {
                 perfectDodgeUsed = true;
                 counterWindow = COUNTER_WINDOW;
                 counterTarget = source;
                 gainPower(POWER_PER_PERFECT_DODGE);
+                empoweredPush = EMPOWERED_PUSH_TIME;
+                if (state == State.SPECIAL_DASH) {
+                    // El dash especial que esquiva perfectamente golpea más fuerte.
+                    specialDodgeEmpowered = true;
+                }
                 return HitOutcome.PERFECT_DODGE;
             }
             return HitOutcome.AVOIDED;
@@ -316,6 +359,8 @@ final class Player extends Entity {
             return HitOutcome.AVOIDED;
         }
 
+        // Aquí llega cualquier otro estado: la curación en curso se pierde
+        // (la barra ya se gastó al empezar y no vuelve).
         health -= damage;
         invulnerability = HURT_INVULNERABILITY;
         if (state == State.SLIDE) {
@@ -327,24 +372,49 @@ final class Player extends Entity {
         return HitOutcome.HIT;
     }
 
-    /** Zona de golpe del ataque en este paso, o {@code null} si no está golpeando. */
+    /** Zona de golpe del ataque normal en este paso, o {@code null} si no está golpeando. */
     Rectangle2D.Double attackHitbox() {
-        return switch (state) {
-            case ATTACK -> stateTime >= HIT_START && stateTime <= HIT_END ? hitboxToward(ATTACK_SIZE) : null;
-            case STRONG_ATTACK -> stateTime >= STRONG_HIT_START && stateTime <= STRONG_HIT_END
-                    ? hitboxToward(STRONG_SIZE) : null;
-            default -> null;
-        };
+        return state == State.ATTACK && stateTime >= HIT_START && stateTime <= HIT_END
+                ? hitboxToward(ATTACK_SIZE) : null;
     }
 
-    /** Daño del ataque en curso. */
+    /** Daño del golpe normal en curso. */
     double attackDamage() {
-        return state == State.STRONG_ATTACK ? STRONG_DAMAGE * chargeMultiplier : ATTACK_DAMAGE;
+        return ATTACK_DAMAGE;
     }
 
-    /** Estamina que quita el ataque en curso. */
+    /** Estamina que quita el golpe normal en curso. */
     double attackStaminaLoss() {
-        return state == State.STRONG_ATTACK ? STRONG_STAMINA_LOSS * chargeMultiplier : ATTACK_STAMINA_LOSS;
+        return ATTACK_STAMINA_LOSS;
+    }
+
+    /** ¿Atraviesa enemigos haciendo daño? (dash especial y su deslizamiento). */
+    boolean isPiercing() {
+        return state == State.SPECIAL_DASH || (state == State.SLIDE && slideDamaging);
+    }
+
+    /** ¿El dash especial está en curso? Solo este devuelve las balas. */
+    boolean isSpecialDashing() {
+        return state == State.SPECIAL_DASH;
+    }
+
+    /** Daño que hace el dash especial (y su deslizamiento) a los que atraviesa. */
+    double pierceDamage() {
+        double base = SPECIAL_DAMAGE * chargeMultiplier;
+        return specialDodgeEmpowered ? base * SPECIAL_PERFECT_MULTIPLIER : base;
+    }
+
+    /** Estamina que quita el dash especial. */
+    double pierceStaminaLoss() {
+        return SPECIAL_STAMINA_LOSS * chargeMultiplier;
+    }
+
+    /**
+     * Multiplicador de empujón de los golpes del jugador. Tras una esquiva
+     * perfecta, cualquier ataque empuja más al enemigo.
+     */
+    double attackKnockback() {
+        return empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
     }
 
     /**
@@ -363,11 +433,11 @@ final class Player extends Entity {
         return true;
     }
 
-    /** ¿Acaba de caer un dash hacia abajo? Devuelve {@code true} una sola vez por onda. */
-    boolean consumeShockwave() {
-        boolean pending = shockwavePending;
-        shockwavePending = false;
-        return pending;
+    /** ¿Hay una onda expansiva pendiente? {@link World} la recoge una sola vez. */
+    Shockwave consumeShockwave() {
+        Shockwave wave = pendingShockwave;
+        pendingShockwave = null;
+        return wave;
     }
 
     /** Altura a la que apunta el tirador: el pecho de pie, aunque esté deslizándose. */
@@ -402,6 +472,16 @@ final class Player extends Entity {
         return power;
     }
 
+    /** Segundos de recarga que le quedan a la onda expansiva; 0 si está lista. */
+    double getShockwaveCooldown() {
+        return Math.max(shockwaveCooldown, 0);
+    }
+
+    /** Segundos de recarga que le quedan a la curación; 0 si está lista. */
+    double getHealCooldown() {
+        return Math.max(healCooldown, 0);
+    }
+
     void render(Graphics2D g) {
         // Parpadea mientras es invulnerable tras recibir daño.
         if (invulnerability > 0 && state != State.DEAD && (int) (invulnerability * 20) % 2 == 0) {
@@ -409,9 +489,10 @@ final class Player extends Entity {
         }
         Color color = switch (state) {
             case DASH -> DASH_COLOR;
+            case SPECIAL_DASH, SLIDE -> slideDamaging || state == State.SPECIAL_DASH ? SPECIAL_COLOR : DASH_COLOR;
             case ATTACK -> stateTime <= PARRY_WINDOW ? PARRY_COLOR : BODY;
-            case CHARGE -> mix(BODY, STRONG_COLOR, chargeFraction());
-            case STRONG_ATTACK -> STRONG_COLOR;
+            case CHARGE -> mix(BODY, SPECIAL_COLOR, chargeFraction());
+            case HEAL -> HEAL_COLOR;
             case DEAD -> Color.GRAY;
             default -> healFlash > 0 ? HEAL_COLOR : BODY;
         };
@@ -429,22 +510,50 @@ final class Player extends Entity {
 
         Rectangle2D.Double hitbox = attackHitbox();
         if (hitbox != null) {
-            g.setColor(state == State.STRONG_ATTACK ? STRONG_ATTACK_COLOR : ATTACK_COLOR);
+            g.setColor(ATTACK_COLOR);
             g.fillOval((int) hitbox.x, (int) hitbox.y, (int) hitbox.width, (int) hitbox.height);
+        }
+        if (state == State.HEAL) {
+            // Barra de progreso de la curación sobre la cabeza.
+            int barWidth = 40;
+            int left = (int) (centerX() - barWidth / 2);
+            int top = (int) y - 12;
+            g.setColor(new Color(0, 0, 0, 150));
+            g.fillRect(left - 1, top - 1, barWidth + 2, 6);
+            g.setColor(HEAL_COLOR);
+            g.fillRect(left, top, (int) (barWidth * Math.min(stateTime / HEAL_TIME, 1)), 4);
         }
     }
 
     private void updateDash() {
         if (onGround && isStraightDown(dashDirX, dashDirY)) {
-            // Dash hacia abajo que llega al suelo: onda expansiva.
-            shockwavePending = true;
+            // Dash hacia abajo que llega al suelo: onda expansiva, si está recargada.
+            if (shockwaveCooldown <= 0) {
+                pendingShockwave = Shockwave.NORMAL;
+                shockwaveCooldown = SHOCKWAVE_COOLDOWN;
+            }
             endDash();
         } else if (onGround && isDownDiagonal(dashDirX, dashDirY)) {
             // En diagonal hacia abajo, al tocar el suelo se convierte en deslizamiento.
             endDash();
-            startSlide(dashDirX > 0 ? 1 : -1);
+            startSlide(dashDirX > 0 ? 1 : -1, false);
         } else if (stateTime >= DASH_TIME) {
             endDash();
+        }
+    }
+
+    private void updateSpecialDash() {
+        if (onGround && isStraightDown(dashDirX, dashDirY)) {
+            // Al tocar el suelo abajo recto: onda expansiva más ancha y fuerte.
+            pendingShockwave = Shockwave.SPECIAL;
+            endSpecialDash();
+        } else if (onGround && isDownDiagonal(dashDirX, dashDirY)) {
+            // En diagonal hacia abajo, al tocar el suelo se convierte en un
+            // deslizamiento que daña a lo que atraviesa.
+            endSpecialDash();
+            startSlide(dashDirX > 0 ? 1 : -1, true);
+        } else if (stateTime >= SPECIAL_DASH_TIME) {
+            endSpecialDash();
         }
     }
 
@@ -465,10 +574,15 @@ final class Player extends Entity {
             startDash(moveX, moveY);
         } else if (input.wasPressed(Action.ATTACK)) {
             startAttack(moveX, moveY);
-        } else if (input.wasPressed(Action.STRONG_ATTACK) && power >= STRONG_COST) {
+        } else if (input.wasPressed(Action.SPECIAL) && power >= SPECIAL_COST) {
+            // Plantado desde este mismo frame: ni se mueve ni cae mientras carga.
+            vx = 0;
+            if (!onGround) {
+                vy = 0; // En el aire, la carga empieza a flotar ya.
+            }
             setState(State.CHARGE);
         } else if (input.wasPressed(Action.HEAL)) {
-            heal();
+            startHeal();
         }
     }
 
@@ -486,12 +600,38 @@ final class Player extends Entity {
         setState(State.ATTACK);
     }
 
-    private void releaseStrongAttack(double moveX, double moveY) {
+    /**
+     * Suelta la carga: gasta la barra y sale el dash especial hacia donde se
+     * apunte. En el suelo, abajo en diagonal es un deslizamiento dañino y
+     * abajo recto se queda en el sitio, como el dash normal.
+     */
+    private void releaseSpecial(double moveX, double moveY) {
         chargeMultiplier = 1 + chargeFraction();
-        power -= STRONG_COST;
+        power -= SPECIAL_COST;
         aimAttack(moveX, moveY);
         hitThisAttack.clear();
-        setState(State.STRONG_ATTACK);
+        specialDodgeEmpowered = false;
+
+        double dirX = attackDirX;
+        double dirY = attackDirY;
+        if (onGround && isDownDiagonal(dirX, dirY)) {
+            startSlide(dirX > 0 ? 1 : -1, true);
+            return;
+        }
+        if (onGround && isStraightDown(dirX, dirY)) {
+            dirX = 0; // En el sitio.
+            dirY = 0;
+        }
+        dashDirX = dirX;
+        dashDirY = dirY;
+        if (dirX != 0) {
+            facing = dirX > 0 ? 1 : -1;
+        }
+        vx = dirX * SPECIAL_DASH_SPEED;
+        vy = dirY * SPECIAL_DASH_SPEED;
+        jumpHeld = false;
+        perfectDodgeUsed = false;
+        setState(State.SPECIAL_DASH);
     }
 
     /** Dirección del ataque: la que se marca o, sin marcar nada, hacia delante. */
@@ -522,14 +662,19 @@ final class Player extends Entity {
         return new Rectangle2D.Double(centerX - size / 2, centerY - size / 2, size, size);
     }
 
-    /** Gasta toda la barra y cura en proporción a lo que había. */
-    private void heal() {
-        if (power <= 0 || health >= MAX_HEALTH) {
+    /**
+     * Empieza la curación: 1 s con el personaje plantado. La barra se gasta
+     * al iniciar y la cura se aplica al acabar; si un golpe interrumpe, la
+     * curación se pierde y la barra no vuelve.
+     */
+    private void startHeal() {
+        if (healCooldown > 0 || power <= 0 || health >= MAX_HEALTH) {
             return;
         }
-        health = Math.min(MAX_HEALTH, health + HEAL_AT_FULL_POWER * power / MAX_POWER);
+        healAmount = HEAL_AT_FULL_POWER * power / MAX_POWER;
         power = 0;
-        healFlash = HEAL_FLASH_TIME;
+        healCooldown = HEAL_COOLDOWN;
+        setState(State.HEAL);
     }
 
     private void gainPower(double amount) {
@@ -550,7 +695,7 @@ final class Player extends Entity {
         double dirY = length < AIM_THRESHOLD ? 0 : moveY / length;
 
         if (onGround && isDownDiagonal(dirX, dirY)) {
-            startSlide(dirX > 0 ? 1 : -1);
+            startSlide(dirX > 0 ? 1 : -1, false);
             return;
         }
         if (onGround && isStraightDown(dirX, dirY)) {
@@ -580,13 +725,27 @@ final class Player extends Entity {
         setState(State.NORMAL);
     }
 
-    private void startSlide(int direction) {
+    private void endSpecialDash() {
+        vx *= DASH_END_SPEED_KEPT;
+        vy *= DASH_END_SPEED_KEPT;
+        setState(State.NORMAL);
+    }
+
+    /**
+     * Deslizamiento bajo y rápido. Si {@code damaging} viene del dash
+     * especial: atraviesa a los enemigos haciéndoles daño en vez de solo
+     * pasar por debajo de las balas.
+     */
+    private void startSlide(int direction, boolean damaging) {
         facing = direction;
+        slideDamaging = damaging;
         setHeight(SLIDE_HEIGHT);
+        hitThisAttack.clear();
         setState(State.SLIDE);
     }
 
     private void endSlide() {
+        slideDamaging = false;
         setHeight(HEIGHT);
         dashCooldown = DASH_COOLDOWN;
         setState(State.NORMAL);
@@ -654,15 +813,12 @@ final class Player extends Entity {
         if (state == State.SLIDE) {
             endSlide();
         }
+        vx = 0;
+        vy = 0;
         setState(State.NORMAL);
     }
 
-    /** Durante el impulso del principio del ataque fuerte. */
-    private boolean isLunging() {
-        return state == State.STRONG_ATTACK && stateTime < LUNGE_TIME;
-    }
-
-    /** Carga del ataque fuerte: de 0 a 1. */
+    /** Carga del dash especial: de 0 a 1. */
     private double chargeFraction() {
         return Math.min(stateTime / MAX_CHARGE_TIME, 1);
     }

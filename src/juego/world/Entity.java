@@ -87,6 +87,17 @@ abstract class Entity {
                 collided = true;
             }
         }
+        if (vy == 0) {
+            // Sin movimiento vertical (quieto, o flotando en un dash o una
+            // carga): se sondra 1 px bajo los pies para que onGround no
+            // dependa de que la gravedad lo haya empujado contra el suelo.
+            for (Rectangle2D.Double solid : world.getSolids()) {
+                if (solid.intersects(x, y + height, width, 1)) {
+                    onGround = true;
+                    break;
+                }
+            }
+        }
         return collided;
     }
 

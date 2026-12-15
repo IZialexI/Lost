@@ -35,12 +35,6 @@ public final class World {
     private static final double RESPAWN_DELAY = 2;
     private static final double POPUP_TIME = 0.7;
 
-    /**
-     * Zona de la onda expansiva del dash hacia abajo, centrada en los pies del
-     * jugador: algo más ancha que una plataforma (220) y a ras de suelo.
-     */
-    private static final double SHOCKWAVE_WIDTH = 300;
-    private static final double SHOCKWAVE_HEIGHT = 90;
     private static final double SHOCKWAVE_VISUAL_TIME = 0.3;
 
     private static final Color BACKGROUND = new Color(20, 20, 30);
@@ -70,10 +64,11 @@ public final class World {
     private double clock;
     /** Cuenta atrás para reiniciar (jugador muerto) o para reaparecer enemigos. */
     private double resetTimer;
-    /** Última onda expansiva, solo para dibujarla: dónde y cuándo. */
+    /** Última onda expansiva, solo para dibujarla: dónde, cuándo y de qué tipo. */
     private double shockwaveX;
     private double shockwaveY;
     private double shockwaveAt = Double.NEGATIVE_INFINITY;
+    private Shockwave lastShockwave;
 
     public World(int width, int height) {
         this.width = width;
@@ -107,7 +102,9 @@ public final class World {
 
         resolveEnemyAttacks();
         resolveBullets();
+        reflectBulletsOnSpecialDash();
         resolvePlayerAttack();
+        resolvePiercing();
         resolveThrownEnemies();
         pushPlayerOutOfEnemies();
 
@@ -238,28 +235,63 @@ public final class World {
         for (Enemy enemy : enemies) {
             if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
                 boolean wasBroken = enemy.isBroken();
-                enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), awayFrom(player, enemy));
+                enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
                 announceBreak(enemy, wasBroken);
             }
         }
     }
 
-    /** Onda expansiva del dash hacia abajo: aturde y empuja a los enemigos cercanos, sin quitar vida. */
+    /**
+     * Onda expansiva de un dash hacia abajo: aturde y empuja a los enemigos
+     * cercanos, sin quitar vida. La del dash especial es más ancha y fuerte.
+     */
     private void resolveShockwave() {
-        if (!player.consumeShockwave()) {
+        Shockwave wave = player.consumeShockwave();
+        if (wave == null) {
             return;
         }
         shockwaveX = player.centerX();
         shockwaveY = player.y + player.height;
         shockwaveAt = clock;
+        lastShockwave = wave;
 
         Rectangle2D.Double area = new Rectangle2D.Double(
-                shockwaveX - SHOCKWAVE_WIDTH / 2, shockwaveY - SHOCKWAVE_HEIGHT, SHOCKWAVE_WIDTH, SHOCKWAVE_HEIGHT);
+                shockwaveX - wave.width / 2, shockwaveY - Shockwave.HEIGHT, wave.width, Shockwave.HEIGHT);
         for (Enemy enemy : enemies) {
             if (!enemy.isThrown() && area.intersects(enemy.bounds())) {
                 boolean wasBroken = enemy.isBroken();
-                enemy.shockwave(awayFrom(player, enemy));
+                enemy.shockwave(wave, awayFrom(player, enemy));
                 announceBreak(enemy, wasBroken);
+            }
+        }
+    }
+
+    /**
+     * El dash especial (y su deslizamiento dañino) atraviesa enemigos
+     * hirientes: a cada uno solo le puede dar una vez por pasada.
+     */
+    private void resolvePiercing() {
+        if (!player.isPiercing()) {
+            return;
+        }
+        for (Enemy enemy : enemies) {
+            if (enemy.isAlive() && player.bounds().intersects(enemy.bounds()) && player.registerHit(enemy)) {
+                boolean wasBroken = enemy.isBroken();
+                enemy.takeHit(player.pierceDamage(), player.pierceStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
+                announceBreak(enemy, wasBroken);
+            }
+        }
+    }
+
+    /** El dash especial devuelve las balas que toca, como un parry. */
+    private void reflectBulletsOnSpecialDash() {
+        if (!player.isSpecialDashing()) {
+            return;
+        }
+        for (Bullet bullet : bullets) {
+            if (bullet.isAlive() && !bullet.isReflected() && bullet.bounds().intersects(player.bounds())) {
+                bullet.reflect();
+                popup("DEVUELTA", player);
             }
         }
     }
@@ -281,10 +313,11 @@ public final class World {
 
     /**
      * Los enemigos son sólidos para el jugador: si se solapan, se le aparta
-     * hacia su lado. Durante el dash no, porque el dash los atraviesa.
+     * hacia su lado. No, mientras atraviesa: el dash normal y todo lo que
+     * perfora (dash especial y su deslizamiento dañino).
      */
     private void pushPlayerOutOfEnemies() {
-        if (player.isDashing() || !player.isAlive()) {
+        if (player.isDashing() || player.isPiercing() || !player.isAlive()) {
             return;
         }
         for (Enemy enemy : enemies) {
@@ -363,11 +396,11 @@ public final class World {
     /** Anillo que se abre desde los pies del jugador y se desvanece. */
     private void renderShockwave(Graphics2D g) {
         double age = (clock - shockwaveAt) / SHOCKWAVE_VISUAL_TIME;
-        if (age >= 1) {
+        if (age >= 1 || lastShockwave == null) {
             return;
         }
-        int radiusX = (int) (SHOCKWAVE_WIDTH / 2 * age);
-        int radiusY = (int) (SHOCKWAVE_HEIGHT * age);
+        int radiusX = (int) (lastShockwave.width / 2 * age);
+        int radiusY = (int) (Shockwave.HEIGHT * age);
         g.setColor(new Color(SHOCKWAVE.getRed(), SHOCKWAVE.getGreen(), SHOCKWAVE.getBlue(), (int) (255 * (1 - age))));
         g.setStroke(new BasicStroke(4));
         g.drawArc((int) shockwaveX - radiusX, (int) shockwaveY - radiusY, radiusX * 2, radiusY * 2, 0, 180);
@@ -386,17 +419,18 @@ public final class World {
             g.fillRoundRect(left, 20, (int) (26 * fill), 26, 8, 8);
         }
 
-        // Barra de poder, con una marca por cada ataque fuerte que cabe.
+        // Barra de poder, con una marca por cada dash especial que cabe.
         int barWidth = (int) (Player.MAX_HEALTH * 34 - 8);
         g.setColor(POWER_EMPTY);
         g.fillRect(24, 54, barWidth, 12);
         g.setColor(POWER);
         g.fillRect(24, 54, (int) (barWidth * player.getPower() / Player.MAX_POWER), 12);
         g.setColor(BACKGROUND);
-        for (double mark = Player.STRONG_COST; mark < Player.MAX_POWER; mark += Player.STRONG_COST) {
+        for (double mark = Player.SPECIAL_COST; mark < Player.MAX_POWER; mark += Player.SPECIAL_COST) {
             int markX = 24 + (int) (barWidth * mark / Player.MAX_POWER);
             g.fillRect(markX - 1, 54, 2, 12);
         }
+        renderCooldownIcons(g);
 
         // Controles abajo. En el contraataque, encima del jugador, solo los
         // que se pueden usar y con lo que hacen en ese momento.
@@ -413,7 +447,7 @@ public final class World {
         size = 24;
         int x = 24;
         int y = height - 31;
-        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.STRONG_ATTACK, Action.HEAL, Action.RUN, Action.EXIT };
+        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.SPECIAL, Action.HEAL, Action.RUN, Action.EXIT };
         for (Action action : shown) {
             x += Glyphs.drawPrompt(g, action, action.getLabel(), device, x, y, size) + 20;
         }
@@ -421,6 +455,42 @@ public final class World {
         g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
         String move = device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta";
         g.drawString("Moverse: " + move + "   ·   Deslizarse: Dash hacia abajo en diagonal"
-                + "   ·   Caer rápido: abajo en el aire   ·   Onda expansiva: Dash hacia abajo en el aire", 24, y - 9);
+                + "   ·   Caer rápido: abajo en el aire   ·   Onda expansiva: Dash hacia abajo en el aire"
+                + "   ·   Especial: mantener y soltar", 24, y - 9);
+    }
+
+    /**
+     * Iconos de recarga debajo de la barra de poder, estilo Cyberpunk 2077:
+     * solo se ven mientras se recargan; cuando están listos, desaparecen.
+     */
+    private void renderCooldownIcons(Graphics2D g) {
+        int size = 22;
+        int top = 54 + 12 + 6;
+        int x = 24;
+        x = drawCooldownIcon(g, x, top, size, "onda", player.getShockwaveCooldown(), Player.SHOCKWAVE_COOLDOWN);
+        drawCooldownIcon(g, x, top, size, "cura", player.getHealCooldown(), Player.HEAL_COOLDOWN);
+    }
+
+    /**
+     * Dibuja un icono de habilidad en recarga: cuadrado oscuro con el borde
+     * rellenando según falta poco para estar lista, y el nombre debajo.
+     *
+     * @return la x donde dejar sitio al siguiente icono.
+     */
+    private int drawCooldownIcon(Graphics2D g, int x, int y, int size, String name, double remaining, double total) {
+        if (remaining <= 0) {
+            return x + size + 8; // Lista: no se muestra.
+        }
+        double fraction = 1 - remaining / total; // De 0 (empezando) a 1 (lista).
+        g.setColor(POWER_EMPTY);
+        g.fillRect(x, y, size, size);
+        // Relleno que sube desde abajo a medida que se recarga.
+        int fillHeight = (int) (size * fraction);
+        g.setColor(new Color(POWER.getRed(), POWER.getGreen(), POWER.getBlue(), 160));
+        g.fillRect(x, y + size - fillHeight, size, fillHeight);
+        g.setColor(TEXT);
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 10f));
+        g.drawString(String.format("%.1f", remaining), x + 2, y + size - 3);
+        return x + size + 8;
     }
 }
