@@ -74,7 +74,9 @@ final class Gunner extends Enemy {
                 double distance = Math.abs(dx);
 
                 if (distance < MIN_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
-                    walkSpeed = -facing * SPEED; // Se aleja.
+                    // Se aleja; si ya tiene la pared a la espalda, pasa hacia el
+                    // otro lado en vez de quedarse empujando contra ella.
+                    walkSpeed = (touchesWall(world, -facing) ? facing : -facing) * SPEED;
                 } else if (distance > MAX_DISTANCE && phaseTime < MAX_REPOSITION_TIME) {
                     walkSpeed = facing * SPEED; // Se acerca.
                 } else {

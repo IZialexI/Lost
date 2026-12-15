@@ -101,6 +101,23 @@ abstract class Entity {
         return collided;
     }
 
+    /**
+     * ¿Hay una pared pegada al cuerpo por ese lado? Se sondra 1 px al lado,
+     * como el suelo en {@link #move}. Solo cuentan los sólidos altos
+     * ({@link World#WALL_MIN_HEIGHT}): una plataforma no es pared.
+     *
+     * @param side 1 para la derecha, -1 para la izquierda.
+     */
+    protected boolean touchesWall(World world, int side) {
+        double probeX = side > 0 ? x + width : x - 1;
+        for (Rectangle2D.Double solid : world.getSolids()) {
+            if (solid.height >= World.WALL_MIN_HEIGHT && solid.intersects(probeX, y, 1, height)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Acerca {@code value} a {@code target} como mucho {@code step}, sin pasarse. */
     protected static double approach(double value, double target, double step) {
         return value < target ? Math.min(value + step, target) : Math.max(value - step, target);

@@ -34,7 +34,14 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
     se cancela): el salto arrastra `vx` tal cual, sin recortes.
   - **Abajo en diagonal = deslizamiento** (0,42 s): el cuerpo baja a menos de
     la mitad y pasa por debajo de las balas. En el aire, se desliza si el dash
-    toca el suelo. Se puede saltar desde él conservando la velocidad.
+    toca el suelo. Se puede saltar desde él: el salto sale **con impulso**
+    (`vx = dirección × máx(|vx|, 1000)`), sube más que andando y no se queda
+    corto hacia delante como el dash.
+  - **Inercia en el aire**: en estado normal y en el aire, si se va más rápido
+    que andar o correr y no se empuja en contra, se frena con 700 px/s²
+    (`AIR_DRAG`) en vez de con los 2400 del control; empujando en contra, se
+    frena con control. Vale también para el salto desde el dash y el de pared.
+    En el suelo no cambia nada.
   - **Abajo recto en el aire = onda expansiva** si el dash llega al suelo:
     zona de 300 px (algo más que una plataforma) que aturde 0,25 s y empuja.
     No quita vida; quita 15 de estamina, y si el enemigo ya está roto solo lo
@@ -70,6 +77,37 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   Recarga de 8 s (icono debajo de la barra de poder). La vida no se recupera
   de ninguna otra forma.
 - 6 de vida; tras recibir daño, 0,8 s invulnerable.
+
+### Paredes
+- Las paredes laterales (40 px) están **dentro de la pantalla**, dibujadas
+  como el suelo y de arriba hasta el suelo; hay además un techo invisible en
+  `y = 0`. Cuenta como pared cualquier sólido de **120 px de alto o más**
+  (`World.WALL_MIN_HEIGHT`): las plataformas (20 px) no, y así valdrá para
+  escenarios futuros.
+- **Pegarse** (estado `WALL`): en el aire, tocando una pared y empujando
+  hacia ella (`|moveX| > 0,3`), el personaje se pega: sin gravedad, mirando
+  hacia fuera. Al dejar de empujar se suelta y cae. Al pegarse **recarga el
+  dash** (disponible y sin cooldown). Un dash que choca contra una pared
+  termina y, si se empuja hacia ella, se pega.
+- **Correr por la pared**: pegado, arriba sube a 380 px/s y abajo baja a
+  520 px/s; sin vertical se queda quieto. Al llegar al suelo vuelve a la
+  normalidad; arriba se para en el techo.
+- **Salto de pared**: pegado, o hasta 0,1 s después de soltarse
+  (`WALL_COYOTE`), sale siempre hacia fuera. Con abajo: diagonal abajo
+  (700, +500). Solo empujando hacia fuera, sin vertical: horizontal (950,
+  −150). Neutro, hacia la pared o con arriba: diagonal arriba (600, −820).
+  Después manda la inercia del aire. Como pegarse exige empujar hacia la
+  pared, el salto se comprueba antes que la suelta: se puede saltar a la vez
+  que se cambia el stick hacia fuera.
+- **Ataques y dash en la pared**: salen **hacia fuera**: la componente
+  horizontal que apuntaba hacia la pared se invierte (derecha-abajo en la
+  pared derecha ataca hacia izquierda-abajo); la vertical se respeta. Atacar
+  no despega de la pared (sin impulsillo ni caída) y al acabar sigue pegado si
+  se sigue empujando. Mientras está pegado solo se puede saltar, dashar y
+  atacar (ni especial ni curar).
+- **Enemigos**: solo chocan con las paredes como con cualquier sólido; el
+  tirador que tiene la pared a la espalda al alejarse reposiciona hacia el
+  otro lado en vez de quedarse empujando.
 
 ### Barra de poder
 Máximo 100. Se llena con los ataques normales que aciertan (+6) y, mucho más,
@@ -219,3 +257,4 @@ _Pendiente._
 - 15/12/2026 — Tanda demo: capa de entrada por jugador (`PlayerInput`; `Input` para el jugador 1, `GamepadInput` para el 2), máquina de estados con menú de entrada y pantalla de fin, supervivencia por rondas (tope de 8) con récord persistente en `~/.local/share/juego/record` (`RecordStore`), coop drop-in (jugador 2 naranja; enemigos ×1,5 como estado `buffed`, retroactivo; apuntan al jugador vivo más cercano; fin solo con todos muertos) y parry encadenable.
 - 15/12/2026 — Correr ahora es **mantener el botón de dash** (fuera la acción RUN, el toque de Mayús/L3); canceles: atacar o el especial cortan el dash y el dash especial al instante (el ataque sale con su combo; la especial pasa a carga si hay barra, si no el dash termina) y **saltar cancela el deslizamiento y el dash en tierra** conservando `vx` sin recorte (el dash en el aire no se cancela).
 - 16/12/2026 — Caída rápida con margen de 0,20 s (`FAST_FALL_DELAY`): el contador solo corre en el aire con abajo pulsado y se reinicia al soltar o tocar suelo; arregla el salto desde el deslizamiento, que se clavaba al suelo por seguir con abajo pulsado.
+- 16/12/2026 — Fase A (tanda 6): salto desde el deslizamiento con impulso (`SLIDE_JUMP_SPEED` 1000) e inercia en el aire (`AIR_DRAG` 700); paredes visibles dentro de la pantalla y techo invisible; estado `WALL` (pegarse, correr por la pared, recarga del dash, salto de pared en tres direcciones con margen de 0,1 s, ataques y dash espejados hacia fuera, dash que se pega al chocar); el tirador reposiciona si está contra la pared.

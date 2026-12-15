@@ -65,6 +65,12 @@ final class Player extends Entity {
     private static final double RUN_SPEED = 420;
     private static final double GROUND_ACCELERATION = 4000;
     private static final double AIR_ACCELERATION = 2400;
+    /**
+     * Frenada en el aire cuando se va más rápido que andar o correr (salto
+     * desde un dash o un deslizamiento) y no se empuja en contra: la inercia
+     * se conserva en vez de perderse con la aceleración de control.
+     */
+    private static final double AIR_DRAG = 700;
     private static final double JUMP_SPEED = 820;
     /** Al soltar el salto mientras se sube, la velocidad se multiplica por esto: salto corto. */
     private static final double JUMP_CUT = 0.45;
@@ -151,6 +157,25 @@ final class Player extends Entity {
     // Deslizamiento.
     private static final double SLIDE_SPEED = 650;
     private static final double SLIDE_TIME = 0.42;
+    /** Velocidad mínima hacia delante al saltar desde el deslizamiento (si ya iba más rápido, se conserva). */
+    private static final double SLIDE_JUMP_SPEED = 1000;
+
+    // Paredes.
+    /** Subiendo pegado a la pared (arriba + hacia la pared). */
+    private static final double WALL_RUN_UP_SPEED = 380;
+    /** Bajando pegado a la pared (abajo + hacia la pared). */
+    private static final double WALL_RUN_DOWN_SPEED = 520;
+    /** Margen tras soltarse de la pared en el que aún se puede saltar de ella. */
+    private static final double WALL_COYOTE = 0.1;
+    /** Salto de pared en diagonal hacia arriba (neutro, hacia la pared o con arriba). */
+    private static final double WALL_JUMP_UP_X = 600;
+    private static final double WALL_JUMP_UP_Y = -820;
+    /** Salto de pared en diagonal hacia abajo (con abajo). */
+    private static final double WALL_JUMP_DOWN_X = 700;
+    private static final double WALL_JUMP_DOWN_Y = 500;
+    /** Salto de pared horizontal (solo empujando hacia fuera, sin vertical). */
+    private static final double WALL_JUMP_SIDE_X = 950;
+    private static final double WALL_JUMP_SIDE_Y = -150;
 
     // Contraataques tras la esquiva perfecta.
     /** Tiempo real (no ralentizado) para elegir contraataque; con él dura la cámara lenta. */
@@ -179,7 +204,7 @@ final class Player extends Entity {
     private static final Color HEAL_COLOR = new Color(90, 230, 120);
     private static final Color ATTACK_COLOR = new Color(255, 255, 255, 170);
 
-    private enum State { NORMAL, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, HEAL, DEAD }
+    private enum State { NORMAL, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HEAL, DEAD }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
     enum HitOutcome { HIT, PARRIED, PERFECT_DODGE, AVOIDED }
@@ -198,6 +223,12 @@ final class Player extends Entity {
     private boolean jumpHeld;
     /** Tiempo seguido en el aire manteniendo abajo; la caída rápida espera a {@link #FAST_FALL_DELAY}. */
     private double fastFallHold;
+    /** Lado de la pared a la que está pegado (o estuvo hace poco): 1 derecha, -1 izquierda. */
+    private int wallSide;
+    /** Segundos que quedan para saltar de la pared aunque ya se haya soltado. */
+    private double wallCoyoteTimer;
+    /** El ataque en curso salió estando pegado a la pared: no despega ni cae. */
+    private boolean attackFromWall;
 
     private double dashCooldown;
     /** En el aire solo se puede hacer un dash; se recupera al tocar el suelo o al rebotar. */
@@ -251,6 +282,7 @@ final class Player extends Entity {
         invulnerability -= dt;
         healFlash -= dt;
         coyoteTimer -= dt;
+        wallCoyoteTimer -= dt;
         jumpBuffer -= dt;
         dashCooldown -= dt;
         if (comboTimer > 0) {
@@ -279,17 +311,28 @@ final class Player extends Entity {
         if (onGround) {
             coyoteTimer = COYOTE_TIME;
             airDashAvailable = true;
+            wallCoyoteTimer = 0; // Con suelo debajo manda el salto normal.
         }
 
         // Si hay contraataque, sustituye a lo que haría ese botón normalmente.
         if (!(isCounterAvailable() && tryCounter(input, moveX, moveY))) {
             switch (state) {
                 case NORMAL -> {
-                    run(moveX, dt, input);
-                    startActions(input, moveX, moveY);
+                    if (tryStickToWall(world, moveX)) {
+                        updateWall(input, world, moveX, moveY);
+                    } else {
+                        run(moveX, dt, input);
+                        startActions(input, moveX, moveY);
+                    }
                 }
+                case WALL -> updateWall(input, world, moveX, moveY);
                 case ATTACK -> {
-                    if (stateTime < LUNGE_TIME && attackDirX != 0) {
+                    if (attackFromWall) {
+                        // Se ataca pegado: sin impulsillo y sin caer; al acabar
+                        // vuelve a pegarse si se sigue empujando hacia la pared.
+                        vx = 0;
+                        vy = 0;
+                    } else if (stateTime < LUNGE_TIME && attackDirX != 0) {
                         vx = attackDirX * LUNGE_SPEED;
                     } else {
                         run(moveX, dt, input);
@@ -352,7 +395,7 @@ final class Player extends Entity {
                             startCharge();
                         }
                     } else {
-                        updateDash();
+                        updateDash(world);
                     }
                 }
                 case SLIDE -> {
@@ -362,6 +405,9 @@ final class Player extends Entity {
                         // Cancele: el salto sale del deslizamiento conservando la velocidad.
                         endSlide();
                         jump();
+                        // Sube más que andando pero sin quedarse corto hacia delante,
+                        // como pasa con el dash: la inercia del aire lo mantiene.
+                        vx = facing * Math.max(Math.abs(vx), SLIDE_JUMP_SPEED);
                     } else if (stateTime >= SLIDE_TIME) {
                         endSlide();
                     }
@@ -389,7 +435,9 @@ final class Player extends Entity {
             }
         }
         // El dash, el dash especial y la carga van en línea recta o flotan: sin gravedad.
-        boolean noGravity = state == State.DASH || state == State.SPECIAL_DASH || state == State.CHARGE;
+        // Pegado a la pared tampoco cae, ni atacando desde ella.
+        boolean noGravity = state == State.DASH || state == State.SPECIAL_DASH || state == State.CHARGE
+                || state == State.WALL || (state == State.ATTACK && attackFromWall);
         if (!noGravity) {
             boolean canFastFall = state == State.NORMAL || state == State.ATTACK;
             // Solo cuenta en el aire y con abajo pulsado; tocar suelo o soltar lo reinicia.
@@ -615,8 +663,12 @@ final class Player extends Entity {
         }
     }
 
-    private void updateDash() {
-        if (onGround && isStraightDown(dashDirX, dashDirY)) {
+    private void updateDash(World world) {
+        if (!onGround && dashDirX != 0 && touchesWall(world, dashDirX > 0 ? 1 : -1)) {
+            // Choca contra una pared: el dash acaba y, si se empuja hacia
+            // ella, el siguiente paso se pega.
+            endDash();
+        } else if (onGround && isStraightDown(dashDirX, dashDirY)) {
             // Dash hacia abajo que llega al suelo: onda expansiva, si está recargada.
             if (shockwaveCooldown <= 0) {
                 pendingShockwave = Shockwave.NORMAL;
@@ -653,8 +705,13 @@ final class Player extends Entity {
      * sigue manteniendo, se corre desde ese momento hasta soltarlo.
      */
     private void run(double moveX, double dt, PlayerInput input) {
-        double acceleration = onGround ? GROUND_ACCELERATION : AIR_ACCELERATION;
         double speed = input.isDown(Action.DASH) ? RUN_SPEED : WALK_SPEED;
+        double acceleration = onGround ? GROUND_ACCELERATION : AIR_ACCELERATION;
+        // Inercia: en el aire, yendo más rápido que andar o correr y sin empujar
+        // en contra, se frena poco a poco. Empujando en contra, manda el control.
+        if (!onGround && state == State.NORMAL && Math.abs(vx) > speed && moveX * vx >= 0) {
+            acceleration = AIR_DRAG;
+        }
         vx = approach(vx, moveX * speed, acceleration * dt);
         // Atacando no se gira: el golpe sale hacia donde empezó.
         if (moveX != 0 && state == State.NORMAL) {
@@ -665,6 +722,8 @@ final class Player extends Entity {
     private void startActions(PlayerInput input, double moveX, double moveY) {
         if (jumpBuffer > 0 && coyoteTimer > 0) {
             jump();
+        } else if (jumpBuffer > 0 && wallCoyoteTimer > 0) {
+            wallJump(moveX, moveY); // Se acaba de soltar de la pared.
         } else if (input.wasPressed(Action.DASH)) {
             startDash(moveX, moveY);
         } else if (input.wasPressed(Action.ATTACK)) {
@@ -684,10 +743,104 @@ final class Player extends Entity {
         jumpHeld = true;
     }
 
+    /** ¿Está pegado a la pared, o atacando desde ella? Entonces sus acciones salen hacia fuera. */
+    private boolean isClingingToWall() {
+        return state == State.WALL || (state == State.ATTACK && attackFromWall);
+    }
+
+    /**
+     * Se pega a la pared si está en el aire, la toca y empuja hacia ella. Al
+     * pegarse recarga el dash, que es lo que da juego a las paredes.
+     *
+     * @return si se ha pegado.
+     */
+    private boolean tryStickToWall(World world, double moveX) {
+        if (onGround || Math.abs(moveX) <= AIM_THRESHOLD) {
+            return false;
+        }
+        int side = moveX > 0 ? 1 : -1;
+        if (!touchesWall(world, side)) {
+            return false;
+        }
+        wallSide = side;
+        vx = 0;
+        vy = 0;
+        facing = -side;
+        airDashAvailable = true;
+        dashCooldown = 0;
+        setState(State.WALL);
+        return true;
+    }
+
+    /**
+     * Pegado a la pared: saltar, dashar y atacar salen hacia fuera; arriba y
+     * abajo hacen correr por ella; dejar de empujar hacia ella, o llegar al
+     * suelo, suelta.
+     */
+    private void updateWall(PlayerInput input, World world, double moveX, double moveY) {
+        wallCoyoteTimer = WALL_COYOTE;
+        facing = -wallSide;
+        vx = 0;
+        if (onGround || !touchesWall(world, wallSide)) {
+            setState(State.NORMAL); // Llegó al suelo o la pared se acabó.
+            return;
+        }
+        if (jumpBuffer > 0) {
+            wallJump(moveX, moveY);
+            return;
+        }
+        if (moveX * wallSide <= AIM_THRESHOLD) {
+            setState(State.NORMAL); // Dejó de empujar: se suelta y cae.
+            return;
+        }
+        if (input.wasPressed(Action.DASH)) {
+            startDash(moveX, moveY);
+        } else if (input.wasPressed(Action.ATTACK)) {
+            startAttack(moveX, moveY);
+        }
+        if (state == State.WALL) {
+            vy = moveY < -AIM_THRESHOLD ? -WALL_RUN_UP_SPEED : moveY > AIM_THRESHOLD ? WALL_RUN_DOWN_SPEED : 0;
+        }
+    }
+
+    /**
+     * Salto de pared: sale despedido hacia fuera. Con abajo, en diagonal
+     * hacia abajo; solo empujando hacia fuera, horizontal; en cualquier otro
+     * caso (neutro, hacia la pared o con arriba), en diagonal hacia arriba.
+     * La velocidad horizontal la gestiona luego la inercia del aire.
+     */
+    private void wallJump(double moveX, double moveY) {
+        int out = -wallSide;
+        boolean down = moveY > AIM_THRESHOLD;
+        boolean up = moveY < -AIM_THRESHOLD;
+        boolean pushingOut = moveX * out > AIM_THRESHOLD;
+        if (down) {
+            vx = out * WALL_JUMP_DOWN_X;
+            vy = WALL_JUMP_DOWN_Y;
+        } else if (pushingOut && !up) {
+            vx = out * WALL_JUMP_SIDE_X;
+            vy = WALL_JUMP_SIDE_Y;
+        } else {
+            vx = out * WALL_JUMP_UP_X;
+            vy = WALL_JUMP_UP_Y;
+        }
+        facing = out;
+        onGround = false;
+        jumpBuffer = 0;
+        coyoteTimer = 0;
+        wallCoyoteTimer = 0;
+        jumpHeld = false; // Salto completo: los valores ya son los buscados.
+        setState(State.NORMAL);
+    }
+
     private void startAttack(double moveX, double moveY) {
         // Con el combo caliente se encadena el siguiente golpe; si no, empieza de cero.
         comboStep = comboTimer > 0 ? (comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
         comboTimer = ATTACK_TIME + COMBO_CHAIN_WINDOW;
+        attackFromWall = isClingingToWall(); // Antes de apuntar: espeja el ataque.
+        if (attackFromWall) {
+            vy = 0; // Que no arrastre la velocidad de correr por la pared.
+        }
         aimAttack(moveX, moveY);
         hitThisAttack.clear();
         setState(State.ATTACK);
@@ -736,6 +889,9 @@ final class Player extends Entity {
         } else {
             attackDirX = moveX / length;
             attackDirY = moveY / length;
+        }
+        if (isClingingToWall() && attackDirX * wallSide > 0) {
+            attackDirX = -attackDirX; // En la pared se ataca hacia fuera, nunca contra ella.
         }
         // Arriba o abajo rectos no cambian hacia dónde mira.
         if (Math.abs(attackDirX) >= DIAGONAL_THRESHOLD) {
@@ -786,6 +942,9 @@ final class Player extends Entity {
         double length = Math.hypot(moveX, moveY);
         double dirX = length < AIM_THRESHOLD ? 0 : moveX / length;
         double dirY = length < AIM_THRESHOLD ? 0 : moveY / length;
+        if (isClingingToWall() && dirX * wallSide > 0) {
+            dirX = -dirX; // Desde la pared el dash sale hacia fuera.
+        }
 
         if (onGround && isDownDiagonal(dirX, dirY)) {
             startSlide(dirX > 0 ? 1 : -1, false);

@@ -43,6 +43,16 @@ public final class World {
 
     private static final double SHOCKWAVE_VISUAL_TIME = 0.3;
 
+    /** Grosor de las paredes laterales, ya dentro de la pantalla. */
+    private static final double WALL_THICKNESS = 40;
+    /** Grosor del techo invisible; da igual mientras no se pueda atravesar de un paso. */
+    private static final double CEILING_THICKNESS = 40;
+    /**
+     * Un sólido tan alto o más es una pared a la que agarrarse; las plataformas
+     * (20 px) y el techo no. Vale para cualquier escenario futuro.
+     */
+    static final double WALL_MIN_HEIGHT = 120;
+
     private static final Color BACKGROUND = new Color(20, 20, 30);
     private static final Color COUNTER_TINT = new Color(60, 120, 255, 45);
     private static final Color SOLID = new Color(70, 70, 90);
@@ -93,10 +103,12 @@ public final class World {
         this.height = height;
         this.floorY = height - 60;
 
-        double wall = 40;
         solids.add(new Rectangle2D.Double(0, floorY, width, height - floorY)); // Suelo.
-        solids.add(new Rectangle2D.Double(-wall, -height, wall, height * 2)); // Pared izquierda, fuera de pantalla.
-        solids.add(new Rectangle2D.Double(width, -height, wall, height * 2)); // Pared derecha.
+        // Paredes dentro de la pantalla, de arriba hasta el suelo: se ven y se pueden agarrar.
+        solids.add(new Rectangle2D.Double(0, 0, WALL_THICKNESS, floorY)); // Pared izquierda.
+        solids.add(new Rectangle2D.Double(width - WALL_THICKNESS, 0, WALL_THICKNESS, floorY)); // Pared derecha.
+        // Techo invisible (queda fuera de la pantalla) para que nada salga por arriba.
+        solids.add(new Rectangle2D.Double(0, -CEILING_THICKNESS, width, CEILING_THICKNESS));
         solids.add(new Rectangle2D.Double(180, floorY - 170, 220, 20)); // Plataformas.
         solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
         solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
