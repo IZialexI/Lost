@@ -77,6 +77,12 @@ final class Player extends Entity {
     private static final double FAST_FALL_MAX_SPEED = 1700;
     /** Cuánto hay que inclinar hacia abajo para la caída rápida (de 0 a 1). */
     private static final double FAST_FALL_INPUT = 0.5;
+    /**
+     * Segundos manteniendo abajo en el aire antes de que enganche la caída
+     * rápida. Al saltar desde un deslizamiento el pulgar aún está abajo: este
+     * margen le da tiempo a soltarlo sin que el salto se quede en nada.
+     */
+    private static final double FAST_FALL_DELAY = 0.20;
 
     // Direcciones del dash y de los ataques.
     /** Por debajo de esto no se cuenta como dirección marcada: stick casi en reposo. */
@@ -190,6 +196,8 @@ final class Player extends Entity {
     private double jumpBuffer;
     /** Se está manteniendo el botón del salto que lo empezó (para el salto corto). */
     private boolean jumpHeld;
+    /** Tiempo seguido en el aire manteniendo abajo; la caída rápida espera a {@link #FAST_FALL_DELAY}. */
+    private double fastFallHold;
 
     private double dashCooldown;
     /** En el aire solo se puede hacer un dash; se recupera al tocar el suelo o al rebotar. */
@@ -384,7 +392,13 @@ final class Player extends Entity {
         boolean noGravity = state == State.DASH || state == State.SPECIAL_DASH || state == State.CHARGE;
         if (!noGravity) {
             boolean canFastFall = state == State.NORMAL || state == State.ATTACK;
+            // Solo cuenta en el aire y con abajo pulsado; tocar suelo o soltar lo reinicia.
             if (canFastFall && !onGround && moveY > FAST_FALL_INPUT) {
+                fastFallHold += dt;
+            } else {
+                fastFallHold = 0;
+            }
+            if (fastFallHold >= FAST_FALL_DELAY) {
                 vy = Math.min(vy + World.GRAVITY * FAST_FALL_GRAVITY * dt, FAST_FALL_MAX_SPEED);
             } else {
                 applyGravity(dt);

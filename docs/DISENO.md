@@ -17,7 +17,9 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   dash, se corre desde ese momento.
 - **Salto** con altura variable (soltar pronto = salto corto), *coyote time*
   (0,08 s) y salto adelantado (0,1 s). Manteniendo **abajo en el aire, cae más
-  rápido** (gravedad ×2,5).
+  rápido** (gravedad ×2,5), pero solo tras **0,20 s** seguidos en el aire con
+  abajo pulsado: al saltar desde un deslizamiento el pulgar aún está abajo y,
+  sin ese margen, el salto se quedaba en nada.
 - **Dash** en cualquier dirección (8 con teclas, analógico con el stick):
   1400 px/s durante 0,15 s, invulnerable y **atraviesa a los enemigos** sin
   hacerles daño. **Sin dirección se hace en el sitio**: solo invulnerable.
@@ -216,3 +218,4 @@ _Pendiente._
 - 15/12/2026 — Balas más rápidas (560 → 850 px/s), dash encadenable tras esquiva perfecta (cooldown a 0), ráfaga de 3 balas del tirador, combo de 3 porrazos del bruto (parry lo corta) y combo de 3 golpes del jugador (×1,25 y ×1,5).
 - 15/12/2026 — Tanda demo: capa de entrada por jugador (`PlayerInput`; `Input` para el jugador 1, `GamepadInput` para el 2), máquina de estados con menú de entrada y pantalla de fin, supervivencia por rondas (tope de 8) con récord persistente en `~/.local/share/juego/record` (`RecordStore`), coop drop-in (jugador 2 naranja; enemigos ×1,5 como estado `buffed`, retroactivo; apuntan al jugador vivo más cercano; fin solo con todos muertos) y parry encadenable.
 - 15/12/2026 — Correr ahora es **mantener el botón de dash** (fuera la acción RUN, el toque de Mayús/L3); canceles: atacar o el especial cortan el dash y el dash especial al instante (el ataque sale con su combo; la especial pasa a carga si hay barra, si no el dash termina) y **saltar cancela el deslizamiento y el dash en tierra** conservando `vx` sin recorte (el dash en el aire no se cancela).
+- 16/12/2026 — Caída rápida con margen de 0,20 s (`FAST_FALL_DELAY`): el contador solo corre en el aire con abajo pulsado y se reinicia al soltar o tocar suelo; arregla el salto desde el deslizamiento, que se clavaba al suelo por seguir con abajo pulsado.
