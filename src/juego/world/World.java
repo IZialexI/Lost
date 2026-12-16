@@ -23,7 +23,8 @@ import juego.ui.Glyphs;
  * bruto y un tirador; cada ronda siguiente añade un enemigo más, hasta un
  * tope) y, cuando todos caen, pasa una corta pasada antes de la siguiente.
  * Puede haber un segundo jugador (coop drop-in, naranja) con su propia
- * entrada; cuando TODOS mueren, la partida termina: de eso se encarga
+ * entrada. Si cae uno, queda abatido hasta que empieza la ronda siguiente;
+ * cuando TODOS mueren, la partida termina: de eso se encarga
  * {@link juego.core.Game}.
  */
 public final class World {
@@ -36,11 +37,17 @@ public final class World {
      * jugador sigue a velocidad normal: así tiene tiempo de elegir.
      */
     private static final double COUNTER_TIME_SCALE = 0.2;
+    /** En coop, si cae uno y queda otro en pie, el tiempo va a esta velocidad para todos... */
+    private static final double DOWNED_TIME_SCALE = 0.3;
+    /** ...durante estos segundos, con el aviso en pantalla. */
+    private static final double DOWNED_TIME = 0.5;
+    /** El aviso tarda esto en desvanecerse después, ya con el tiempo normal: si no, no da tiempo a leerlo. */
+    private static final double DOWNED_FADE = 0.7;
     /**
-     * Velocidad del sonido en el contraataque. Se frena menos que el tiempo:
-     * al 20 % los efectos serían tan graves que no se reconocerían.
+     * Velocidad del sonido en cualquier cámara lenta. Se frena menos que el
+     * tiempo: al 20 % los efectos serían tan graves que no se reconocerían.
      */
-    private static final double COUNTER_SOUND_SPEED = 0.4;
+    private static final double SLOW_SOUND_SPEED = 0.4;
     /** Segundos que tarda el tiempo en detenerse del todo cuando caen todos los jugadores. */
     private static final double DEATH_TIME = 0.75;
     /** Pasada corta entre la ronda que cae y la siguiente. */
@@ -72,8 +79,9 @@ public final class World {
     private static final Color POWER_EMPTY = new Color(50, 45, 75);
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
     /** Mismo personaje para los dos; el jugador 2 se distingue por el color. */
-    private static final Color PLAYER_ONE = new Color(70, 150, 230);
-    private static final Color PLAYER_TWO = new Color(240, 140, 40);
+    private static final Color[] PLAYER_COLORS = { new Color(70, 150, 230), new Color(240, 140, 40) };
+    /** Dónde aparece cada jugador, al entrar y al revivir. */
+    private static final double[] PLAYER_STARTS = { 120, 220 };
 
     /** Texto flotante que sube y se desvanece ("PARRY", "¡ROTO!"...). */
     private record Popup(String text, double x, double y, double createdAt) {
@@ -97,8 +105,11 @@ public final class World {
     /** Hay jugador 2: los enemigos nacen reforzados (y ya lo estaban los vivos). */
     private boolean coop;
 
-    /** El tiempo va frenado para enemigos y balas (algún jugador en contraataque). */
-    private boolean slowMotion;
+    /** El tiempo va frenado, por lo que sea: sirve para que suene cada cambio una sola vez. */
+    private boolean timeSlowed;
+    /** Aviso del último jugador abatido y segundos reales desde que cayó. */
+    private String downedText;
+    private double downedTime = Double.POSITIVE_INFINITY;
     /** Segundos reales desde que cayó el último jugador; hasta entonces, 0. */
     private double deathTime;
 
@@ -129,19 +140,16 @@ public final class World {
         solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
         solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
 
-        players.add(new Player(120, floorY, PLAYER_ONE, sounds));
+        players.add(createPlayer(0));
         inputs.add(null); // La entrada del jugador 1 llega en update().
         spawnEnemies();
     }
 
     public void update(PlayerInput input, double realDt) {
         if (allPlayersDead()) {
-            if (deathTime == 0) {
-                sounds.play(Sound.TIME_SLOWS);
-            }
             deathTime += realDt;
         }
-        double dt = realDt * deathTimeScale();
+        double dt = realDt * Math.min(deathTimeScale(), isDownedPause() ? DOWNED_TIME_SCALE : 1);
         clock += dt;
         inputs.set(0, input);
         for (int i = 0; i < players.size(); i++) {
@@ -150,8 +158,8 @@ public final class World {
         resolveShockwave();
 
         // Enemigos y balas a cámara lenta si alguien está en contraataque.
-        updateSlowMotion();
-        double enemyDt = slowMotion ? dt * COUNTER_TIME_SCALE : dt;
+        announceTimeChange();
+        double enemyDt = anyCounterWindow() ? dt * COUNTER_TIME_SCALE : dt;
         for (Enemy enemy : enemies) {
             enemy.update(this, enemyDt);
         }
@@ -170,12 +178,14 @@ public final class World {
         enemies.removeIf(enemy -> !enemy.isAlive());
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
+        downedTime += realDt;
+        resolveFalls();
         updateRounds(dt);
     }
 
     /** Velocidad a la que debe sonar el mundo: 1 normal, menos si el tiempo va frenado. */
     public double soundSpeed() {
-        return slowMotion ? COUNTER_SOUND_SPEED : deathTimeScale();
+        return Math.min(deathTimeScale(), anyCounterWindow() || isDownedPause() ? SLOW_SOUND_SPEED : 1);
     }
 
     /** ¿Han caído todos y el tiempo ya se ha detenido? Toca enseñar la pantalla de fin. */
@@ -213,12 +223,13 @@ public final class World {
         }
 
         renderShockwave(g);
-        if (slowMotion) {
+        if (anyCounterWindow()) {
             g.setColor(COUNTER_TINT);
             g.fillRect(0, 0, width, height);
         }
         renderPopups(g);
         renderHud(g, device);
+        renderDowned(g);
     }
 
     List<Rectangle2D.Double> getSolids() {
@@ -288,7 +299,7 @@ public final class World {
         if (coop || allPlayersDead()) {
             return; // Ya está dentro, o la partida se está acabando.
         }
-        players.add(new Player(220, floorY, PLAYER_TWO, sounds));
+        players.add(createPlayer(1));
         inputs.add(input);
         coop = true;
         for (Enemy enemy : enemies) {
@@ -353,7 +364,7 @@ public final class World {
             } else {
                 // Una bala solo puede alcanzar a un jugador: al primero que la toca.
                 for (Player player : players) {
-                    if (!bullet.bounds().intersects(player.bounds())) {
+                    if (!player.isAlive() || !bullet.bounds().intersects(player.bounds())) {
                         continue;
                     }
                     switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
@@ -503,11 +514,29 @@ public final class World {
         }
     }
 
-    /** Frena o suelta el tiempo según haya contraataque, y hace sonar cada cambio. */
-    private void updateSlowMotion() {
-        boolean slow = anyCounterWindow();
-        if (slow != slowMotion) {
-            slowMotion = slow;
+    /**
+     * Mira quién acaba de caer. Si queda alguien en pie, se avisa y el tiempo
+     * se frena un momento; si no queda nadie, no hay aviso: es el final.
+     */
+    private void resolveFalls() {
+        for (int i = 0; i < players.size(); i++) {
+            if (players.get(i).consumeFall() && !allPlayersDead()) {
+                downedText = "Jugador " + (i + 1) + " abatido";
+                downedTime = 0;
+            }
+        }
+    }
+
+    /** ¿Está el tiempo frenado porque acaba de caer un compañero? */
+    private boolean isDownedPause() {
+        return downedTime < DOWNED_TIME;
+    }
+
+    /** Hace sonar el momento en que el tiempo se frena y el momento en que se suelta. */
+    private void announceTimeChange() {
+        boolean slow = anyCounterWindow() || isDownedPause() || allPlayersDead();
+        if (slow != timeSlowed) {
+            timeSlowed = slow;
             sounds.play(slow ? Sound.TIME_SLOWS : Sound.TIME_RESUMES);
         }
     }
@@ -551,8 +580,22 @@ public final class World {
         waveTimer += dt;
         if (waveTimer >= WAVE_BREAK) {
             round++;
+            reviveFallen();
             spawnEnemies();
         }
+    }
+
+    /** Los abatidos vuelven al empezar la ronda, como recién llegados: vida llena y barra de poder vacía. */
+    private void reviveFallen() {
+        for (int i = 0; i < players.size(); i++) {
+            if (!players.get(i).isAlive()) {
+                players.set(i, createPlayer(i));
+            }
+        }
+    }
+
+    private Player createPlayer(int index) {
+        return new Player(PLAYER_STARTS[index], floorY, PLAYER_COLORS[index], sounds);
     }
 
     /**
@@ -611,6 +654,22 @@ public final class World {
         g.setStroke(new BasicStroke(4));
         g.drawArc((int) shockwaveX - radiusX, (int) shockwaveY - radiusY, radiusX * 2, radiusY * 2, 0, 180);
         g.setStroke(new BasicStroke());
+    }
+
+    /** Aviso grande de «Jugador n abatido»: fijo mientras el tiempo va frenado y luego se desvanece. */
+    private void renderDowned(Graphics2D g) {
+        double opacity = Math.min(1, 1 - (downedTime - DOWNED_TIME) / DOWNED_FADE);
+        if (opacity <= 0) {
+            return;
+        }
+        int alpha = (int) (255 * opacity);
+        g.setFont(g.getFont().deriveFont(Font.BOLD, 56f));
+        int left = (width - g.getFontMetrics().stringWidth(downedText)) / 2;
+        int baseline = height / 3;
+        g.setColor(new Color(0, 0, 0, alpha)); // Sombra: que se lea encima de cualquier cosa.
+        g.drawString(downedText, left + 3, baseline + 3);
+        g.setColor(new Color(HEART.getRed(), HEART.getGreen(), HEART.getBlue(), alpha));
+        g.drawString(downedText, left, baseline);
     }
 
     private void renderHud(Graphics2D g, DeviceType device) {

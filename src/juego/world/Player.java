@@ -280,6 +280,9 @@ final class Player extends Entity {
     /** El deslizamiento viene del dash especial: atraviesa enemigos haciendo daño. */
     private boolean slideDamaging;
 
+    /** Acaba de caer y {@link World} aún no lo ha recogido. */
+    private boolean justFell;
+
     private double counterWindow;
     private Enemy counterTarget;
     /** Segundos (reales) de empuje mejorado tras una esquiva perfecta. */
@@ -531,7 +534,8 @@ final class Player extends Entity {
         if (state == State.SLIDE) {
             endSlide();
         }
-        setState(health > 0 ? State.NORMAL : State.DEAD);
+        justFell = health <= 0;
+        setState(justFell ? State.DEAD : State.NORMAL);
         vx = (centerX() >= fromX ? 1 : -1) * KNOCKBACK_X * push;
         vy = -KNOCKBACK_Y;
         return HitOutcome.HIT;
@@ -642,6 +646,13 @@ final class Player extends Entity {
         Shockwave wave = pendingShockwave;
         pendingShockwave = null;
         return wave;
+    }
+
+    /** ¿Acaba de caer? {@link World} lo recoge una sola vez. */
+    boolean consumeFall() {
+        boolean fell = justFell;
+        justFell = false;
+        return fell;
     }
 
     /** Altura a la que apunta el tirador: el pecho de pie, aunque esté deslizándose. */

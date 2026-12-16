@@ -203,7 +203,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   constante hasta detenerse en **0,75 s** (`World.DEATH_TIME`) y entonces sale la
   pantalla del modo de juego, que cada modo elige al empezar (`Game.startGame`).
   Durante la caída no cuentan más rondas ni puede entrar el jugador 2. En coop, si
-  queda alguien en pie, el tiempo sigue normal.
+  queda alguien en pie no es el final: ver «Jugador abatido».
 - **Pantalla de Supervivencia**: «Rondas sobrevividas:
   N», «Récord: M» y «Otra vez»/«Menú». Cada partida empieza con un `World`
   nuevo.
@@ -233,6 +233,15 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 - Los enemigos apuntan y atacan al jugador vivo más cercano; `World` lleva
   una lista de jugadores, con el HUD apilado por jugador. GAMEOVER solo
   cuando todos los jugadores están muertos.
+
+- **Jugador abatido**: si cae uno y queda otro en pie, el tiempo va al 30 % para
+  todos durante **0,5 s** (`World.DOWNED_TIME`), el sonido se frena con él y sale
+  «Jugador n abatido», que se desvanece en los 0,7 s siguientes. Cuando los
+  personajes tengan nombre, saldrá el nombre. Si cae también el otro, manda la
+  caída final de 0,75 s.
+- **Revivir**: depende del modo de juego. En Supervivencia, al empezar la ronda
+  siguiente, en su sitio de salida, con la vida llena y la barra de poder vacía.
+  En los modos por pantallas, al terminar la pantalla (pendiente: aún no existen).
 
 ### Enemigos
 - **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
@@ -370,3 +379,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Tamaños de enemigo (`Enemy.Size`: tirador pequeño, espadachín mediano, bruto grande) que deciden el efecto del último golpe del combo (`takeFinisher`, sustituye al empuje ×3 para todos); el bruto pasa a un combo de 2 porrazos con más pausa (aviso de 0,7 s) y el último hace 3 de daño y empuja al jugador ×2,5.
 - 16/12/2026 — Sonido: mezclador propio (`juego.audio`), golpes, parrys, dashes, disparos y menús, y cámara lenta que frena y apaga el sonido. Decidida la estética cyberpunk.
 - 16/12/2026 — Sonido propio para la muerte de un enemigo (`KILL`) y caída del jugador: el tiempo y el sonido se frenan hasta pararse en 0,75 s antes de la pantalla de fin, que decide cada modo de juego.
+- 16/12/2026 — Coop: al caer un jugador, el tiempo se frena 0,5 s con el aviso «Jugador n abatido», y revive al empezar la ronda siguiente. El cuerpo de un abatido ya no para las balas que van al otro jugador.
