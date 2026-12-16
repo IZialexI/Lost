@@ -7,6 +7,8 @@ import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferStrategy;
@@ -38,6 +40,17 @@ public class Window {
         canvas.setPreferredSize(new Dimension(width, height));
         canvas.setIgnoreRepaint(true); // Pintamos nosotros, no Swing.
         canvas.addKeyListener(keyboard);
+        canvas.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                keyboard.setMouseButton(e.getButton(), true);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                keyboard.setMouseButton(e.getButton(), false);
+            }
+        });
         canvas.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {

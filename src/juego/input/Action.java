@@ -3,7 +3,7 @@ package juego.input;
 import java.awt.event.KeyEvent;
 
 /**
- * Acciones del juego y con qué tecla y qué botón se hacen.
+ * Acciones del juego y con qué tecla (o botón del ratón) y qué botón del mando se hacen.
  * <p>
  * Se irán añadiendo según el juego las necesite. Tener la asignación aquí,
  * en un solo sitio, es lo que permite mostrar siempre el glifo correcto.
@@ -15,16 +15,18 @@ public enum Action {
     MOVE_DOWN("Abajo", KeyEvent.VK_S, Button.DPAD_DOWN),
     JUMP("Saltar", KeyEvent.VK_SPACE, Button.SOUTH),
     // Atacar justo cuando llega un golpe es el parry: no hay botón aparte.
-    ATTACK("Atacar / Parry", KeyEvent.VK_J, Button.WEST),
+    ATTACK("Atacar / Parry", Keyboard.MOUSE_LEFT, Button.WEST),
     // Hacia abajo en diagonal, el dash es un deslizamiento. Se dispara con
     // una pulsación y se corre mientras se mantiene pulsado.
-    DASH("Dash", KeyEvent.VK_K, Button.EAST),
+    DASH("Dash", KeyEvent.VK_SHIFT, Button.RIGHT_TRIGGER),
+    // Agachado mientras se mantiene.
+    CROUCH("Agacharse", KeyEvent.VK_C, Button.EAST),
     // Dash especial que daña lo que atraviesa. Se mantiene para cargarlo y
     // gasta barra de poder, igual que curarse.
-    SPECIAL("Especial", KeyEvent.VK_L, Button.RIGHT_SHOULDER),
-    HEAL("Curar", KeyEvent.VK_U, Button.LEFT_SHOULDER),
-    // Solo sirve tras una esquiva perfecta.
-    THROW("Lanzar", KeyEvent.VK_I, Button.NORTH),
+    SPECIAL("Especial", Keyboard.MOUSE_RIGHT, Button.RIGHT_SHOULDER),
+    HEAL("Curar", Keyboard.MOUSE_MIDDLE, Button.LEFT_SHOULDER),
+    // Solo sirve tras una esquiva perfecta y gasta barra de lanzamiento.
+    THROW("Lanzar", KeyEvent.VK_F, Button.NORTH),
     // En el menú sale del juego; en el juego, vuelve al menú.
     EXIT("Salir", KeyEvent.VK_ESCAPE, Button.START);
 
@@ -43,7 +45,7 @@ public enum Action {
         return label;
     }
 
-    /** Código de tecla ({@code KeyEvent.VK_...}). */
+    /** Código de tecla ({@code KeyEvent.VK_...}) o de botón del ratón ({@code Keyboard.MOUSE_...}). */
     public int getKey() {
         return key;
     }

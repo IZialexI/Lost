@@ -26,6 +26,8 @@ import juego.input.PlayerInput;
  * <ul>
  *   <li><b>Deslizarse</b> (dash hacia abajo en diagonal): el cuerpo se hace
  *       bajo y pasa por debajo de las balas.</li>
+ *   <li><b>Agacharse</b> (mantener): también baja el cuerpo, pero el tirador
+ *       lo ve y apunta más abajo: solo sirve si ya ha fijado el disparo.</li>
  *   <li><b>Dash</b>: invulnerable mientras dura y atraviesa a los enemigos
  *       sin hacerles daño. Sin dirección se hace en el sitio.</li>
  *   <li><b>Dash especial</b> (cargar y soltar): como un dash, pero llega al
@@ -46,6 +48,8 @@ import juego.input.PlayerInput;
  * <b>Barra de poder</b>: se llena golpeando y, mucho más, con parrys y
  * esquivas perfectas. Se gasta en el dash especial y en curarse; la vida no
  * se recupera de ninguna otra forma.
+ * <b>Barra de lanzamiento</b>: se llena igual, pero no con las esquivas
+ * perfectas; la gasta lanzar a un enemigo.
  */
 final class Player extends Entity {
 
@@ -53,6 +57,9 @@ final class Player extends Entity {
     static final double MAX_POWER = 100;
     /** Barra que gasta el dash especial. */
     static final double SPECIAL_COST = 25;
+    static final double MAX_THROW_POWER = 100;
+    /** Barra de lanzamiento que gasta lanzar: algo menos que el especial de la suya. */
+    static final double THROW_COST = 20;
     /** Segundos que tarda en recargarse la onda expansiva del dash normal. */
     static final double SHOCKWAVE_COOLDOWN = 5;
     /** Segundos que tarda en recargarse la curación. */
@@ -61,10 +68,13 @@ final class Player extends Entity {
     private static final double WIDTH = 36;
     private static final double HEIGHT = 64;
     private static final double SLIDE_HEIGHT = 28;
+    /** Lo justo para que pase por encima una bala que iba al pecho. */
+    private static final double CROUCH_HEIGHT = 34;
 
     // Movimiento.
     private static final double WALK_SPEED = 250;
     private static final double RUN_SPEED = 420;
+    private static final double CROUCH_SPEED = 110;
     private static final double GROUND_ACCELERATION = 4000;
     private static final double AIR_ACCELERATION = 2400;
     /**
@@ -223,7 +233,7 @@ final class Player extends Entity {
     private static final Color LOCKED_COLOR = new Color(130, 130, 140);
     private static final Color ATTACK_COLOR = new Color(255, 255, 255, 170);
 
-    private enum State { NORMAL, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HEAL, DEAD }
+    private enum State { NORMAL, CROUCH, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HEAL, DEAD }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
     enum HitOutcome { HIT, PARRIED, PERFECT_DODGE, AVOIDED }
@@ -233,6 +243,7 @@ final class Player extends Entity {
     private double stateTime;
     private double health = MAX_HEALTH;
     private double power;
+    private double throwPower;
     private double invulnerability;
     private double healFlash;
     /** Segundos que le quedan sin poder atacar; ver {@link #attackParried()}. */
@@ -348,6 +359,20 @@ final class Player extends Entity {
                     } else {
                         run(moveX, dt, input);
                         startActions(input, moveX, moveY);
+                        if (state == State.NORMAL && onGround && input.isDown(Action.CROUCH)) {
+                            setState(State.CROUCH);
+                        }
+                    }
+                }
+                case CROUCH -> {
+                    vx = approach(vx, moveX * CROUCH_SPEED, GROUND_ACCELERATION * dt);
+                    if (moveX != 0) {
+                        facing = moveX > 0 ? 1 : -1;
+                    }
+                    // Se puede hacer de todo, pero levantándose: cualquier acción cambia de estado.
+                    startActions(input, moveX, moveY);
+                    if (state == State.CROUCH && (!onGround || !input.isDown(Action.CROUCH))) {
+                        setState(State.NORMAL); // Soltó el botón, saltó o se salió del borde.
                     }
                 }
                 case WALL -> updateWall(input, world, moveX, moveY);
@@ -514,6 +539,7 @@ final class Player extends Entity {
         if (state == State.ATTACK && stateTime <= PARRY_WINDOW) {
             if (source.rewardsParry()) {
                 gainPower(POWER_PER_PARRY);
+                gainThrowPower(POWER_PER_PARRY);
                 parryChain = true; // El siguiente ataque puede encadenarse al instante.
             }
             sounds.play(Sound.PARRY);
@@ -637,6 +663,7 @@ final class Player extends Entity {
         }
         if (state == State.ATTACK) {
             gainPower(POWER_PER_HIT);
+            gainThrowPower(POWER_PER_HIT);
         }
         return true;
     }
@@ -655,9 +682,13 @@ final class Player extends Entity {
         return fell;
     }
 
-    /** Altura a la que apunta el tirador: el pecho de pie, aunque esté deslizándose. */
+    /**
+     * Altura a la que apunta el tirador: el pecho de pie, aunque esté
+     * deslizándose. Agachado sí apunta más abajo: si no, quedarse así sería
+     * inmunidad gratis contra él.
+     */
     double chestY() {
-        return y + height - HEIGHT * 0.7;
+        return state == State.CROUCH ? centerY() : y + height - HEIGHT * 0.7;
     }
 
     boolean isAlive() {
@@ -685,6 +716,15 @@ final class Player extends Entity {
 
     double getPower() {
         return power;
+    }
+
+    double getThrowPower() {
+        return throwPower;
+    }
+
+    /** ¿Tiene barra para lanzar a un enemigo? */
+    boolean canThrow() {
+        return throwPower >= THROW_COST;
     }
 
     /** Segundos de recarga que le quedan a la onda expansiva; 0 si está lista. */
@@ -780,8 +820,7 @@ final class Player extends Entity {
     }
 
     /**
-     * Se anda o se corre según se mantenga pulsado el botón de dash (teclado
-     * {@code K} / mando {@code B}): una pulsación dispara el dash y, si se
+     * Se anda o se corre según se mantenga pulsado el botón de dash: una pulsación dispara el dash y, si se
      * sigue manteniendo, se corre desde ese momento hasta soltarlo.
      */
     private void run(double moveX, double dt, PlayerInput input) {
@@ -1022,6 +1061,14 @@ final class Player extends Entity {
     }
 
     /**
+     * Llena la barra de lanzamiento. Las esquivas perfectas no la llenan: como
+     * cada lanzamiento necesita una, se pagaría casi solo y se podría abusar.
+     */
+    private void gainThrowPower(double amount) {
+        throwPower = Math.min(MAX_THROW_POWER, throwPower + amount);
+    }
+
+    /**
      * Dash en la dirección que se marca (8 direcciones o analógica). Sin
      * dirección se queda en el sitio, solo invulnerable. En el suelo, hacia
      * abajo en diagonal es un deslizamiento, y abajo recto, un dash en el sitio.
@@ -1113,14 +1160,12 @@ final class Player extends Entity {
     private void startSlide(int direction, boolean damaging) {
         facing = direction;
         slideDamaging = damaging;
-        setHeight(SLIDE_HEIGHT);
         hitThisAttack.clear();
         setState(State.SLIDE);
     }
 
     private void endSlide() {
         slideDamaging = false;
-        setHeight(HEIGHT);
         dashCooldown = DASH_COOLDOWN;
         setState(State.NORMAL);
     }
@@ -1138,7 +1183,8 @@ final class Player extends Entity {
      *   <li>Saltar: rebota sobre él (le aturde) y sale disparado hacia arriba
      *       con el dash del aire recuperado.</li>
      *   <li>Lanzar: lo tira en la dirección que se marque; se hace daño al
-     *       estrellarse y daña a quien pille por el camino.</li>
+     *       estrellarse y daña a quien pille por el camino. Gasta barra de
+     *       lanzamiento: sin ella no se puede.</li>
      * </ul>
      *
      * @return si se ha hecho alguno.
@@ -1169,8 +1215,9 @@ final class Player extends Entity {
             jumpBuffer = 0;
             airDashAvailable = true;
             dashCooldown = 0;
-        } else if (input.wasPressed(Action.THROW)) {
+        } else if (input.wasPressed(Action.THROW) && canThrow()) {
             leaveCurrentState();
+            throwPower -= THROW_COST;
             double length = Math.hypot(moveX, moveY);
             double dirX = length < AIM_THRESHOLD ? facing : moveX / length;
             double dirY = (length < AIM_THRESHOLD ? 0 : Math.min(moveY / length, 0)) - THROW_LIFT;
@@ -1215,8 +1262,14 @@ final class Player extends Entity {
                 (int) (from.getBlue() + (to.getBlue() - from.getBlue()) * amount));
     }
 
+    /** Cambia de estado. La altura del cuerpo depende solo de él, así que se ajusta aquí. */
     private void setState(State next) {
         state = next;
         stateTime = 0;
+        setHeight(switch (next) {
+            case SLIDE -> SLIDE_HEIGHT;
+            case CROUCH -> CROUCH_HEIGHT;
+            default -> HEIGHT;
+        });
     }
 }

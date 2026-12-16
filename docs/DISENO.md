@@ -12,7 +12,7 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
 
 ### Jugador (`world/Player`)
 - **Andar** (250 px/s) y **correr** (420 px/s): correr = **mantener el botón
-  de dash** (teclado `K` / mando `B`); al soltarlo, se anda. Una pulsación
+  de dash** (teclado `Mayús` / mando `RT`); al soltarlo, se anda. Una pulsación
   dispara el dash y, si el botón queda mantenido al acabar (o cancelar) el
   dash, se corre desde ese momento.
 - **Salto** con altura variable (soltar pronto = salto corto), *coyote time*
@@ -20,6 +20,10 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   rápido** (gravedad ×2,5), pero solo tras **0,20 s** seguidos en el aire con
   abajo pulsado: al saltar desde un deslizamiento el pulgar aún está abajo y,
   sin ese margen, el salto se quedaba en nada.
+- **Agacharse** (mantener `C` / `B`, en el suelo): el cuerpo baja de 64 a 34 px y
+  se anda despacio (110 px/s). Cualquier acción levanta. Al tirador se le esquiva
+  agachándose **cuando ya ha fijado el disparo** (últimos 0,25 s); si uno está
+  agachado desde antes, apunta más abajo y le da.
 - **Dash** en cualquier dirección (8 con teclas, analógico con el stick):
   1400 px/s durante 0,15 s, invulnerable y **atraviesa a los enemigos** sin
   hacerles daño. **Sin dirección se hace en el sitio**: solo invulnerable.
@@ -116,6 +120,12 @@ Máximo 100. Se llena con los ataques normales que aciertan (+6) y, mucho más,
 con los parrys (+14) y las esquivas perfectas (+18). Se gasta en el dash
 especial y en curarse. El nombre definitivo está pendiente.
 
+### Barra de lanzamiento
+Máximo 100, debajo de la de poder. Lanzar gasta **20** (el especial, 25 de la suya)
+y sin ella no se puede. Se llena con los golpes (+6) y los parrys (+14), pero **no
+con las esquivas perfectas**: cada lanzamiento necesita una, así que se pagaría
+casi solo. Son unos 4 golpes, o un parry y un golpe, por lanzamiento.
+
 ### Iconos de recarga
 Debajo de la barra de poder se muestran las habilidades con recarga (onda
 expansiva, curación) **solo mientras se recargan**: cuando están listas,
@@ -164,9 +174,10 @@ no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
   **empuja en horizontal** (600, hacia donde marque el stick o, sin marcar,
   hacia donde mira) y sale disparado hacia arriba (1250) con el dash del aire
   recuperado.
-- **Lanzar**: lo tira en la dirección marcada (en arco). Al estrellarse se
-  lleva un golpe de 2 (y 20 de estamina), y si choca con otro enemigo, también
-  se lo da.
+- **Lanzar** (gasta barra de lanzamiento): lo tira en la dirección marcada (en
+  arco). Sirve para romper la guardia: al estrellarse pierde **45 de estamina**
+  (el especial, de 20 a 40 según la carga) pero solo 0,5 de vida. Si choca con
+  otro enemigo, los dos se llevan el golpe.
 - Tras una esquiva perfecta, **cualquier ataque empuja más** al enemigo
   (×2 durante 1 s real). Los empujes escalan con el tamaño del enemigo: el
   bruto, casi la mitad que el tirador.
@@ -179,7 +190,7 @@ responsabilidad (`MenuScreen`, `OptionsScreen`, `InputTestScreen`,
 comparten `MenuList` (opciones, navegación y opciones deshabilitadas),
 `MenuNav` (entrada) y `MenuPainter` (fondo, texto centrado y glifos de ayuda).
 Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
-(cruceta/stick + A o X); los glifos se dibujan según el dispositivo activo.
+(cruceta/stick + A o X; el clic del ratón no confirma); los glifos se dibujan según el dispositivo activo.
 - **Menú principal**: Historia · Supervivencia · Entrenamiento · Opciones ·
   Salir, con el récord bajo el título. Solo funcionan Supervivencia, Opciones
   y Salir; Historia y Entrenamiento salen en gris con «Próximamente» y
@@ -323,6 +334,9 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - **Separación update/render**: `update()` cambia el estado, `render()` solo lo pinta.
 - **Renderizado activo** (`core/Window`): `Canvas` + `BufferStrategy` con doble búfer; el bucle pinta cuando quiere, no Swing. `Toolkit.sync()` evita tirones en Linux.
 - **Hilos**: la ventana se crea en el EDT de Swing; el juego corre en el hilo `game-loop`. Cerrar con la X avisa al juego (`stop()`) y el bucle termina de forma ordenada.
+- **Ratón**: sus botones entran por `Keyboard` como teclas con código propio
+  (`MOUSE_LEFT`...), así una acción puede ir en cualquiera de los dos. No se apunta
+  con él: los ataques van hacia donde marcan las teclas de movimiento.
 - **Teclado** (`input/Keyboard`): Swing escribe el estado en vivo; al principio de cada paso se toma una foto (`poll()`). `isDown()` para acciones continuas, `wasPressed()` para acciones de una vez. Al perder el foco se sueltan todas las teclas.
 
 ### Mundo y combate
@@ -380,3 +394,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Sonido: mezclador propio (`juego.audio`), golpes, parrys, dashes, disparos y menús, y cámara lenta que frena y apaga el sonido. Decidida la estética cyberpunk.
 - 16/12/2026 — Sonido propio para la muerte de un enemigo (`KILL`) y caída del jugador: el tiempo y el sonido se frenan hasta pararse en 0,75 s antes de la pantalla de fin, que decide cada modo de juego.
 - 16/12/2026 — Coop: al caer un jugador, el tiempo se frena 0,5 s con el aviso «Jugador n abatido», y revive al empezar la ronda siguiente. El cuerpo de un abatido ya no para las balas que van al otro jugador.
+- 16/12/2026 — Controles: ratón (atacar, especial y curar), dash en `Mayús`/`RT`, lanzar en `F` y agacharse en `C`/`B`. Barra de lanzamiento propia; lanzar quita más guardia que el especial y muy poca vida.

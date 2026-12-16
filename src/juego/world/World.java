@@ -77,6 +77,8 @@ public final class World {
     private static final Color HEART_EMPTY = new Color(80, 80, 90);
     private static final Color POWER = new Color(150, 110, 255);
     private static final Color POWER_EMPTY = new Color(50, 45, 75);
+    private static final Color THROW_POWER = new Color(60, 210, 190);
+    private static final Color THROW_POWER_EMPTY = new Color(30, 65, 65);
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
     /** Mismo personaje para los dos; el jugador 2 se distingue por el color. */
     private static final Color[] PLAYER_COLORS = { new Color(70, 150, 230), new Color(240, 140, 40) };
@@ -680,9 +682,9 @@ public final class World {
         String roundText = "Ronda " + round;
         g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
 
-        // Un bloque de HUD por jugador (corazones + barra de poder + iconos),
+        // Un bloque de HUD por jugador (corazones + barras + iconos),
         // apilados: con el jugador 2, el suyo va debajo.
-        int rowHeight = 94;
+        int rowHeight = 108;
         for (int i = 0; i < players.size(); i++) {
             renderPlayerHud(g, players.get(i), device, i * rowHeight);
         }
@@ -691,7 +693,7 @@ public final class World {
         int size = 24;
         int x = 24;
         int y = height - 31;
-        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.SPECIAL, Action.HEAL, Action.EXIT };
+        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.CROUCH, Action.SPECIAL, Action.HEAL, Action.EXIT };
         for (Action action : shown) {
             x += Glyphs.drawPrompt(g, action, action == Action.EXIT ? "Pausa" : action.getLabel(), device, x, y, size) + 20;
         }
@@ -705,8 +707,8 @@ public final class World {
     }
 
     /**
-     * El bloque de HUD de un jugador: corazones, barra de poder con marcas
-     * de dash especial, iconos de recarga y, en el contraataque, los
+     * El bloque de HUD de un jugador: corazones, barras de poder y de
+     * lanzamiento, iconos de recarga y, en el contraataque, los
      * controles disponibles encima del personaje.
      *
      * @param top desplazamiento vertical: el jugador 2 se apila debajo.
@@ -723,17 +725,10 @@ public final class World {
             g.fillRoundRect(left, 20 + top, (int) (26 * fill), 26, 8, 8);
         }
 
-        // Barra de poder, con una marca por cada dash especial que cabe.
-        int barWidth = (int) (Player.MAX_HEALTH * 34 - 8);
-        g.setColor(POWER_EMPTY);
-        g.fillRect(24, 54 + top, barWidth, 12);
-        g.setColor(POWER);
-        g.fillRect(24, 54 + top, (int) (barWidth * player.getPower() / Player.MAX_POWER), 12);
-        g.setColor(BACKGROUND);
-        for (double mark = Player.SPECIAL_COST; mark < Player.MAX_POWER; mark += Player.SPECIAL_COST) {
-            int markX = 24 + (int) (barWidth * mark / Player.MAX_POWER);
-            g.fillRect(markX - 1, 54 + top, 2, 12);
-        }
+        // Poder (con una marca por cada dash especial que cabe) y lanzamiento (una por cada uno).
+        drawBar(g, 54 + top, 12, player.getPower(), Player.MAX_POWER, Player.SPECIAL_COST, POWER, POWER_EMPTY);
+        drawBar(g, 70 + top, 8, player.getThrowPower(), Player.MAX_THROW_POWER, Player.THROW_COST,
+                THROW_POWER, THROW_POWER_EMPTY);
         renderCooldownIcons(g, player, top);
 
         // Controles abajo. En el contraataque, encima del jugador, solo los
@@ -744,17 +739,33 @@ public final class World {
             int y = (int) player.y - 100;
             x += Glyphs.drawPrompt(g, Action.ATTACK, "Golpear", device, x, y, size) + 24;
             x += Glyphs.drawPrompt(g, Action.JUMP, "Rebotar", device, x, y, size) + 24;
-            Glyphs.drawPrompt(g, Action.THROW, "Lanzar", device, x, y, size);
+            if (player.canThrow()) {
+                Glyphs.drawPrompt(g, Action.THROW, "Lanzar", device, x, y, size);
+            }
+        }
+    }
+
+    /** Barra del ancho de los corazones, con una marca por cada uso ({@code cost}) que cabe en ella. */
+    private static void drawBar(Graphics2D g, int y, int barHeight, double value, double max, double cost,
+            Color full, Color empty) {
+        int barWidth = (int) (Player.MAX_HEALTH * 34 - 8);
+        g.setColor(empty);
+        g.fillRect(24, y, barWidth, barHeight);
+        g.setColor(full);
+        g.fillRect(24, y, (int) (barWidth * value / max), barHeight);
+        g.setColor(BACKGROUND);
+        for (double mark = cost; mark < max; mark += cost) {
+            g.fillRect(24 + (int) (barWidth * mark / max) - 1, y, 2, barHeight);
         }
     }
 
     /**
-     * Iconos de recarga debajo de la barra de poder, estilo Cyberpunk 2077:
+     * Iconos de recarga debajo de las barras, estilo Cyberpunk 2077:
      * solo se ven mientras se recargan; cuando están listos, desaparecen.
      */
     private void renderCooldownIcons(Graphics2D g, Player player, int top) {
         int size = 22;
-        int y = 54 + 12 + 6 + top;
+        int y = 84 + top;
         int x = 24;
         x = drawCooldownIcon(g, x, y, size, "onda", player.getShockwaveCooldown(), Player.SHOCKWAVE_COOLDOWN);
         drawCooldownIcon(g, x, y, size, "cura", player.getHealCooldown(), Player.HEAL_COOLDOWN);

@@ -49,9 +49,13 @@ abstract class Enemy extends Entity {
     private static final double BROKEN_STUN = 1.6;
     private static final double BROKEN_DAMAGE_MULTIPLIER = 2;
 
-    /** Daño al estrellarse tras ser lanzado, y al enemigo contra el que choque. */
-    private static final double THROW_IMPACT_DAMAGE = 2;
-    private static final double THROW_IMPACT_STAMINA_LOSS = 20;
+    /**
+     * Golpe al estrellarse tras ser lanzado, y al enemigo contra el que choque.
+     * Sirve para romper la guardia, no para matar: quita algo más de estamina que
+     * el especial a plena carga (40), pero la mitad de vida que un golpe normal.
+     */
+    private static final double THROW_IMPACT_DAMAGE = 0.5;
+    private static final double THROW_IMPACT_STAMINA_LOSS = 45;
     private static final double THROW_LANDING_STUN = 0.6;
 
     private static final double HIT_KNOCKBACK = 200;

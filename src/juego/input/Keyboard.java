@@ -2,10 +2,13 @@ package juego.input;
 
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.util.Arrays;
 
 /**
- * Estado del teclado.
+ * Estado del teclado y de los botones del ratón. Cada botón se trata como una
+ * tecla más, con un código propio ({@link #MOUSE_LEFT}...): así una acción
+ * puede ir en cualquiera de los dos sin que nadie más tenga que distinguirlos.
  * <p>
  * Swing avisa de las teclas en su propio hilo y en cualquier momento, pero la
  * lógica del juego necesita una foto fija de cada paso. Por eso hay tres
@@ -21,8 +24,14 @@ import java.util.Arrays;
  */
 public class Keyboard extends KeyAdapter {
 
-    /** Cubre todas las teclas habituales; las de código mayor se ignoran. */
-    private static final int KEY_COUNT = 256;
+    /** Aquí acaban las teclas habituales y empiezan los botones del ratón. */
+    private static final int MOUSE_BASE = 256;
+    public static final int MOUSE_LEFT = MOUSE_BASE + MouseEvent.BUTTON1;
+    /** Pulsar la rueda. */
+    public static final int MOUSE_MIDDLE = MOUSE_BASE + MouseEvent.BUTTON2;
+    public static final int MOUSE_RIGHT = MOUSE_BASE + MouseEvent.BUTTON3;
+    /** Las teclas raras y los botones de más, con códigos mayores, se ignoran. */
+    private static final int KEY_COUNT = MOUSE_RIGHT + 1;
 
     private final boolean[] live = new boolean[KEY_COUNT];
     private final boolean[] current = new boolean[KEY_COUNT];
@@ -30,15 +39,20 @@ public class Keyboard extends KeyAdapter {
 
     @Override
     public synchronized void keyPressed(KeyEvent e) {
-        set(e.getKeyCode(), true);
+        setKey(e, true);
     }
 
     @Override
     public synchronized void keyReleased(KeyEvent e) {
-        set(e.getKeyCode(), false);
+        setKey(e, false);
     }
 
-    /** Suelta todas las teclas (por ejemplo, cuando la ventana pierde el foco). */
+    /** Un botón del ratón ({@code MouseEvent.BUTTON...}) se ha pulsado o soltado. */
+    public synchronized void setMouseButton(int button, boolean pressed) {
+        set(MOUSE_BASE + button, pressed);
+    }
+
+    /** Suelta todas las teclas y botones (por ejemplo, cuando la ventana pierde el foco). */
     public synchronized void releaseAll() {
         Arrays.fill(live, false);
     }
@@ -67,6 +81,13 @@ public class Keyboard extends KeyAdapter {
             }
         }
         return false;
+    }
+
+    private void setKey(KeyEvent e, boolean pressed) {
+        // Una tecla rara puede tener el código de un botón del ratón: no cuenta.
+        if (e.getKeyCode() < MOUSE_BASE) {
+            set(e.getKeyCode(), pressed);
+        }
     }
 
     private void set(int keyCode, boolean pressed) {

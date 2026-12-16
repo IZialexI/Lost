@@ -23,7 +23,7 @@ public final class InputTestScreen {
     /** Más dispositivos de estos no caben en la pantalla; el juego solo usa 2 mandos y el teclado. */
     private static final int MAX_DEVICES = 3;
 
-    private static final int ROW_HEIGHT = 36;
+    private static final int ROW_HEIGHT = 33;
     private static final int STICK_RADIUS = 44;
     private static final Color ROW_LIT = new Color(90, 200, 120, 190);
     private static final Color ROW_IDLE = new Color(40, 40, 52);

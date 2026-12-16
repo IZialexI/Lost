@@ -136,7 +136,7 @@ public class Input implements PlayerInput {
                 keys.add(action);
             }
         }
-        states.add(new DeviceState("Teclado", DeviceType.KEYBOARD, keys, false, 0, 0));
+        states.add(new DeviceState("Teclado y ratón", DeviceType.KEYBOARD, keys, false, 0, 0));
 
         Gamepad pad;
         for (int i = 0; (pad = gamepads.gamepadAt(i)) != null; i++) {

@@ -5,15 +5,18 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
 
 import juego.input.Action;
 import juego.input.Button;
 import juego.input.DeviceType;
+import juego.input.Keyboard;
 
 /**
- * Dibuja el glifo de una acción según el dispositivo activo: la tecla en el
- * teclado, o el botón con el aspecto de cada mando (A verde en Xbox, cruz
+ * Dibuja el glifo de una acción según el dispositivo activo: la tecla o el
+ * botón del ratón, o el botón con el aspecto de cada mando (A verde en Xbox, cruz
  * azul en PlayStation...).
  * <p>
  * Se dibujan con formas de Java2D en lugar de imágenes: se ven nítidos a
@@ -25,6 +28,8 @@ public final class Glyphs {
     private static final Color BUTTON_TEXT = new Color(235, 235, 235);
     private static final Color KEY_FILL = new Color(220, 220, 225);
     private static final Color KEY_TEXT = new Color(30, 30, 35);
+    /** El botón del ratón que hay que pulsar, sobre el cuerpo claro. */
+    private static final Color MOUSE_PRESSED = new Color(220, 60, 70);
     private static final Color PROMPT_TEXT = new Color(235, 235, 235);
 
     // Colores de los botones principales en cada marca.
@@ -54,7 +59,11 @@ public final class Glyphs {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             if (device == DeviceType.KEYBOARD) {
-                return drawLabel(copy, KeyEvent.getKeyText(action.getKey()), KEY_FILL, KEY_TEXT, x, y, size);
+                return switch (action.getKey()) {
+                    case Keyboard.MOUSE_LEFT, Keyboard.MOUSE_MIDDLE, Keyboard.MOUSE_RIGHT ->
+                        drawMouse(copy, action.getKey(), x, y, size);
+                    default -> drawLabel(copy, KeyEvent.getKeyText(action.getKey()), KEY_FILL, KEY_TEXT, x, y, size);
+                };
             }
             Button button = action.getButton();
             return switch (button) {
@@ -154,6 +163,36 @@ public final class Glyphs {
             case NORTH -> XBOX_Y;
             default -> throw new IllegalArgumentException("No es un botón principal: " + button);
         };
+    }
+
+    /** Ratón visto desde arriba, con el botón que toca coloreado. */
+    private static int drawMouse(Graphics2D g, int button, int x, int y, int size) {
+        int width = size * 3 / 4;
+        int half = width / 2;
+        int buttonHeight = size * 2 / 5;
+        RoundRectangle2D body = new RoundRectangle2D.Double(x, y, width, size, width, width);
+        g.setColor(KEY_FILL);
+        g.fill(body);
+
+        Shape fullClip = g.getClip();
+        g.clip(body); // Los botones siguen la curva del cuerpo.
+        g.setColor(MOUSE_PRESSED);
+        if (button == Keyboard.MOUSE_LEFT) {
+            g.fillRect(x, y, half, buttonHeight);
+        } else if (button == Keyboard.MOUSE_RIGHT) {
+            g.fillRect(x + half, y, width - half, buttonHeight);
+        }
+        g.setClip(fullClip);
+
+        g.setColor(KEY_TEXT);
+        g.drawLine(x, y + buttonHeight, x + width - 1, y + buttonHeight);
+        g.drawLine(x + half, y, x + half, y + buttonHeight);
+        // La rueda, entre los dos botones; más grande si es la que hay que pulsar.
+        boolean wheel = button == Keyboard.MOUSE_MIDDLE;
+        int wheelWidth = Math.max(3, size / (wheel ? 4 : 8));
+        g.setColor(wheel ? MOUSE_PRESSED : KEY_TEXT);
+        g.fillRoundRect(x + half - wheelWidth / 2, y + size / 10, wheelWidth, size * 3 / 10, wheelWidth, wheelWidth);
+        return width;
     }
 
     /** Cruceta: una cruz con resaltado el brazo de la dirección. */

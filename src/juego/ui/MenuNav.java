@@ -69,8 +69,10 @@ final class MenuNav {
             repeatTimer = 0;
         }
 
-        boolean confirmed = input.wasPressed(Action.JUMP) || input.wasPressed(Action.ATTACK)
-                || keyboard.wasPressed(KeyEvent.VK_ENTER);
+        // El clic izquierdo (atacar) no confirma: aquí no se apunta con el ratón y
+        // elegiría la opción marcada aunque se pinchase en otra.
+        boolean attack = input.wasPressed(Action.ATTACK) && !keyboard.wasPressed(Action.ATTACK.getKey());
+        boolean confirmed = input.wasPressed(Action.JUMP) || attack || keyboard.wasPressed(KeyEvent.VK_ENTER);
         if (confirmed) {
             sounds.play(Sound.PARRY);
         }

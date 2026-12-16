@@ -19,16 +19,17 @@ run.bat       # Windows
 En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 
 ## Controles
-| Acción | Teclado | Mando (Xbox / PlayStation) |
+| Acción | Teclado y ratón | Mando (Xbox / PlayStation) |
 |---|---|---|
 | Moverse / apuntar dash y ataques | WASD | Stick izquierdo o cruceta |
-| Correr | Mantener K | Mantener B / ○ |
 | Saltar | Espacio | A / ✕ |
-| Atacar (y parry) | J | X / □ |
-| Dash (abajo en diagonal: deslizarse) | K | B / ○ |
-| Dash especial (mantener para cargar) | L | RB / R1 |
-| Curar | U | LB / L1 |
-| Lanzar (tras esquiva perfecta) | I | Y / △ |
+| Atacar (y parry) | Clic izquierdo | X / □ |
+| Dash (abajo en diagonal: deslizarse) | Mayús | RT / R2 |
+| Correr | Mantener Mayús | Mantener RT / R2 |
+| Agacharse | Mantener C | Mantener B / ○ |
+| Dash especial (mantener para cargar) | Clic derecho | RB / R1 |
+| Curar | Pulsar la rueda | LB / L1 |
+| Lanzar (tras esquiva perfecta) | F | Y / △ |
 | Pausa / volver | Esc | Menu / Options |
 
 ## Estructura
