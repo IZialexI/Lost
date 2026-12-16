@@ -256,8 +256,9 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   personajes tengan nombre, saldrá el nombre. Si cae también el otro, manda la
   caída final de 0,75 s.
 - **Revivir**: depende del modo de juego. En Supervivencia, al empezar la ronda
-  siguiente, en su sitio de salida, con la vida llena y la barra de poder vacía.
-  En los modos por pantallas, al terminar la pantalla (pendiente: aún no existen).
+  siguiente, en su sitio de salida, con **la mitad de la vida** y las barras vacías.
+  En los demás modos, al quedar fuera de combate: cuando ningún enemigo persiga al
+  jugador (pendiente: esos modos aún no existen).
 
 ### Enemigos
 - **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
@@ -404,3 +405,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Barras más caras y lentas: el especial pasa de 25 a 40 y el lanzamiento de 20 a 30; golpe +4, parry +10 y esquiva perfecta +12 (antes +6, +14 y +18), que ahora también llena la de lanzamiento.
 - 16/12/2026 — Teclado y ratón: dash en el clic derecho, especial en la rueda, curar en `F` y lanzar en `E`.
 - 16/12/2026 — Agacharse pasa de la `C` a `Ctrl`.
+- 16/12/2026 — El jugador abatido revive con media vida.

@@ -240,7 +240,7 @@ final class Player extends Entity {
     private State state = State.NORMAL;
     /** Segundos que lleva en el estado actual. */
     private double stateTime;
-    private double health = MAX_HEALTH;
+    private double health;
     private double power;
     private double throwPower;
     private double invulnerability;
@@ -308,9 +308,10 @@ final class Player extends Entity {
     /** Color del personaje: el mismo para los dos jugadores, se distinguen por esto. */
     private final Color bodyColor;
 
-    Player(double x, double feetY, Color color, SoundPlayer sounds) {
+    Player(double x, double feetY, Color color, double health, SoundPlayer sounds) {
         super(x, feetY, WIDTH, HEIGHT, sounds);
         this.bodyColor = color;
+        this.health = health;
     }
 
     void update(PlayerInput input, World world, double dt) {

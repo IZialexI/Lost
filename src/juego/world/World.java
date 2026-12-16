@@ -82,6 +82,8 @@ public final class World {
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
     /** Mismo personaje para los dos; el jugador 2 se distingue por el color. */
     private static final Color[] PLAYER_COLORS = { new Color(70, 150, 230), new Color(240, 140, 40) };
+    /** Parte de la vida con la que vuelve un abatido. */
+    private static final double REVIVE_HEALTH = 0.5;
     /** Dónde aparece cada jugador, al entrar y al revivir. */
     private static final double[] PLAYER_STARTS = { 120, 220 };
 
@@ -142,7 +144,7 @@ public final class World {
         solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
         solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
 
-        players.add(createPlayer(0));
+        players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
         spawnEnemies();
     }
@@ -301,7 +303,7 @@ public final class World {
         if (coop || allPlayersDead()) {
             return; // Ya está dentro, o la partida se está acabando.
         }
-        players.add(createPlayer(1));
+        players.add(createPlayer(1, Player.MAX_HEALTH));
         inputs.add(input);
         coop = true;
         for (Enemy enemy : enemies) {
@@ -587,17 +589,17 @@ public final class World {
         }
     }
 
-    /** Los abatidos vuelven al empezar la ronda, como recién llegados: vida llena y barra de poder vacía. */
+    /** Los abatidos vuelven al empezar la ronda, como recién llegados pero con media vida: barras vacías. */
     private void reviveFallen() {
         for (int i = 0; i < players.size(); i++) {
             if (!players.get(i).isAlive()) {
-                players.set(i, createPlayer(i));
+                players.set(i, createPlayer(i, Player.MAX_HEALTH * REVIVE_HEALTH));
             }
         }
     }
 
-    private Player createPlayer(int index) {
-        return new Player(PLAYER_STARTS[index], floorY, PLAYER_COLORS[index], sounds);
+    private Player createPlayer(int index, double health) {
+        return new Player(PLAYER_STARTS[index], floorY, PLAYER_COLORS[index], health, sounds);
     }
 
     /**
