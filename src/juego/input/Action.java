@@ -20,7 +20,7 @@ public enum Action {
     // una pulsación y se corre mientras se mantiene pulsado.
     DASH("Dash", Keyboard.MOUSE_RIGHT, Button.RIGHT_TRIGGER),
     // Agachado mientras se mantiene.
-    CROUCH("Agacharse", KeyEvent.VK_C, Button.EAST),
+    CROUCH("Agacharse", KeyEvent.VK_CONTROL, Button.EAST),
     // Dash especial que daña lo que atraviesa. Se mantiene para cargarlo y
     // gasta barra de poder, igual que curarse.
     SPECIAL("Especial", Keyboard.MOUSE_MIDDLE, Button.RIGHT_SHOULDER),

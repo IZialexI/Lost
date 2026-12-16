@@ -26,7 +26,7 @@ En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 | Atacar (y parry) | Clic izquierdo | X / □ |
 | Dash (agachado: deslizarse) | Clic derecho | RT / R2 |
 | Correr | Mantener clic derecho | Mantener RT / R2 |
-| Agacharse | Mantener C | Mantener B / ○ |
+| Agacharse | Mantener Ctrl | Mantener B / ○ |
 | Dash especial (mantener para cargar) | Pulsar la rueda | RB / R1 |
 | Curar | F | LB / L1 |
 | Lanzar (tras esquiva perfecta) | E | Y / △ |

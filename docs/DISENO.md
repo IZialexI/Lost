@@ -19,7 +19,7 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   (0,08 s) y salto adelantado (0,1 s). Manteniendo **abajo en el aire, cae más
   rápido** (gravedad ×2,5), pero solo tras **0,20 s** seguidos en el aire con
   abajo pulsado: margen para apuntar hacia abajo un momento sin caer a plomo.
-- **Agacharse** (mantener `C` / `B`, en el suelo): el cuerpo baja de 64 a 34 px y
+- **Agacharse** (mantener `Ctrl` / `B`, en el suelo): el cuerpo baja de 64 a 34 px y
   se anda despacio (110 px/s). Cualquier acción levanta. Al tirador se le esquiva
   agachándose **cuando ya ha fijado el disparo** (últimos 0,25 s); si uno está
   agachado desde antes, apunta más abajo y le da.
@@ -403,3 +403,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — El deslizamiento pasa a agachado + dash, o agacharse mantenido justo al caer (también con el especial); abajo en diagonal + dash ya no desliza.
 - 16/12/2026 — Barras más caras y lentas: el especial pasa de 25 a 40 y el lanzamiento de 20 a 30; golpe +4, parry +10 y esquiva perfecta +12 (antes +6, +14 y +18), que ahora también llena la de lanzamiento.
 - 16/12/2026 — Teclado y ratón: dash en el clic derecho, especial en la rueda, curar en `F` y lanzar en `E`.
+- 16/12/2026 — Agacharse pasa de la `C` a `Ctrl`.
