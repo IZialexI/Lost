@@ -8,7 +8,8 @@ import java.awt.geom.Rectangle2D;
 /**
  * Enemigo cuerpo a cuerpo con una porra. Va a por el jugador y, cuando lo
  * tiene cerca, levanta la porra y golpea: si el jugador sigue cerca, encadena
- * un combo de 3 porrazos y solo entonces se queda expuesto un rato.
+ * un segundo porrazo, más fuerte, que lo manda lejos; luego se queda expuesto
+ * un rato.
  * <p>
  * Ese momento de levantar la porra es el <em>aviso</em>: el jugador tiene
  * tiempo de verlo venir y elegir entre parry, dash o apartarse. El parry
@@ -29,14 +30,21 @@ final class Brute extends Enemy {
     private static final double ATTACK_HEIGHT_TOLERANCE = 90;
 
     private static final double WINDUP_TIME = 0.5;
-    /** El aviso de los porrazos encadenados es más corto: el combo aprieta. */
-    private static final double COMBO_WINDUP_TIME = 0.32;
+    /**
+     * El aviso del segundo porrazo es más largo: es lento pero fuerte. Con el
+     * golpe anterior pasa de los 0,8 s de invulnerabilidad del jugador, así
+     * que haber recibido el primero no protege del segundo.
+     */
+    private static final double COMBO_WINDUP_TIME = 0.7;
     private static final double SWING_TIME = 0.12;
     private static final double RECOVER_TIME = 0.55;
-    /** Porrazos del combo: el tercero acaba en recuperación larga. */
-    private static final int COMBO_HITS = 3;
+    /** Porrazos del combo: tras el último viene la recuperación larga. */
+    private static final int COMBO_HITS = 2;
     private static final double CLUB_REACH = 80;
     private static final int DAMAGE = 2;
+    private static final int LAST_HIT_DAMAGE = 3;
+    /** El último porrazo empuja al jugador tantas veces el empujón normal. */
+    private static final double LAST_HIT_PUSH = 2.5;
 
     private static final Color BODY = new Color(170, 60, 55);
     private static final Color WINDUP = new Color(255, 150, 40);
@@ -52,7 +60,7 @@ final class Brute extends Enemy {
     private int comboHits;
 
     Brute(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH, STAMINA_WEAKNESS);
+        super(x, feetY, WIDTH, HEIGHT, Size.LARGE, MAX_HEALTH, STAMINA_WEAKNESS);
     }
 
     @Override
@@ -81,7 +89,7 @@ final class Brute extends Enemy {
                 }
             }
             case WINDUP -> {
-                // El primer aviso es el largo de siempre; los del combo, más cortos.
+                // El segundo porrazo se prepara con más calma que el primero.
                 double windup = comboHits == 0 ? WINDUP_TIME : COMBO_WINDUP_TIME;
                 if (phaseTime >= windup) {
                     swingResolved = false;
@@ -130,7 +138,17 @@ final class Brute extends Enemy {
 
     @Override
     int attackDamage() {
-        return DAMAGE;
+        return isLastHit() ? LAST_HIT_DAMAGE : DAMAGE;
+    }
+
+    @Override
+    double attackPush() {
+        return isLastHit() ? LAST_HIT_PUSH : 1;
+    }
+
+    /** ¿El porrazo en curso es el que cierra el combo? */
+    private boolean isLastHit() {
+        return comboHits == COMBO_HITS - 1;
     }
 
     @Override

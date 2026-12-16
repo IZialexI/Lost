@@ -272,7 +272,8 @@ public final class World {
                 if (!hitbox.intersects(player.bounds())) {
                     continue;
                 }
-                Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled());
+                Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled(),
+                        enemy.attackPush());
                 switch (outcome) {
                     case PARRIED -> {
                         enemy.attackResolved();
@@ -314,7 +315,7 @@ public final class World {
                     if (!bullet.bounds().intersects(player.bounds())) {
                         continue;
                     }
-                    switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage())) {
+                    switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
                         case PARRIED -> {
                             bullet.reflect();
                             popup("PARRY", player);
@@ -348,7 +349,12 @@ public final class World {
                 }
                 if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
                     boolean wasBroken = enemy.isBroken();
-                    enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
+                    int direction = awayFrom(player, enemy);
+                    if (player.isFinisher()) {
+                        enemy.takeFinisher(player.attackDamage(), player.attackStaminaLoss(), direction, player.attackKnockback());
+                    } else {
+                        enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), direction, player.attackKnockback());
+                    }
                     announceBreak(enemy, wasBroken);
                 }
             }

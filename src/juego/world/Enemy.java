@@ -21,8 +21,13 @@ import java.awt.geom.Rectangle2D;
  * <p>
  * Los golpes normales no interrumpen sus ataques: para cortarlos hay que
  * hacerle parry. Así el parry tiene sentido y no basta con aporrear el botón.
+ * La excepción es el último golpe del combo, cuyo efecto depende del
+ * {@link Size tamaño} (ver {@link #takeFinisher}).
  */
 abstract class Enemy extends Entity {
+
+    /** Categoría de tamaño: decide qué le hace el último golpe del combo del jugador. */
+    enum Size { SMALL, MEDIUM, LARGE }
 
     private static final double MAX_STAMINA = 100;
     /**
@@ -47,6 +52,16 @@ abstract class Enemy extends Entity {
     private static final double THROW_LANDING_STUN = 0.6;
 
     private static final double HIT_KNOCKBACK = 200;
+
+    // Último golpe del combo, según el tamaño. Los empujes son velocidades
+    // reales, sin escalar por área: así uno grande roto vuela como uno mediano.
+    private static final double FINISHER_PUSH = 480;
+    private static final double FINISHER_FAR_PUSH = 1100;
+    /** A los medianos les quita más estamina, pero no los rompe de golpe. */
+    private static final double FINISHER_MEDIUM_STAMINA = 2.5;
+    /** A los grandes solo les hace más daño, tanto a la vida como a la estamina. */
+    private static final double FINISHER_LARGE_DAMAGE = 1.5;
+
     /**
      * Área del tirador. Un enemigo así de grande recibe los empujes tal cual;
      * uno más grande, menos, en proporción a su área: el bruto, casi la mitad.
@@ -66,6 +81,7 @@ abstract class Enemy extends Entity {
     private static final Color BROKEN_COLOR = new Color(255, 120, 30);
     private static final Color BAR_BACKGROUND = new Color(0, 0, 0, 150);
 
+    private final Size size;
     private double maxHealth;
     private double health;
     /** Multiplica la estamina que pierde: más de 1 se rompe antes; menos de 1 aguanta más. */
@@ -86,8 +102,10 @@ abstract class Enemy extends Entity {
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
 
-    protected Enemy(double x, double feetY, double width, double height, double maxHealth, double staminaWeakness) {
+    protected Enemy(double x, double feetY, double width, double height, Size size, double maxHealth,
+            double staminaWeakness) {
         super(x, feetY, width, height);
+        this.size = size;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
         this.staminaWeakness = staminaWeakness;
@@ -166,6 +184,11 @@ abstract class Enemy extends Entity {
     void dashedThrough(Player player, boolean perfectDodge) {
     }
 
+    /** Multiplica el empujón que se lleva el jugador si el ataque cuerpo a cuerpo le da. */
+    double attackPush() {
+        return 1;
+    }
+
     /** El golpe ya ha alcanzado (o se lo han parado): no debe volver a contar en este ataque. */
     void attackResolved() {
     }
@@ -214,6 +237,48 @@ abstract class Enemy extends Entity {
      * Los golpes dados tras una esquiva perfecta empujan más.
      */
     void takeHit(double damage, double staminaLoss, int direction, double pushMultiplier) {
+        absorb(damage, staminaLoss);
+        if (!isAttacking()) {
+            knockBack(direction, HIT_KNOCKBACK * pushMultiplier);
+        }
+    }
+
+    /**
+     * Recibe el último golpe del combo, que pesa distinto según el tamaño:
+     * <ul>
+     * <li>Pequeño: se rompe de golpe y sale empujado lejos.
+     * <li>Mediano: se le corta el ataque en curso, pierde más estamina y
+     * recibe un empujón normal.
+     * <li>Grande: recibe más daño, pero ni se le corta el ataque ni se mueve,
+     * salvo que esté sin estamina (también si la pierde con este golpe):
+     * entonces sale empujado como uno mediano.
+     * </ul>
+     */
+    void takeFinisher(double damage, double staminaLoss, int direction, double pushMultiplier) {
+        switch (size) {
+            case SMALL -> {
+                absorb(damage, staminaLoss);
+                breakStamina();
+                finisherPush(direction, FINISHER_FAR_PUSH * pushMultiplier);
+            }
+            case MEDIUM -> {
+                if (isAttacking()) {
+                    cancelAttack();
+                }
+                absorb(damage, staminaLoss * FINISHER_MEDIUM_STAMINA);
+                finisherPush(direction, FINISHER_PUSH * pushMultiplier);
+            }
+            case LARGE -> {
+                absorb(damage * FINISHER_LARGE_DAMAGE, staminaLoss * FINISHER_LARGE_DAMAGE);
+                if (broken) {
+                    finisherPush(direction, FINISHER_PUSH * pushMultiplier);
+                }
+            }
+        }
+    }
+
+    /** Reparte un golpe entre vida y estamina: con estamina, escudo; roto, el doble de daño. */
+    private void absorb(double damage, double staminaLoss) {
         if (broken) {
             health -= damage * BROKEN_DAMAGE_MULTIPLIER;
         } else {
@@ -221,8 +286,12 @@ abstract class Enemy extends Entity {
             loseStamina(staminaLoss);
         }
         hurtFlash = HURT_FLASH_TIME;
-        if (!isAttacking()) {
-            knockBack(direction, HIT_KNOCKBACK * pushMultiplier);
+    }
+
+    /** Como {@link #knockBack}, pero a esa velocidad exacta: el tamaño ya lo ha tenido en cuenta quien llama. */
+    private void finisherPush(int direction, double speed) {
+        if (!thrown) {
+            vx = direction * speed;
         }
     }
 
@@ -340,11 +409,19 @@ abstract class Enemy extends Entity {
         stamina -= amount * staminaWeakness;
         staminaRegenDelay = STAMINA_REGEN_DELAY;
         if (stamina <= 0) {
-            stamina = 0;
-            broken = true;
-            stun = BROKEN_STUN;
-            cancelAttack();
+            breakStamina();
         }
+    }
+
+    /** Lo deja sin estamina y roto. Si ya lo estaba, no alarga el aturdimiento. */
+    private void breakStamina() {
+        if (broken) {
+            return;
+        }
+        stamina = 0;
+        broken = true;
+        stun = BROKEN_STUN;
+        cancelAttack();
     }
 
     private void recoverStamina(double dt) {

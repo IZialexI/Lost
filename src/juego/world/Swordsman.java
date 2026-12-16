@@ -77,7 +77,7 @@ final class Swordsman extends Enemy {
     private int dashDirection;
 
     Swordsman(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH, STAMINA_WEAKNESS);
+        super(x, feetY, WIDTH, HEIGHT, Size.MEDIUM, MAX_HEALTH, STAMINA_WEAKNESS);
     }
 
     @Override

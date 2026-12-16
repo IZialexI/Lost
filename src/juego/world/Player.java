@@ -112,8 +112,6 @@ final class Player extends Entity {
     private static final double COMBO_CHAIN_MIN = 0.24;
     /** ...y duran más que el primero, que sigue en {@link #ATTACK_TIME}. */
     private static final double COMBO_ATTACK_TIME = 0.38;
-    /** El tercer golpe del combo empuja al enemigo tantas veces el empuje normal. */
-    private static final double FINISHER_PUSH_MULTIPLIER = 3;
     /** Lado de la zona de golpe, que sale pegada al cuerpo hacia donde se ataca. */
     private static final double ATTACK_SIZE = 64;
     private static final double ATTACK_DAMAGE = 1;
@@ -483,8 +481,9 @@ final class Player extends Entity {
      * @param source enemigo que ataca; si es una esquiva perfecta, será el objetivo del contraataque.
      * @param fromX  de dónde viene el golpe, para empujar al jugador hacia el otro lado.
      * @param damage daño del golpe (los enemigos reforzados por el coop dan más).
+     * @param push   multiplica el empujón horizontal que se lleva si le da.
      */
-    HitOutcome receiveAttack(Enemy source, double fromX, double damage) {
+    HitOutcome receiveAttack(Enemy source, double fromX, double damage, double push) {
         if (state == State.DEAD) {
             return HitOutcome.AVOIDED;
         }
@@ -529,7 +528,7 @@ final class Player extends Entity {
             endSlide();
         }
         setState(health > 0 ? State.NORMAL : State.DEAD);
-        vx = (centerX() >= fromX ? 1 : -1) * KNOCKBACK_X;
+        vx = (centerX() >= fromX ? 1 : -1) * KNOCKBACK_X * push;
         vy = -KNOCKBACK_Y;
         return HitOutcome.HIT;
     }
@@ -604,9 +603,12 @@ final class Player extends Entity {
      * perfecta, cualquier ataque empuja más al enemigo.
      */
     double attackKnockback() {
-        double push = empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
-        boolean finisher = state == State.ATTACK && comboStep == COMBO_MULTIPLIERS.length - 1;
-        return finisher ? push * FINISHER_PUSH_MULTIPLIER : push;
+        return empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
+    }
+
+    /** ¿El ataque en curso es el último golpe del combo? Su efecto depende del tamaño del enemigo. */
+    boolean isFinisher() {
+        return state == State.ATTACK && comboStep == COMBO_MULTIPLIERS.length - 1;
     }
 
     /** ¿El ataque en curso ya ha alcanzado a ese enemigo? */

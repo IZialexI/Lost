@@ -54,8 +54,8 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   - **Combo de 3 golpes**, más pausado: encadenando atacar (a partir de
     0,24 s del golpe anterior, y hasta 0,5 s después de acabar) el 2.º golpe
     hace ×1,25 y el 3.º ×1,5; el 4.º vuelve a ×1. El 1.º dura 0,3 s y los
-    encadenados 0,38 s. **El 3.º empuja ×3** al enemigo. Recibir un golpe
-    rompe el combo.
+    encadenados 0,38 s. **El efecto del 3.º depende del tamaño** del enemigo
+    (ver «Tamaños de enemigo»). Recibir un golpe rompe el combo.
   - **Parry encadenable**: tras un parry, el siguiente ataque puede
     encadenarse al instante, saltándose la espera de los 0,24 s (igual que
     el dash tras esquiva perfecta). La ventana de parry se aplica a cada
@@ -133,8 +133,26 @@ lleva el segundos que faltan.
   doble de daño. Al salir vuelve con la estamina llena.
 - Parry a un porrazo: aturdido 0,25 s. Parry a una bala: sale devuelta hacia
   el tirador, más rápida, y al darle le hace el mismo efecto.
-- Los golpes normales no interrumpen los ataques enemigos: para cortarlos hay
-  que hacer parry.
+- Los golpes normales no interrumpen los ataques enemigos: para cortarlos hay que
+  hacer parry. La excepción es el último golpe del combo contra un mediano (o
+  contra un pequeño, porque lo rompe).
+
+### Tamaños de enemigo (`Enemy.Size`)
+Cada enemigo es pequeño, mediano o grande, y eso decide qué le hace el **último
+golpe del combo** del jugador (`takeFinisher`):
+
+| Tamaño | Enemigo | Último golpe del combo |
+|---|---|---|
+| Pequeño | Tirador | Le **rompe la estamina de golpe** y lo empuja **lejos** (1100 px/s) |
+| Mediano | Espadachín | Le **corta el ataque** en curso, le quita ×2,5 de estamina (25) y lo empuja normal (480 px/s) |
+| Grande | Bruto | Solo **más daño** (×1,5 a vida y estamina): ni le corta el ataque ni lo mueve. **Sin estamina**, sale empujado como un mediano |
+
+- Al mediano no lo rompe de golpe, pero si ya le quedaba poca estamina puede
+  agotarla como cualquier otro golpe. Lo mismo el grande: si este golpe lo deja
+  sin estamina, ya cuenta como roto y lo empuja.
+- Estos empujes no se escalan por área (los demás sí), para que un grande roto
+  vuele igual que un mediano. El ×2 de la esquiva perfecta sí se aplica.
+- El espadachín puede hacerle parry también a este golpe.
 
 ### Esquiva perfecta
 Si un ataque llega en los primeros 0,1 s del dash (también en el sitio), el
@@ -214,8 +232,10 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 ### Enemigos
 - **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
   (0,5 s de aviso parpadeando en naranja) y golpea (2 de daño). Si el jugador
-  sigue cerca, **encadena un combo de 3 porrazos** (aviso más corto, 0,32 s)
-  y solo entonces se queda 0,55 s expuesto. Un parry corta el combo entero.
+  sigue cerca, **encadena un segundo porrazo** con más pausa (0,7 s de aviso)
+  que hace **3 de daño y empuja al jugador ×2,5**; luego se queda 0,55 s
+  expuesto. La pausa supera los 0,8 s de invulnerabilidad del jugador, así que
+  pueden dar los dos. Un parry corta el combo entero.
 - **Tirador** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
   0,8 s con una línea que sigue al jugador y que se fija en los últimos 0,25 s,
   y suelta una **ráfaga de 3 balas** (una cada 0,18 s, todas hacia el mismo
@@ -314,3 +334,4 @@ _Pendiente._
 - 16/12/2026 — Fase B2 (tanda 6): nuevo enemigo, el espadachín (`Swordsman`): 7 de vida, espada de 120 px, combo de 3 tajos rápidos de 1 de daño, dash con aviso luminoso de 0,4 s, parry al jugador (`attackLock` de 0,25 s en `Player`), inmunidad sin efecto al parry en su dash, aturdimiento de 0,25 s si el jugador dasha en su misma dirección (−25 % de estamina extra con esquiva perfecta) y aparición desde la ronda 2.
 - 16/12/2026 — Fase C (tanda 6): pausa (Esc / Start congelan la partida y abren Continuar · Opciones · Menú principal; ya no se sale de la partida), menú principal completo (Historia · Supervivencia · Entrenamiento · Opciones · Salir, con las no implementadas en gris «Próximamente»), submenú de opciones (Prueba de entrada · Controles · Vídeo · Sonido · Volver) y pantalla de prueba de entrada (acciones iluminadas por dispositivo, stick de cada mando, salir manteniendo Salir 1 s). Nuevos estados `OPTIONS`, `INPUT_TEST` y `PAUSED` en `Game`, con `MenuList` y `MenuPainter` compartidos por todas las pantallas.
 - 16/12/2026 — Revisión de la tanda 6: el espadachín ya no hace parry a un golpe que le acaba de dar; en coop el mando 2 ya no mueve también al jugador 1 (`FirstPlayerInput`); en los menús las opciones disponibles se distinguen de las de «Próximamente»; el HUD dice «Pausa» y la ayuda de la pausa no se pisa con él.
+- 16/12/2026 — Tamaños de enemigo (`Enemy.Size`: tirador pequeño, espadachín mediano, bruto grande) que deciden el efecto del último golpe del combo (`takeFinisher`, sustituye al empuje ×3 para todos); el bruto pasa a un combo de 2 porrazos con más pausa (aviso de 0,7 s) y el último hace 3 de daño y empuja al jugador ×2,5.

@@ -54,7 +54,7 @@ final class Gunner extends Enemy {
     private int shotsLeft;
 
     Gunner(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, MAX_HEALTH, STAMINA_WEAKNESS);
+        super(x, feetY, WIDTH, HEIGHT, Size.SMALL, MAX_HEALTH, STAMINA_WEAKNESS);
     }
 
     @Override
