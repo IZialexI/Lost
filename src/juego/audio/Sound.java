@@ -9,6 +9,8 @@ public enum Sound {
 
     /** Espada contra un cuerpo: cualquier golpe que quita vida, a quien sea. */
     HIT("golpe", 3, 0.9, true),
+    /** El golpe que mata a un enemigo: como {@link #HIT}, pero más fuerte y sangriento. */
+    KILL("muerte", 3, 1, true),
     /** Choque de espadas: cualquier parry, lo haga quien lo haga. */
     PARRY("parry", 3, 0.75, true),
     DASH("dash", 3, 0.7, true),

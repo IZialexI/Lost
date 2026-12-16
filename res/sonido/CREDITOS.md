@@ -6,6 +6,7 @@ comprobada en la página de cada una el 16/12/2026. Aquí van ya recortadas y me
 | Fichero | De qué está hecho |
 |---|---|
 | `golpe1-3` | Filo (*20 Sword Sound Effects*), carne (*8 wet squish, slurp impacts*) y peso (*37 hits/punches*) |
+| `muerte1-3` | Como el golpe, con dos capas de carne, cola más larga y un golpe grave sintetizado |
 | `parry1-3` | Choque (*20 Sword Sound Effects*) con un golpe grave debajo (*37 hits/punches*) |
 | `dash1-3` | Silbido (*Swish - bamboo stick weapon swhoshes*) y aire sintetizado |
 | `disparo1-3` | Dos pistolas reales (*Gunshots*, de kurt, y *Gunshot Sounds*, de Tabasco) y un golpe grave sintetizado |

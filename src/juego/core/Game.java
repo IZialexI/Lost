@@ -67,6 +67,8 @@ public final class Game implements Runnable {
 
     /** Solo existe mientras se juega o se muestra el fin de esa partida. */
     private World world;
+    /** Qué enseñar cuando caen todos: lo decide el modo de juego al empezar la partida. */
+    private Runnable endScreen;
     private GameOverScreen gameOver;
     /** Pantallas que se crean al abrirlas, para que empiecen sin selección ni cuentas a medias. */
     private PauseScreen pause;
@@ -149,13 +151,13 @@ public final class Game implements Runnable {
             case GAMEOVER -> updateGameOver();
         }
         // Solo jugando: en la pausa los menús suenan normales aunque el mundo esté a cámara lenta.
-        mixer.setSlowMotion(state == State.PLAYING && world.isSlowMotion());
+        mixer.setSpeed(state == State.PLAYING ? world.soundSpeed() : 1);
     }
 
     /** El menú decide: «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
     private void updateMenu() {
         switch (menu.update(input, keyboard, SECONDS_PER_UPDATE)) {
-            case SURVIVAL -> startGame();
+            case SURVIVAL -> startSurvival();
             case OPTIONS -> openOptions(State.MENU);
             case QUIT -> stop();
             case NONE -> {
@@ -198,8 +200,9 @@ public final class Game implements Runnable {
         tryJoinSecondPlayer();
         // En coop, el mando del jugador 2 deja de contar para el 1.
         world.update(world.hasSecondPlayer() ? input.firstPlayerInput() : input, SECONDS_PER_UPDATE);
-        if (world.allPlayersDead()) {
-            enterGameOver();
+        if (world.hasStopped()) {
+            mixer.cut();
+            endScreen.run();
         }
     }
 
@@ -231,19 +234,29 @@ public final class Game implements Runnable {
     private void updateGameOver() {
         GameOverScreen.Result result = gameOver.update(input, keyboard, SECONDS_PER_UPDATE);
         if (result == GameOverScreen.Result.RETRY) {
-            startGame();
+            startSurvival();
         } else if (result == GameOverScreen.Result.MENU) {
             state = State.MENU;
         }
     }
 
-    /** Cada partida empieza con un mundo nuevo: sin restos de la anterior. */
-    private void startGame() {
+    private void startSurvival() {
+        startGame(this::showSurvivalEnd);
+    }
+
+    /**
+     * Cada partida empieza con un mundo nuevo: sin restos de la anterior.
+     *
+     * @param endScreen pantalla del modo de juego para cuando caen todos.
+     */
+    private void startGame(Runnable endScreen) {
+        this.endScreen = endScreen;
         world = new World(WIDTH, HEIGHT, mixer);
         state = State.PLAYING;
     }
 
-    private void enterGameOver() {
+    /** Fin de Supervivencia: guarda el récord si se ha superado y enseña las rondas. */
+    private void showSurvivalEnd() {
         int reached = world.getRound(); // La ronda en la que cayó es la alcanzada.
         if (reached > record) {
             record = reached;

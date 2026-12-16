@@ -199,7 +199,12 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   enemigos, ni balas, ni cámara lenta, ni tiempo). Opciones: Continuar ·
   Opciones · Menú principal (abandona la partida). Esc en la pausa =
   Continuar.
-- **Fin de partida**: al caer **todos** los jugadores, «Rondas sobrevividas:
+- **Fin de partida**: al caer **todos** los jugadores, el tiempo se frena a ritmo
+  constante hasta detenerse en **0,75 s** (`World.DEATH_TIME`) y entonces sale la
+  pantalla del modo de juego, que cada modo elige al empezar (`Game.startGame`).
+  Durante la caída no cuentan más rondas ni puede entrar el jugador 2. En coop, si
+  queda alguien en pie, el tiempo sigue normal.
+- **Pantalla de Supervivencia**: «Rondas sobrevividas:
   N», «Récord: M» y «Otra vez»/«Menú». Cada partida empieza con un `World`
   nuevo.
 
@@ -279,6 +284,7 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 | Efecto (`audio/Sound`) | Cuándo suena |
 |---|---|
 | `HIT`: espada contra un cuerpo | Cualquier golpe que quita vida, a jugadores y a enemigos (también balas, rebote y choques al lanzar) |
+| `KILL`: golpe más fuerte y sangriento | El golpe que mata a un enemigo, en lugar del normal |
 | `PARRY`: choque de espadas | Cualquier parry: del jugador, del espadachín y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
 | `DASH` | Dash, deslizamiento, dash especial y dash del espadachín. En los menús, cambiar de opción |
 | `SHOT` | Cada bala del tirador |
@@ -288,6 +294,8 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - **Cámara lenta**: todo lo que suena se frena al 40 % (más largo y más grave) y se
   apaga con un filtro de agudos (2 kHz). La velocidad se desliza en unos 0,05 s, así
   que se oye caer el tono de lo que ya sonaba. En la pausa, los menús suenan normales.
+- **Caída de todos los jugadores**: el sonido se frena con el tiempo hasta pararse (ver «Fin
+  de partida») y se corta al salir la pantalla, para que nada a medias siga sonando en ella.
 - Origen y licencia de las grabaciones (todas CC0): `res/sonido/CREDITOS.md`.
 
 ## Decisiones técnicas
@@ -361,3 +369,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Revisión de la tanda 6: el espadachín ya no hace parry a un golpe que le acaba de dar; en coop el mando 2 ya no mueve también al jugador 1 (`FirstPlayerInput`); en los menús las opciones disponibles se distinguen de las de «Próximamente»; el HUD dice «Pausa» y la ayuda de la pausa no se pisa con él.
 - 16/12/2026 — Tamaños de enemigo (`Enemy.Size`: tirador pequeño, espadachín mediano, bruto grande) que deciden el efecto del último golpe del combo (`takeFinisher`, sustituye al empuje ×3 para todos); el bruto pasa a un combo de 2 porrazos con más pausa (aviso de 0,7 s) y el último hace 3 de daño y empuja al jugador ×2,5.
 - 16/12/2026 — Sonido: mezclador propio (`juego.audio`), golpes, parrys, dashes, disparos y menús, y cámara lenta que frena y apaga el sonido. Decidida la estética cyberpunk.
+- 16/12/2026 — Sonido propio para la muerte de un enemigo (`KILL`) y caída del jugador: el tiempo y el sonido se frenan hasta pararse en 0,75 s antes de la pantalla de fin, que decide cada modo de juego.

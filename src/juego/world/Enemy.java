@@ -282,13 +282,14 @@ abstract class Enemy extends Entity {
 
     /** Reparte un golpe entre vida y estamina: con estamina, escudo; roto, el doble de daño. */
     private void absorb(double damage, double staminaLoss) {
-        sounds.play(Sound.HIT); // Todo lo que le quita vida pasa por aquí.
         if (broken) {
             health -= damage * BROKEN_DAMAGE_MULTIPLIER;
         } else {
             health -= damage * SHIELDED_DAMAGE;
             loseStamina(staminaLoss);
         }
+        // Todo lo que le quita vida pasa por aquí: también el golpe que lo mata.
+        sounds.play(isAlive() ? Sound.HIT : Sound.KILL);
         hurtFlash = HURT_FLASH_TIME;
     }
 

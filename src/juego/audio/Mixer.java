@@ -40,8 +40,14 @@ public final class Mixer implements SoundPlayer {
     private static final int CHANNELS = 2;
     private static final int BYTES_PER_SAMPLE = 2;
 
-    /** Velocidad a la que suena todo durante la cámara lenta. */
-    private static final double SLOW_SPEED = 0.4;
+    /** A esta velocidad o menos, el sonido está apagado del todo; de aquí a la normal, en proporción. */
+    private static final double MUFFLED_SPEED = 0.4;
+    /**
+     * Si el tiempo llega a pararse, el sonido se desvanece entre estas dos
+     * velocidades: una muestra parada no es silencio, y al cortarla chasquearía.
+     */
+    private static final double FADE_SPEED = 0.3;
+    private static final double SILENT_SPEED = 0.08;
     /** Segundos que tarda, más o menos, en deslizarse de una velocidad a la otra. */
     private static final double GLIDE_TIME = 0.05;
     private static final double GLIDE = 1 - Math.exp(-1 / (GLIDE_TIME * SAMPLE_RATE));
@@ -76,7 +82,8 @@ public final class Mixer implements SoundPlayer {
 
     // Lo único que tocan los dos hilos: el del juego escribe y el del sonido lee.
     private final Queue<Sound> requests = new ConcurrentLinkedQueue<>();
-    private volatile boolean slowMotion;
+    private volatile double targetSpeed = 1;
+    private volatile boolean cutRequested;
     private volatile boolean running;
 
     // A partir de aquí, solo del hilo del sonido.
@@ -127,9 +134,19 @@ public final class Mixer implements SoundPlayer {
         }
     }
 
-    /** Frena el sonido (o lo devuelve a su velocidad) a la vez que el tiempo del juego. */
-    public void setSlowMotion(boolean slowMotion) {
-        this.slowMotion = slowMotion;
+    /** Velocidad a la que debe ir el sonido: 1 es la normal y 0, parado. Se llega deslizándose. */
+    public void setSpeed(double speed) {
+        targetSpeed = speed;
+    }
+
+    /**
+     * Corta todo lo que suena y vuelve a la velocidad normal de golpe. Es para
+     * cuando el tiempo se ha parado: si no, los sonidos a medias revivirían en
+     * la pantalla siguiente.
+     */
+    public void cut() {
+        targetSpeed = 1;
+        cutRequested = true;
     }
 
     private void run(SourceDataLine line) {
@@ -162,7 +179,12 @@ public final class Mixer implements SoundPlayer {
 
     /** Rellena un bloque con la suma de todo lo que suena. */
     void mix(float[] block) {
-        double target = slowMotion ? SLOW_SPEED : 1;
+        if (cutRequested) {
+            cutRequested = false;
+            voices.clear();
+            speed = 1;
+        }
+        double target = targetSpeed;
         for (int i = 0; i < BLOCK; i++) {
             speed += (target - speed) * GLIDE;
             speeds[i] = speed;
@@ -178,8 +200,9 @@ public final class Mixer implements SoundPlayer {
             // los cambios rápidos (los agudos) no llegan. Dos veces, más apagado.
             muffled += (world[i] - muffled) * MUFFLE;
             muffledTwice += (muffled - muffledTwice) * MUFFLE;
-            double slowness = (1 - speeds[i]) / (1 - SLOW_SPEED); // 0 a velocidad normal, 1 en cámara lenta.
-            double sample = block[i] + world[i] * (1 - slowness) + muffledTwice * slowness;
+            double slowness = Math.min(1, (1 - speeds[i]) / (1 - MUFFLED_SPEED)); // 0 a velocidad normal, 1 apagado.
+            double fade = Math.clamp((speeds[i] - SILENT_SPEED) / (FADE_SPEED - SILENT_SPEED), 0, 1);
+            double sample = block[i] + (world[i] * (1 - slowness) + muffledTwice * slowness) * fade;
             // tanh redondea los picos: muchos sonidos a la vez saturan suave, sin chasquidos.
             block[i] = (float) Math.tanh(sample);
         }

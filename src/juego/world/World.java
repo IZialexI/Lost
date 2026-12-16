@@ -36,6 +36,13 @@ public final class World {
      * jugador sigue a velocidad normal: así tiene tiempo de elegir.
      */
     private static final double COUNTER_TIME_SCALE = 0.2;
+    /**
+     * Velocidad del sonido en el contraataque. Se frena menos que el tiempo:
+     * al 20 % los efectos serían tan graves que no se reconocerían.
+     */
+    private static final double COUNTER_SOUND_SPEED = 0.4;
+    /** Segundos que tarda el tiempo en detenerse del todo cuando caen todos los jugadores. */
+    private static final double DEATH_TIME = 0.75;
     /** Pasada corta entre la ronda que cae y la siguiente. */
     private static final double WAVE_BREAK = 1.5;
     private static final double POPUP_TIME = 0.7;
@@ -92,6 +99,8 @@ public final class World {
 
     /** El tiempo va frenado para enemigos y balas (algún jugador en contraataque). */
     private boolean slowMotion;
+    /** Segundos reales desde que cayó el último jugador; hasta entonces, 0. */
+    private double deathTime;
 
     /** Tiempo total de juego. Sirve para la vida de los textos flotantes. */
     private double clock;
@@ -125,7 +134,14 @@ public final class World {
         spawnEnemies();
     }
 
-    public void update(PlayerInput input, double dt) {
+    public void update(PlayerInput input, double realDt) {
+        if (allPlayersDead()) {
+            if (deathTime == 0) {
+                sounds.play(Sound.TIME_SLOWS);
+            }
+            deathTime += realDt;
+        }
+        double dt = realDt * deathTimeScale();
         clock += dt;
         inputs.set(0, input);
         for (int i = 0; i < players.size(); i++) {
@@ -157,9 +173,19 @@ public final class World {
         updateRounds(dt);
     }
 
-    /** ¿Va el mundo a cámara lenta? {@code Game} frena el sonido a la vez. */
-    public boolean isSlowMotion() {
-        return slowMotion;
+    /** Velocidad a la que debe sonar el mundo: 1 normal, menos si el tiempo va frenado. */
+    public double soundSpeed() {
+        return slowMotion ? COUNTER_SOUND_SPEED : deathTimeScale();
+    }
+
+    /** ¿Han caído todos y el tiempo ya se ha detenido? Toca enseñar la pantalla de fin. */
+    public boolean hasStopped() {
+        return deathTimeScale() == 0;
+    }
+
+    /** Velocidad del tiempo tras caer todos: baja de 1 a 0 a ritmo constante. Con alguien vivo, 1. */
+    private double deathTimeScale() {
+        return Math.max(0, 1 - deathTime / DEATH_TIME);
     }
 
     public void render(Graphics2D g, DeviceType device) {
@@ -237,8 +263,8 @@ public final class World {
         return round;
     }
 
-    /** ¿Está muerto todo el mundo? Entonces la partida ha terminado. */
-    public boolean allPlayersDead() {
+    /** ¿Está muerto todo el mundo? Entonces el tiempo empieza a detenerse. */
+    boolean allPlayersDead() {
         for (Player player : players) {
             if (player.isAlive()) {
                 return false;
@@ -259,8 +285,8 @@ public final class World {
      * estamina) y los que nazcan también.
      */
     public void addSecondPlayer(PlayerInput input) {
-        if (coop) {
-            return;
+        if (coop || allPlayersDead()) {
+            return; // Ya está dentro, o la partida se está acabando.
         }
         players.add(new Player(220, floorY, PLAYER_TWO, sounds));
         inputs.add(input);
@@ -519,8 +545,8 @@ public final class World {
      * oleada caída, cuenta una pasada corta y lanza la siguiente.
      */
     private void updateRounds(double dt) {
-        if (!enemies.isEmpty()) {
-            return;
+        if (!enemies.isEmpty() || allPlayersDead()) {
+            return; // Con todos caídos no cuenta ninguna ronda más.
         }
         waveTimer += dt;
         if (waveTimer >= WAVE_BREAK) {
