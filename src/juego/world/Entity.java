@@ -2,6 +2,8 @@ package juego.world;
 
 import java.awt.geom.Rectangle2D;
 
+import juego.audio.SoundPlayer;
+
 /**
  * Algo del mundo con cuerpo: una caja que se mueve con velocidad y choca con
  * el escenario. El jugador y los enemigos heredan de aquí.
@@ -23,12 +25,16 @@ abstract class Entity {
     /** Hacia dónde mira: 1 a la derecha, -1 a la izquierda. */
     protected int facing = 1;
 
+    /** Por donde suena lo que hace o le pasa. */
+    protected final SoundPlayer sounds;
+
     /** Crea la entidad con los pies en {@code feetY}, que es lo cómodo al colocarla. */
-    protected Entity(double x, double feetY, double width, double height) {
+    protected Entity(double x, double feetY, double width, double height, SoundPlayer sounds) {
         this.x = x;
         this.y = feetY - height;
         this.width = width;
         this.height = height;
+        this.sounds = sounds;
     }
 
     Rectangle2D.Double bounds() {

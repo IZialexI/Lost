@@ -6,6 +6,9 @@ import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 import java.util.concurrent.ThreadLocalRandom;
 
+import juego.audio.Sound;
+import juego.audio.SoundPlayer;
+
 /**
  * Enemigo cuerpo a cuerpo ágil con espada: más vida que el tirador y menos que
  * el bruto, más alcance que el bruto, tajos rápidos que quitan poco y un dash.
@@ -76,8 +79,8 @@ final class Swordsman extends Enemy {
     /** Dirección del dash en curso: 1 o -1. */
     private int dashDirection;
 
-    Swordsman(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, Size.MEDIUM, MAX_HEALTH, STAMINA_WEAKNESS);
+    Swordsman(double x, double feetY, SoundPlayer sounds) {
+        super(x, feetY, WIDTH, HEIGHT, Size.MEDIUM, MAX_HEALTH, STAMINA_WEAKNESS, sounds);
     }
 
     @Override
@@ -133,6 +136,7 @@ final class Swordsman extends Enemy {
                     dashDirection = facing;
                     swingResolved = false;
                     setPhase(Phase.DASH);
+                    sounds.play(Sound.DASH);
                 }
             }
             case DASH -> {

@@ -4,6 +4,8 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 
+import juego.audio.SoundPlayer;
+
 /**
  * Enemigo a distancia. Mantiene las distancias con el jugador, apunta y
  * suelta una ráfaga de 3 balas en poco tiempo.
@@ -53,8 +55,8 @@ final class Gunner extends Enemy {
     /** Disparos que quedan por soltar en la ráfaga en curso. */
     private int shotsLeft;
 
-    Gunner(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, Size.SMALL, MAX_HEALTH, STAMINA_WEAKNESS);
+    Gunner(double x, double feetY, SoundPlayer sounds) {
+        super(x, feetY, WIDTH, HEIGHT, Size.SMALL, MAX_HEALTH, STAMINA_WEAKNESS, sounds);
     }
 
     @Override

@@ -6,6 +6,8 @@ import java.awt.geom.Rectangle2D;
 import java.util.HashSet;
 import java.util.Set;
 
+import juego.audio.Sound;
+import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.PlayerInput;
 
@@ -291,8 +293,8 @@ final class Player extends Entity {
     /** Color del personaje: el mismo para los dos jugadores, se distinguen por esto. */
     private final Color bodyColor;
 
-    Player(double x, double feetY, Color color) {
-        super(x, feetY, WIDTH, HEIGHT);
+    Player(double x, double feetY, Color color, SoundPlayer sounds) {
+        super(x, feetY, WIDTH, HEIGHT, sounds);
         this.bodyColor = color;
     }
 
@@ -511,6 +513,7 @@ final class Player extends Entity {
                 gainPower(POWER_PER_PARRY);
                 parryChain = true; // El siguiente ataque puede encadenarse al instante.
             }
+            sounds.play(Sound.PARRY);
             return HitOutcome.PARRIED;
         }
         if (invulnerability > 0 || counterWindow > 0) {
@@ -520,6 +523,7 @@ final class Player extends Entity {
         // Aquí llega cualquier otro estado: la curación en curso se pierde
         // (la barra ya se gastó al empezar y no vuelve).
         health -= damage;
+        sounds.play(Sound.HIT);
         invulnerability = HURT_INVULNERABILITY;
         comboStep = 0; // El golpe recibido rompe el combo.
         comboTimer = 0;
@@ -539,6 +543,7 @@ final class Player extends Entity {
      * defenderse así mientras dura.
      */
     void attackParried() {
+        sounds.play(Sound.PARRY);
         attackLock = ATTACK_LOCK_TIME;
         if (state == State.ATTACK) {
             comboStep = 0;
@@ -926,6 +931,7 @@ final class Player extends Entity {
      * abajo recto se queda en el sitio, como el dash normal.
      */
     private void releaseSpecial(double moveX, double moveY) {
+        sounds.play(Sound.DASH);
         chargeMultiplier = 1 + chargeFraction();
         power -= SPECIAL_COST;
         aimAttack(moveX, moveY);
@@ -1013,6 +1019,7 @@ final class Player extends Entity {
         if (dashCooldown > 0 || !(onGround || airDashAvailable)) {
             return;
         }
+        sounds.play(Sound.DASH);
         double length = Math.hypot(moveX, moveY);
         double dirX = length < AIM_THRESHOLD ? 0 : moveX / length;
         double dirY = length < AIM_THRESHOLD ? 0 : moveY / length;

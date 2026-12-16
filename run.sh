@@ -14,5 +14,6 @@ fi
 
 rm -rf out
 $JDK javac -d out $(find src -name '*.java')
+# res: los sonidos, que el juego lee como recursos.
 # --enable-native-access: permiso para llamar a SDL3 (código nativo).
-$JDK java --enable-native-access=ALL-UNNAMED -cp out juego.Main
+$JDK java --enable-native-access=ALL-UNNAMED -cp out:res juego.Main

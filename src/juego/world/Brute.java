@@ -5,6 +5,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 
+import juego.audio.SoundPlayer;
+
 /**
  * Enemigo cuerpo a cuerpo con una porra. Va a por el jugador y, cuando lo
  * tiene cerca, levanta la porra y golpea: si el jugador sigue cerca, encadena
@@ -59,8 +61,8 @@ final class Brute extends Enemy {
     /** Porrazos ya dados en el combo en curso. */
     private int comboHits;
 
-    Brute(double x, double feetY) {
-        super(x, feetY, WIDTH, HEIGHT, Size.LARGE, MAX_HEALTH, STAMINA_WEAKNESS);
+    Brute(double x, double feetY, SoundPlayer sounds) {
+        super(x, feetY, WIDTH, HEIGHT, Size.LARGE, MAX_HEALTH, STAMINA_WEAKNESS, sounds);
     }
 
     @Override

@@ -4,6 +4,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.util.Arrays;
 
+import juego.audio.SoundPlayer;
 import juego.input.Keyboard;
 import juego.input.PlayerInput;
 
@@ -21,15 +22,15 @@ final class MenuList {
     private final boolean[] enabled;
     private final MenuNav nav;
 
-    MenuList(String[] labels, boolean[] enabled) {
+    MenuList(SoundPlayer sounds, String[] labels, boolean[] enabled) {
         this.labels = labels;
         this.enabled = enabled;
-        this.nav = new MenuNav(labels.length);
+        this.nav = new MenuNav(labels.length, sounds);
     }
 
     /** Lista con todas las opciones habilitadas. */
-    MenuList(String... labels) {
-        this(labels, allTrue(labels.length));
+    MenuList(SoundPlayer sounds, String... labels) {
+        this(sounds, labels, allTrue(labels.length));
     }
 
     int selected() {

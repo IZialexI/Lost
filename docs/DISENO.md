@@ -273,7 +273,22 @@ Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
 
 ## Arte y sonido
-_Pendiente._
+Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
+
+### Sonido
+| Efecto (`audio/Sound`) | Cuándo suena |
+|---|---|
+| `HIT`: espada contra un cuerpo | Cualquier golpe que quita vida, a jugadores y a enemigos (también balas, rebote y choques al lanzar) |
+| `PARRY`: choque de espadas | Cualquier parry: del jugador, del espadachín y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
+| `DASH` | Dash, deslizamiento, dash especial y dash del espadachín. En los menús, cambiar de opción |
+| `SHOT` | Cada bala del tirador |
+| `TIME_SLOWS` / `TIME_RESUMES` | El tiempo se frena / vuelve a la normalidad |
+
+- El salto no suena. El especial suena a dash y, si da a alguien, además a golpe.
+- **Cámara lenta**: todo lo que suena se frena al 40 % (más largo y más grave) y se
+  apaga con un filtro de agudos (2 kHz). La velocidad se desliza en unos 0,05 s, así
+  que se oye caer el tono de lo que ya sonaba. En la pausa, los menús suenan normales.
+- Origen y licencia de las grabaciones (todas CC0): `res/sonido/CREDITOS.md`.
 
 ## Decisiones técnicas
 - Lenguaje: Java 22 o superior (API FFM para los mandos); el proyecto fija Temurin 25 con mise.
@@ -306,6 +321,16 @@ _Pendiente._
 - La cámara lenta de la esquiva perfecta se hace pasando a enemigos y balas un
   paso más corto; el jugador sigue a velocidad normal.
 
+### Sonido (`juego.audio`)
+- **Mezclador a mano** (`Mixer`) sobre `javax.sound.sampled`, en su propio hilo y en
+  bloques de 10 ms (unos 40 ms de búfer). No se usan los `Clip` de Java porque no
+  permiten cambiar la velocidad, que es lo que necesita la cámara lenta.
+- El mundo y los menús solo conocen la interfaz `SoundPlayer`: piden un `Sound` y no
+  saben cómo se mezcla. Las pruebas le pasan una que solo apunta lo pedido.
+- Cada efecto elige al azar entre sus grabaciones y varía el tono hasta un 6 %. El mismo
+  no se repite antes de 30 ms: un tajo que da a tres enemigos no suena el triple.
+- Sin tarjeta de sonido, el juego funciona igual, mudo.
+
 ### Mandos
 - SDL3 llamada desde Java con la API FFM (`input/Sdl`), sin librerías de Java.
 - Stick izquierdo con zona muerta circular (25 %) y recorrido reescalado.
@@ -335,3 +360,4 @@ _Pendiente._
 - 16/12/2026 — Fase C (tanda 6): pausa (Esc / Start congelan la partida y abren Continuar · Opciones · Menú principal; ya no se sale de la partida), menú principal completo (Historia · Supervivencia · Entrenamiento · Opciones · Salir, con las no implementadas en gris «Próximamente»), submenú de opciones (Prueba de entrada · Controles · Vídeo · Sonido · Volver) y pantalla de prueba de entrada (acciones iluminadas por dispositivo, stick de cada mando, salir manteniendo Salir 1 s). Nuevos estados `OPTIONS`, `INPUT_TEST` y `PAUSED` en `Game`, con `MenuList` y `MenuPainter` compartidos por todas las pantallas.
 - 16/12/2026 — Revisión de la tanda 6: el espadachín ya no hace parry a un golpe que le acaba de dar; en coop el mando 2 ya no mueve también al jugador 1 (`FirstPlayerInput`); en los menús las opciones disponibles se distinguen de las de «Próximamente»; el HUD dice «Pausa» y la ayuda de la pausa no se pisa con él.
 - 16/12/2026 — Tamaños de enemigo (`Enemy.Size`: tirador pequeño, espadachín mediano, bruto grande) que deciden el efecto del último golpe del combo (`takeFinisher`, sustituye al empuje ×3 para todos); el bruto pasa a un combo de 2 porrazos con más pausa (aviso de 0,7 s) y el último hace 3 de daño y empuja al jugador ×2,5.
+- 16/12/2026 — Sonido: mezclador propio (`juego.audio`), golpes, parrys, dashes, disparos y menús, y cámara lenta que frena y apaga el sonido. Decidida la estética cyberpunk.

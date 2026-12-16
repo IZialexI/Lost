@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 
+import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Keyboard;
@@ -29,11 +30,12 @@ public final class PauseScreen {
 
     private final int width;
     private final int height;
-    private final MenuList list = new MenuList(LABELS);
+    private final MenuList list;
 
-    public PauseScreen(int width, int height) {
+    public PauseScreen(int width, int height, SoundPlayer sounds) {
         this.width = width;
         this.height = height;
+        this.list = new MenuList(sounds, LABELS);
     }
 
     public Result update(PlayerInput input, Keyboard keyboard, double dt) {

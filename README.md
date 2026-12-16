@@ -19,14 +19,14 @@ Requiere JDK 22 o superior (usa la API FFM para leer los mandos con SDL3).
 | Acción | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
 | Moverse / apuntar dash y ataques | WASD | Stick izquierdo o cruceta |
-| Correr (hasta pararse) | Mayús | Hundir stick izquierdo (LS / L3) |
+| Correr | Mantener K | Mantener B / ○ |
 | Saltar | Espacio | A / ✕ |
 | Atacar (y parry) | J | X / □ |
 | Dash (abajo en diagonal: deslizarse) | K | B / ○ |
-| Ataque fuerte (mantener para cargar) | L | RB / R1 |
+| Dash especial (mantener para cargar) | L | RB / R1 |
 | Curar | U | LB / L1 |
 | Lanzar (tras esquiva perfecta) | I | Y / △ |
-| Salir | Esc | Menu / Options |
+| Pausa / volver | Esc | Menu / Options |
 
 ## Estructura
 ```
@@ -35,6 +35,7 @@ src/juego/
 ├── core/
 │   ├── Game.java        Bucle principal (lógica a paso fijo + dibujo)
 │   └── Window.java      Ventana y renderizado activo con doble búfer
+├── audio/               Efectos de sonido y mezclador (con cámara lenta)
 ├── input/               Teclado + mandos (SDL3) traducidos a acciones
 ├── ui/
 │   └── Glyphs.java      Glifos de teclas y botones según el dispositivo
@@ -47,3 +48,5 @@ src/juego/
     ├── Gunner.java      Enemigo tirador
     └── Bullet.java      Bala (se puede devolver con parry)
 ```
+
+Los sonidos están en `res/sonido/`, con su origen y licencia en `CREDITOS.md`.

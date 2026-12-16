@@ -3,6 +3,7 @@ package juego.ui;
 import java.awt.Font;
 import java.awt.Graphics2D;
 
+import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Keyboard;
@@ -24,11 +25,12 @@ public final class OptionsScreen {
 
     private final int width;
     private final int height;
-    private final MenuList list = new MenuList(LABELS, ENABLED);
+    private final MenuList list;
 
-    public OptionsScreen(int width, int height) {
+    public OptionsScreen(int width, int height, SoundPlayer sounds) {
         this.width = width;
         this.height = height;
+        this.list = new MenuList(sounds, LABELS, ENABLED);
     }
 
     public Result update(PlayerInput input, Keyboard keyboard, double dt) {

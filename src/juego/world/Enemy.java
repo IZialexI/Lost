@@ -4,6 +4,9 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 
+import juego.audio.Sound;
+import juego.audio.SoundPlayer;
+
 /**
  * Lo que comparten todos los enemigos: vida, estamina, aturdimiento y el
  * estado de "lanzado" tras una esquiva perfecta. Cada tipo de enemigo decide
@@ -103,8 +106,8 @@ abstract class Enemy extends Entity {
     protected double walkSpeed;
 
     protected Enemy(double x, double feetY, double width, double height, Size size, double maxHealth,
-            double staminaWeakness) {
-        super(x, feetY, width, height);
+            double staminaWeakness, SoundPlayer sounds) {
+        super(x, feetY, width, height, sounds);
         this.size = size;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
@@ -279,6 +282,7 @@ abstract class Enemy extends Entity {
 
     /** Reparte un golpe entre vida y estamina: con estamina, escudo; roto, el doble de daño. */
     private void absorb(double damage, double staminaLoss) {
+        sounds.play(Sound.HIT); // Todo lo que le quita vida pasa por aquí.
         if (broken) {
             health -= damage * BROKEN_DAMAGE_MULTIPLIER;
         } else {

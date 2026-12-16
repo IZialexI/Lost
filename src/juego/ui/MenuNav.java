@@ -2,6 +2,8 @@ package juego.ui;
 
 import java.awt.event.KeyEvent;
 
+import juego.audio.Sound;
+import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.Keyboard;
 import juego.input.PlayerInput;
@@ -13,6 +15,8 @@ import juego.input.PlayerInput;
  * <p>
  * La entrada llega como {@link PlayerInput} para que funcione igual con
  * teclado, con el mando del jugador 1 o con cualquier otro conectado.
+ * <p>
+ * También pone el sonido: cambiar de opción suena a dash y confirmar, a parry.
  */
 final class MenuNav {
 
@@ -22,12 +26,14 @@ final class MenuNav {
     private static final double STICK_THRESHOLD = 0.4;
 
     private final int optionCount;
+    private final SoundPlayer sounds;
     private int selected;
     /** Cuenta atrás para la repetición; 0 significa «la siguiente cuenta ya». */
     private double repeatTimer;
 
-    MenuNav(int optionCount) {
+    MenuNav(int optionCount, SoundPlayer sounds) {
         this.optionCount = optionCount;
+        this.sounds = sounds;
     }
 
     /** Opción marcada en este paso. */
@@ -63,11 +69,16 @@ final class MenuNav {
             repeatTimer = 0;
         }
 
-        return input.wasPressed(Action.JUMP) || input.wasPressed(Action.ATTACK)
+        boolean confirmed = input.wasPressed(Action.JUMP) || input.wasPressed(Action.ATTACK)
                 || keyboard.wasPressed(KeyEvent.VK_ENTER);
+        if (confirmed) {
+            sounds.play(Sound.PARRY);
+        }
+        return confirmed;
     }
 
     private void move(int delta) {
         selected = Math.floorMod(selected + delta, optionCount);
+        sounds.play(Sound.DASH);
     }
 }

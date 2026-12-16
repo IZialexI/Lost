@@ -3,6 +3,7 @@ package juego.ui;
 import java.awt.Font;
 import java.awt.Graphics2D;
 
+import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Keyboard;
@@ -24,13 +25,14 @@ public final class GameOverScreen {
     private final int height;
     private final int roundsSurvived;
     private final int record;
-    private final MenuList list = new MenuList(OPTIONS);
+    private final MenuList list;
 
-    public GameOverScreen(int width, int height, int roundsSurvived, int record) {
+    public GameOverScreen(int width, int height, int roundsSurvived, int record, SoundPlayer sounds) {
         this.width = width;
         this.height = height;
         this.roundsSurvived = roundsSurvived;
         this.record = record;
+        this.list = new MenuList(sounds, OPTIONS);
     }
 
     /** Avanza la navegación un paso y dice qué decidió el jugador. */

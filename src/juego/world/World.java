@@ -8,6 +8,8 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
+import juego.audio.Sound;
+import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.PlayerInput;
@@ -70,6 +72,7 @@ public final class World {
     private record Popup(String text, double x, double y, double createdAt) {
     }
 
+    private final SoundPlayer sounds;
     private final int width;
     private final int height;
     private final double floorY;
@@ -87,6 +90,9 @@ public final class World {
     /** Hay jugador 2: los enemigos nacen reforzados (y ya lo estaban los vivos). */
     private boolean coop;
 
+    /** El tiempo va frenado para enemigos y balas (algún jugador en contraataque). */
+    private boolean slowMotion;
+
     /** Tiempo total de juego. Sirve para la vida de los textos flotantes. */
     private double clock;
     /** Ronda en curso (empieza en 1) y cuenta atrás de la pasada entre rondas. */
@@ -98,7 +104,8 @@ public final class World {
     private double shockwaveAt = Double.NEGATIVE_INFINITY;
     private Shockwave lastShockwave;
 
-    public World(int width, int height) {
+    public World(int width, int height, SoundPlayer sounds) {
+        this.sounds = sounds;
         this.width = width;
         this.height = height;
         this.floorY = height - 60;
@@ -113,7 +120,7 @@ public final class World {
         solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
         solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
 
-        players.add(new Player(120, floorY, PLAYER_ONE));
+        players.add(new Player(120, floorY, PLAYER_ONE, sounds));
         inputs.add(null); // La entrada del jugador 1 llega en update().
         spawnEnemies();
     }
@@ -127,7 +134,8 @@ public final class World {
         resolveShockwave();
 
         // Enemigos y balas a cámara lenta si alguien está en contraataque.
-        double enemyDt = anyCounterWindow() ? dt * COUNTER_TIME_SCALE : dt;
+        updateSlowMotion();
+        double enemyDt = slowMotion ? dt * COUNTER_TIME_SCALE : dt;
         for (Enemy enemy : enemies) {
             enemy.update(this, enemyDt);
         }
@@ -147,6 +155,11 @@ public final class World {
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
         updateRounds(dt);
+    }
+
+    /** ¿Va el mundo a cámara lenta? {@code Game} frena el sonido a la vez. */
+    public boolean isSlowMotion() {
+        return slowMotion;
     }
 
     public void render(Graphics2D g, DeviceType device) {
@@ -174,7 +187,7 @@ public final class World {
         }
 
         renderShockwave(g);
-        if (anyCounterWindow()) {
+        if (slowMotion) {
             g.setColor(COUNTER_TINT);
             g.fillRect(0, 0, width, height);
         }
@@ -249,7 +262,7 @@ public final class World {
         if (coop) {
             return;
         }
-        players.add(new Player(220, floorY, PLAYER_TWO));
+        players.add(new Player(220, floorY, PLAYER_TWO, sounds));
         inputs.add(input);
         coop = true;
         for (Enemy enemy : enemies) {
@@ -257,8 +270,10 @@ public final class World {
         }
     }
 
+    /** Entra en juego una bala recién disparada. */
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
+        sounds.play(Sound.SHOT);
     }
 
     /** Porrazos de los enemigos contra los jugadores: alcanza a quien esté en la zona. */
@@ -416,6 +431,7 @@ public final class World {
             for (Bullet bullet : bullets) {
                 if (bullet.isAlive() && !bullet.isReflected() && bullet.bounds().intersects(player.bounds())) {
                     bullet.reflect();
+                    sounds.play(Sound.PARRY);
                     popup("DEVUELTA", player);
                 }
             }
@@ -458,6 +474,15 @@ public final class World {
                     player.x = oldX;
                 }
             }
+        }
+    }
+
+    /** Frena o suelta el tiempo según haya contraataque, y hace sonar cada cambio. */
+    private void updateSlowMotion() {
+        boolean slow = anyCounterWindow();
+        if (slow != slowMotion) {
+            slowMotion = slow;
+            sounds.play(slow ? Sound.TIME_SLOWS : Sound.TIME_RESUMES);
         }
     }
 
@@ -521,9 +546,9 @@ public final class World {
             // Alternando tipos: la ronda 1 queda como 1 bruto + 1 tirador.
             Enemy enemy;
             if (round >= 2 && i % 3 == 2) {
-                enemy = new Swordsman(x, floorY); // Desde la ronda 2, uno de cada tres.
+                enemy = new Swordsman(x, floorY, sounds); // Desde la ronda 2, uno de cada tres.
             } else {
-                enemy = i % 2 == 0 ? new Brute(x, floorY) : new Gunner(x, floorY);
+                enemy = i % 2 == 0 ? new Brute(x, floorY, sounds) : new Gunner(x, floorY, sounds);
             }
             if (coop) {
                 enemy.applyCoopBuff(); // Con el jugador 2 dentro, la oleada nace reforzada.

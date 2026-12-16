@@ -3,6 +3,8 @@ package juego.core;
 import java.awt.Graphics2D;
 import java.time.Duration;
 
+import juego.audio.Mixer;
+import juego.audio.Sound;
 import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Input;
@@ -55,8 +57,9 @@ public final class Game implements Runnable {
 
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
+    private final Mixer mixer = new Mixer();
     private final RecordStore records = RecordStore.defaults();
-    private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT);
+    private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT, mixer);
     private final Window window;
 
     /** Rondas máximas alcanzadas en cualquier partida de siempre. */
@@ -105,6 +108,7 @@ public final class Game implements Runnable {
         // SDL se arranca aquí y no en el constructor: debe usarse siempre
         // desde el mismo hilo, y este es el hilo del bucle.
         input.start();
+        mixer.start();
 
         long previous = System.nanoTime();
         long lag = 0;
@@ -124,12 +128,18 @@ public final class Game implements Runnable {
         }
 
         input.stop();
+        mixer.stop();
         window.close();
     }
 
     /** Avanza la lógica del estado actual un paso fijo. */
     private void update() {
         input.poll();
+        if (state != State.INPUT_TEST && input.wasPressed(Action.EXIT)) {
+            // Esc / Start abre la pausa o vuelve atrás: suena como confirmar. En la
+            // prueba de entrada no hace nada hasta mantenerlo.
+            mixer.play(Sound.PARRY);
+        }
         switch (state) {
             case MENU -> updateMenu();
             case OPTIONS -> updateOptions();
@@ -138,6 +148,8 @@ public final class Game implements Runnable {
             case PAUSED -> updatePaused();
             case GAMEOVER -> updateGameOver();
         }
+        // Solo jugando: en la pausa los menús suenan normales aunque el mundo esté a cámara lenta.
+        mixer.setSlowMotion(state == State.PLAYING && world.isSlowMotion());
     }
 
     /** El menú decide: «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
@@ -153,7 +165,7 @@ public final class Game implements Runnable {
 
     private void openOptions(State from) {
         optionsReturn = from;
-        options = new OptionsScreen(WIDTH, HEIGHT);
+        options = new OptionsScreen(WIDTH, HEIGHT, mixer);
         state = State.OPTIONS;
     }
 
@@ -171,6 +183,7 @@ public final class Game implements Runnable {
 
     private void updateInputTest() {
         if (inputTest.update(input, SECONDS_PER_UPDATE)) {
+            mixer.play(Sound.PARRY);
             state = State.OPTIONS; // Tras mantener Salir 1 s se vuelve a las opciones.
         }
     }
@@ -178,7 +191,7 @@ public final class Game implements Runnable {
     private void updatePlaying() {
         if (input.wasPressed(Action.EXIT)) {
             // Esc / Start de cualquier jugador: pausa. El mundo no se toca, así queda congelado.
-            pause = new PauseScreen(WIDTH, HEIGHT);
+            pause = new PauseScreen(WIDTH, HEIGHT, mixer);
             state = State.PAUSED;
             return;
         }
@@ -226,7 +239,7 @@ public final class Game implements Runnable {
 
     /** Cada partida empieza con un mundo nuevo: sin restos de la anterior. */
     private void startGame() {
-        world = new World(WIDTH, HEIGHT);
+        world = new World(WIDTH, HEIGHT, mixer);
         state = State.PLAYING;
     }
 
@@ -237,7 +250,7 @@ public final class Game implements Runnable {
             records.save(record);
         }
         // Se sobreviven las rondas completadas: la última no se llegó a cerrar.
-        gameOver = new GameOverScreen(WIDTH, HEIGHT, reached - 1, record);
+        gameOver = new GameOverScreen(WIDTH, HEIGHT, reached - 1, record, mixer);
         menu.setRecord(record);
         state = State.GAMEOVER;
     }
