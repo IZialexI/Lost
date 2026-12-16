@@ -31,7 +31,7 @@ final class Swordsman extends Enemy {
     private static final double HEIGHT = 70;
     private static final double MAX_HEALTH = 7;
     private static final double STAMINA_WEAKNESS = 1.0;
-    private static final double SPEED = 200;
+    private static final double SPEED = 280;
 
     /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
     private static final double ATTACK_DISTANCE = 90;
@@ -73,7 +73,7 @@ final class Swordsman extends Enemy {
     private static final Animation DASHING = load("dash");
     private static final Animation PARRY = load("parry");
     /** Píxeles que recorre en una vuelta completa de la animación de andar. */
-    private static final double WALK_CYCLE = 72;
+    private static final double WALK_CYCLE = 80;
     /** Segundos que se ve el gesto de su parry. */
     private static final double PARRY_POSE_TIME = 0.2;
     /** Cuerpo iluminado antes del dash. */

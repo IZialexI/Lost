@@ -16,6 +16,8 @@ Requiere JDK 22 o superior (usa la API FFM para leer los mandos con SDL3).
 run.bat       # Windows
 ```
 
+Empieza a pantalla completa; `F11` la quita y la pone.
+
 En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 
 ## Controles

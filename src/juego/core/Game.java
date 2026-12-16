@@ -177,6 +177,7 @@ public final class Game implements Runnable {
                 inputTest = new InputTestScreen(WIDTH, HEIGHT);
                 state = State.INPUT_TEST;
             }
+            case FULLSCREEN -> window.toggleFullscreen();
             case BACK -> state = optionsReturn;
             case NONE -> {
             }
@@ -273,7 +274,7 @@ public final class Game implements Runnable {
         DeviceType device = input.getActiveDevice();
         switch (state) {
             case MENU -> menu.render(g, device);
-            case OPTIONS -> options.render(g, device);
+            case OPTIONS -> options.render(g, device, window.isFullscreen());
             case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());
             case PLAYING -> world.render(g, device);
             case PAUSED -> {

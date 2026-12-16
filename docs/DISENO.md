@@ -11,7 +11,7 @@ La sesión vive en una máquina de estados (menú → opciones → partida → p
 partida sobrevive por rondas hasta que caen todos los jugadores.
 
 ### Jugador (`world/Player`)
-- **Andar** (250 px/s) y **correr** (420 px/s): correr = **mantener el botón
+- **Andar** (250 px/s) y **correr** (540 px/s): correr = **mantener el botón
   de dash** (clic derecho / mando `RT`); al soltarlo, se anda. Una pulsación
   dispara el dash y, si el botón queda mantenido al acabar (o cancelar) el
   dash, se corre desde ese momento.
@@ -201,8 +201,8 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   y Salir; Historia y Entrenamiento salen en gris con «Próximamente» y
   confirmarlos no hace nada. Esc / Start salen directo.
 - **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
-  Controles · Vídeo · Sonido · Volver. Solo funcionan Prueba de entrada y
-  Volver (Esc también vuelve); el resto, en gris «Próximamente». «Volver»
+  Controles · Pantalla completa (sí/no) · Sonido · Volver. Controles y Sonido
+  siguen en gris «Próximamente». Esc también vuelve. «Volver»
   regresa a donde se abrieron.
 - **Prueba de entrada**: una columna por dispositivo (teclado y cada mando,
   con su tipo y número) con todas las acciones de `Action` y su glifo,
@@ -277,9 +277,9 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   (**120 px**). **Combo de 3 tajos** rápidos: preparación de 0,35 s el primero
   y 0,16 s entre tajos (parpadeo naranja como el bruto), tajo de 0,08 s y
   0,4 s de recuperación; **1 de daño** por tajo (bruto 2). Un parry corta el
-  combo.
+  combo. Se acerca a 280 px/s: más rápido que un jugador andando, menos que uno corriendo.
   - **Dash**: cada 3–4 s, si el jugador está a 200–600 px, **se ilumina 0,4 s**
-    (cian con borde blanco, distinto del aviso naranja de los tajos) y se
+    (cian, distinto del aviso naranja de los tajos) y se
     lanza hacia él a 1100 px/s durante 0,3 s; hace 1 de daño al tocarle.
   - **Parry al jugador**: si un ataque normal del jugador le va a dar de
     frente y no está atacando, dashando, aturdido ni roto, y su parry (1,5 s
@@ -365,6 +365,11 @@ se sustituyen los PNG. **No hay que tocar código.**
 - **Bucle de paso fijo** (`core/Game`): la lógica se actualiza 60 veces por segundo pase lo que pase; el tiempo real se acumula y se gasta en pasos exactos. Tras dibujar, el hilo duerme hasta el siguiente paso. El retraso acumulado se limita a 5 pasos para no "recuperar" pausas largas.
 - **Separación update/render**: `update()` cambia el estado, `render()` solo lo pinta.
 - **Renderizado activo** (`core/Window`): `Canvas` + `BufferStrategy` con doble búfer; el bucle pinta cuando quiere, no Swing. `Toolkit.sync()` evita tirones en Linux.
+- **Pantalla completa** (`core/Window`): el juego empieza así; se cambia con `F11` o en Opciones.
+  Se dibuja siempre en un lienzo de 1280×720 y la ventana lo amplía sin deformarlo, con franjas
+  negras si la pantalla no es 16:9. No cambia la resolución del monitor: es una ventana sin marco
+  del tamaño de la pantalla. El cursor se esconde. El cambio se pide desde cualquier hilo y se
+  aplica entre dos fotogramas, porque hay que cerrar la ventana y crear otro búfer.
 - **Hilos**: la ventana se crea en el EDT de Swing; el juego corre en el hilo `game-loop`. Cerrar con la X avisa al juego (`stop()`) y el bucle termina de forma ordenada.
 - **Ratón**: sus botones entran por `Keyboard` como teclas con código propio
   (`MOUSE_LEFT`...), así una acción puede ir en cualquiera de los dos. No se apunta
@@ -443,3 +448,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 16/12/2026 — Agacharse pasa de la `C` a `Ctrl`.
 - 16/12/2026 — El jugador abatido revive con media vida.
 - 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`juego.sprite`, `res/sprites`).
+- 16/12/2026 — Pantalla completa (`F11` o Opciones), y más rápidos al correr el jugador (420 → 540 px/s) y el espadachín (200 → 280 px/s).

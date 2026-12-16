@@ -33,6 +33,10 @@ final class MenuList {
         this(sounds, labels, allTrue(labels.length));
     }
 
+    void setLabel(int index, String label) {
+        labels[index] = label;
+    }
+
     int selected() {
         return nav.selected();
     }

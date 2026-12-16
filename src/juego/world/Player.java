@@ -75,7 +75,7 @@ final class Player extends Entity {
 
     // Movimiento.
     private static final double WALK_SPEED = 250;
-    private static final double RUN_SPEED = 420;
+    private static final double RUN_SPEED = 540;
     private static final double CROUCH_SPEED = 110;
     private static final double GROUND_ACCELERATION = 4000;
     private static final double AIR_ACCELERATION = 2400;
@@ -228,7 +228,7 @@ final class Player extends Entity {
 
     // Animaciones. Las de andar y correr avanzan con el camino: estos son los píxeles de cada vuelta (dos pasos).
     private static final double WALK_CYCLE = 76;
-    private static final double RUN_CYCLE = 124;
+    private static final double RUN_CYCLE = 136;
     private static final double CROUCH_WALK_CYCLE = 40;
     private static final double WALL_RUN_CYCLE = 90;
     /** Por debajo de esta velocidad se le ve quieto. */
