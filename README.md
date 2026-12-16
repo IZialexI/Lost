@@ -12,8 +12,11 @@ Juego 2D en Java hecho a mano con Java2D/Swing, sin motores ni librerías extern
 Requiere JDK 22 o superior (usa la API FFM para leer los mandos con SDL3).
 
 ```sh
-./run.sh
+./run.sh      # Linux
+run.bat       # Windows
 ```
+
+En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 
 ## Controles
 | Acción | Teclado | Mando (Xbox / PlayStation) |
