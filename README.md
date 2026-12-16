@@ -24,7 +24,7 @@ En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 | Moverse / apuntar dash y ataques | WASD | Stick izquierdo o cruceta |
 | Saltar | Espacio | A / ✕ |
 | Atacar (y parry) | Clic izquierdo | X / □ |
-| Dash (abajo en diagonal: deslizarse) | Mayús | RT / R2 |
+| Dash (agachado: deslizarse) | Mayús | RT / R2 |
 | Correr | Mantener Mayús | Mantener RT / R2 |
 | Agacharse | Mantener C | Mantener B / ○ |
 | Dash especial (mantener para cargar) | Clic derecho | RB / R1 |

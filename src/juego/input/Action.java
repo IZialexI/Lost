@@ -16,7 +16,7 @@ public enum Action {
     JUMP("Saltar", KeyEvent.VK_SPACE, Button.SOUTH),
     // Atacar justo cuando llega un golpe es el parry: no hay botón aparte.
     ATTACK("Atacar / Parry", Keyboard.MOUSE_LEFT, Button.WEST),
-    // Hacia abajo en diagonal, el dash es un deslizamiento. Se dispara con
+    // Agachado, el dash es un deslizamiento. Se dispara con
     // una pulsación y se corre mientras se mantiene pulsado.
     DASH("Dash", KeyEvent.VK_SHIFT, Button.RIGHT_TRIGGER),
     // Agachado mientras se mantiene.

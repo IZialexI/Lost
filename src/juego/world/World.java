@@ -701,8 +701,8 @@ public final class World {
         g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
         String move = device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta";
         g.drawString("Moverse: " + move + "   ·   Correr: mantener Dash" +
-                "   ·   Deslizarse: Dash hacia abajo en diagonal"
-                + "   ·   Caer rápido: abajo en el aire   ·   Onda expansiva: Dash hacia abajo en el aire"
+                "   ·   Deslizarse: agachado + Dash, o agacharse al caer"
+                + "   ·   Caer rápido: abajo en el aire   ·   Onda: Dash abajo en el aire"
                 + "   ·   Especial: mantener y soltar", 24, y - 9);
     }
 

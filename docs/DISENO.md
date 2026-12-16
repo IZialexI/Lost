@@ -18,8 +18,7 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
 - **Salto** con altura variable (soltar pronto = salto corto), *coyote time*
   (0,08 s) y salto adelantado (0,1 s). Manteniendo **abajo en el aire, cae más
   rápido** (gravedad ×2,5), pero solo tras **0,20 s** seguidos en el aire con
-  abajo pulsado: al saltar desde un deslizamiento el pulgar aún está abajo y,
-  sin ese margen, el salto se quedaba en nada.
+  abajo pulsado: margen para apuntar hacia abajo un momento sin caer a plomo.
 - **Agacharse** (mantener `C` / `B`, en el suelo): el cuerpo baja de 64 a 34 px y
   se anda despacio (110 px/s). Cualquier acción levanta. Al tirador se le esquiva
   agachándose **cuando ya ha fijado el disparo** (últimos 0,25 s); si uno está
@@ -36,9 +35,15 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
     especial con barra pasa a carga (sin barra, el dash termina). **Saltar**
     cancela el deslizamiento y el dash **en tierra** (en el aire, el dash no
     se cancela): el salto arrastra `vx` tal cual, sin recortes.
-  - **Abajo en diagonal = deslizamiento** (0,42 s): el cuerpo baja a menos de
-    la mitad y pasa por debajo de las balas. En el aire, se desliza si el dash
-    toca el suelo. Se puede saltar desde él: el salto sale **con impulso**
+  - **Deslizamiento** (0,42 s): el cuerpo baja a menos de la mitad y pasa por
+    debajo de las balas. Se hace de dos formas:
+    - **agachado + dash**, en el suelo, hacia donde se marque o se mire;
+    - **agacharse mantenido justo al caer**, venga de un dash, un salto o un
+      borde. Va hacia donde se empuja o, sin empujar, hacia donde lleva la
+      inercia (desde 250 px/s); cayendo a plomo solo se agacha.
+
+    Sin agacharse, un dash en diagonal contra el suelo sigue recto por él. Al
+    acabar, si se mantiene el botón, sigue agachado. Se puede saltar desde él: el salto sale **con impulso**
     (`vx = dirección × máx(|vx|, 1000)`), sube más que andando y no se queda
     corto hacia delante como el dash.
   - **Inercia en el aire**: en estado normal y en el aire, si se va más rápido
@@ -73,7 +78,8 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   con él, su daño se duplica. Al llegar al suelo:
   - abajo recto → **onda expansiva especial**: más ancha (450 px), aturde 0,5 s,
     quita 30 de estamina y empuja más fuerte.
-  - abajo en diagonal → **deslizamiento que daña**: atraviesa enemigos
+  - con agacharse mantenido → **deslizamiento que daña** (también soltándolo
+    agachado en el suelo): atraviesa enemigos
     hirientes en vez de solo pasar por debajo de las balas.
   - mientras se carga, el personaje **no se mueve**; en el aire **flota**
     (sin gravedad ni caída).
@@ -395,3 +401,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Sonido propio para la muerte de un enemigo (`KILL`) y caída del jugador: el tiempo y el sonido se frenan hasta pararse en 0,75 s antes de la pantalla de fin, que decide cada modo de juego.
 - 16/12/2026 — Coop: al caer un jugador, el tiempo se frena 0,5 s con el aviso «Jugador n abatido», y revive al empezar la ronda siguiente. El cuerpo de un abatido ya no para las balas que van al otro jugador.
 - 16/12/2026 — Controles: ratón (atacar, especial y curar), dash en `Mayús`/`RT`, lanzar en `F` y agacharse en `C`/`B`. Barra de lanzamiento propia; lanzar quita más guardia que el especial y muy poca vida.
+- 16/12/2026 — El deslizamiento pasa a agachado + dash, o agacharse mantenido justo al caer (también con el especial); abajo en diagonal + dash ya no desliza.

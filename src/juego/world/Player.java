@@ -24,8 +24,8 @@ import juego.input.PlayerInput;
  * <p>
  * Defensas, de más fácil a más difícil:
  * <ul>
- *   <li><b>Deslizarse</b> (dash hacia abajo en diagonal): el cuerpo se hace
- *       bajo y pasa por debajo de las balas.</li>
+ *   <li><b>Deslizarse</b> (agachado + dash, o agacharse al caer): el cuerpo
+ *       se hace bajo y pasa por debajo de las balas.</li>
  *   <li><b>Agacharse</b> (mantener): también baja el cuerpo, pero el tirador
  *       lo ve y apunta más abajo: solo sirve si ya ha fijado el disparo.</li>
  *   <li><b>Dash</b>: invulnerable mientras dura y atraviesa a los enemigos
@@ -33,7 +33,7 @@ import juego.input.PlayerInput;
  *   <li><b>Dash especial</b> (cargar y soltar): como un dash, pero llega al
  *       doble de lejos, devuelve las balas y hiere a los enemigos que
  *       atraviesa. Al tocar el suelo con él: onda expansiva (abajo recto) o
- *       deslizamiento que daña (abajo en diagonal).</li>
+ *       deslizamiento que daña (con agacharse mantenido).</li>
  *   <li><b>Parry</b>: atacar justo cuando llega un golpe o una bala.</li>
  *   <li><b>Esquiva perfecta</b>: que el golpe llegue al principio del dash.
  *       El tiempo se ralentiza 0,5 s y se puede contraatacar (golpear,
@@ -97,8 +97,7 @@ final class Player extends Entity {
     private static final double FAST_FALL_INPUT = 0.5;
     /**
      * Segundos manteniendo abajo en el aire antes de que enganche la caída
-     * rápida. Al saltar desde un deslizamiento el pulgar aún está abajo: este
-     * margen le da tiempo a soltarlo sin que el salto se quede en nada.
+     * rápida: margen para apuntar hacia abajo un momento sin caer a plomo.
      */
     private static final double FAST_FALL_DELAY = 0.20;
 
@@ -249,6 +248,8 @@ final class Player extends Entity {
     /** Segundos que le quedan sin poder atacar; ver {@link #attackParried()}. */
     private double attackLock;
 
+    /** Acaba de tocar el suelo: es el momento de enlazar la caída con un deslizamiento. */
+    private boolean justLanded;
     private double coyoteTimer;
     private double jumpBuffer;
     /** Se está manteniendo el botón del salto que lo empezó (para el salto corto). */
@@ -360,7 +361,13 @@ final class Player extends Entity {
                         run(moveX, dt, input);
                         startActions(input, moveX, moveY);
                         if (state == State.NORMAL && onGround && input.isDown(Action.CROUCH)) {
-                            setState(State.CROUCH);
+                            int direction = landingDirection(moveX);
+                            if (justLanded && direction != 0) {
+                                sounds.play(Sound.DASH); // Los que vienen de un dash ya han sonado.
+                                startSlide(direction, false);
+                            } else {
+                                setState(State.CROUCH);
+                            }
                         }
                     }
                 }
@@ -388,7 +395,7 @@ final class Player extends Entity {
                         run(moveX, dt, input);
                     }
                     if (input.wasPressed(Action.DASH)) {
-                        startDash(moveX, moveY); // El dash cancela el ataque.
+                        startDash(input, moveX, moveY); // El dash cancela el ataque.
                     } else if (attackPressed(input) && (stateTime >= COMBO_CHAIN_MIN || parryChain)) {
                         // Encadena el siguiente golpe del combo; el extra del
                         // parry permite hacerlo sin esperar.
@@ -406,9 +413,9 @@ final class Player extends Entity {
                         vy = 0;
                     }
                     if (input.wasPressed(Action.DASH)) {
-                        startDash(moveX, moveY); // Cancela la carga sin gastar barra.
+                        startDash(input, moveX, moveY); // Cancela la carga sin gastar barra.
                     } else if (!input.isDown(Action.SPECIAL)) {
-                        releaseSpecial(moveX, moveY);
+                        releaseSpecial(input, moveX, moveY);
                     }
                 }
                 case SPECIAL_DASH -> {
@@ -422,7 +429,7 @@ final class Player extends Entity {
                             startCharge();
                         }
                     } else {
-                        updateSpecialDash();
+                        updateSpecialDash(input);
                     }
                 }
                 case DASH -> {
@@ -432,7 +439,7 @@ final class Player extends Entity {
                         cancelDash();
                         jump();
                     } else if (input.wasPressed(Action.DASH) && counterWindow > 0) {
-                        startDash(moveX, moveY); // Dash encadenado tras una esquiva perfecta.
+                        startDash(input, moveX, moveY); // Dash encadenado tras una esquiva perfecta.
                     } else if (attackPressed(input)) {
                         // Cancele: el dash se corta y el ataque sale al instante.
                         cancelDash();
@@ -445,7 +452,7 @@ final class Player extends Entity {
                             startCharge();
                         }
                     } else {
-                        updateDash(world);
+                        updateDash(input, world);
                     }
                 }
                 case SLIDE -> {
@@ -460,6 +467,9 @@ final class Player extends Entity {
                         vx = facing * Math.max(Math.abs(vx), SLIDE_JUMP_SPEED);
                     } else if (stateTime >= SLIDE_TIME) {
                         endSlide();
+                        if (onGround && input.isDown(Action.CROUCH)) {
+                            setState(State.CROUCH); // Sin levantarse entre medias.
+                        }
                     }
                 }
                 case HEAL -> {
@@ -502,7 +512,9 @@ final class Player extends Entity {
                 applyGravity(dt);
             }
         }
+        boolean wasOnGround = onGround;
         move(world, dt);
+        justLanded = onGround && !wasOnGround;
     }
 
     /**
@@ -783,7 +795,7 @@ final class Player extends Entity {
         }
     }
 
-    private void updateDash(World world) {
+    private void updateDash(PlayerInput input, World world) {
         if (!onGround && dashDirX != 0 && touchesWall(world, dashDirX > 0 ? 1 : -1)) {
             // Choca contra una pared: el dash acaba y, si se empuja hacia
             // ella, el siguiente paso se pega.
@@ -795,8 +807,8 @@ final class Player extends Entity {
                 shockwaveCooldown = SHOCKWAVE_COOLDOWN;
             }
             endDash();
-        } else if (onGround && isDownDiagonal(dashDirX, dashDirY)) {
-            // En diagonal hacia abajo, al tocar el suelo se convierte en deslizamiento.
+        } else if (justLanded && dashDirX != 0 && input.isDown(Action.CROUCH)) {
+            // Toca el suelo con agacharse mantenido: se convierte en deslizamiento.
             endDash();
             startSlide(dashDirX > 0 ? 1 : -1, false);
         } else if (stateTime >= DASH_TIME) {
@@ -804,13 +816,13 @@ final class Player extends Entity {
         }
     }
 
-    private void updateSpecialDash() {
+    private void updateSpecialDash(PlayerInput input) {
         if (onGround && isStraightDown(dashDirX, dashDirY)) {
             // Al tocar el suelo abajo recto: onda expansiva más ancha y fuerte.
             pendingShockwave = Shockwave.SPECIAL;
             endSpecialDash();
-        } else if (onGround && isDownDiagonal(dashDirX, dashDirY)) {
-            // En diagonal hacia abajo, al tocar el suelo se convierte en un
+        } else if (justLanded && dashDirX != 0 && input.isDown(Action.CROUCH)) {
+            // Toca el suelo con agacharse mantenido: se convierte en un
             // deslizamiento que daña a lo que atraviesa.
             endSpecialDash();
             startSlide(dashDirX > 0 ? 1 : -1, true);
@@ -844,7 +856,7 @@ final class Player extends Entity {
         } else if (jumpBuffer > 0 && wallCoyoteTimer > 0) {
             wallJump(moveX, moveY); // Se acaba de soltar de la pared.
         } else if (input.wasPressed(Action.DASH)) {
-            startDash(moveX, moveY);
+            startDash(input, moveX, moveY);
         } else if (attackPressed(input)) {
             startAttack(moveX, moveY);
         } else if (input.wasPressed(Action.SPECIAL) && power >= SPECIAL_COST) {
@@ -923,7 +935,7 @@ final class Player extends Entity {
             return;
         }
         if (input.wasPressed(Action.DASH)) {
-            startDash(moveX, moveY);
+            startDash(input, moveX, moveY);
         } else if (attackPressed(input)) {
             startAttack(moveX, moveY);
         }
@@ -977,10 +989,9 @@ final class Player extends Entity {
 
     /**
      * Suelta la carga: gasta la barra y sale el dash especial hacia donde se
-     * apunte. En el suelo, abajo en diagonal es un deslizamiento dañino y
-     * abajo recto se queda en el sitio, como el dash normal.
+     * apunte. En el suelo y con agacharse mantenido es un deslizamiento dañino.
      */
-    private void releaseSpecial(double moveX, double moveY) {
+    private void releaseSpecial(PlayerInput input, double moveX, double moveY) {
         sounds.play(Sound.DASH);
         chargeMultiplier = 1 + chargeFraction();
         power -= SPECIAL_COST;
@@ -990,12 +1001,12 @@ final class Player extends Entity {
 
         double dirX = attackDirX;
         double dirY = attackDirY;
-        if (onGround && isDownDiagonal(dirX, dirY)) {
-            startSlide(dirX > 0 ? 1 : -1, true);
+        if (onGround && input.isDown(Action.CROUCH)) {
+            startSlide(facing, true); // aimAttack ya lo ha girado hacia donde se apunta.
             return;
         }
-        if (onGround && isStraightDown(dirX, dirY)) {
-            dirX = 0; // En el sitio.
+        if (onGround && dirY > 0) {
+            dirX = alongGround(dirX);
             dirY = 0;
         }
         dashDirX = dirX;
@@ -1070,10 +1081,10 @@ final class Player extends Entity {
 
     /**
      * Dash en la dirección que se marca (8 direcciones o analógica). Sin
-     * dirección se queda en el sitio, solo invulnerable. En el suelo, hacia
-     * abajo en diagonal es un deslizamiento, y abajo recto, un dash en el sitio.
+     * dirección se queda en el sitio, solo invulnerable. En el suelo y con
+     * agacharse mantenido es un deslizamiento hacia donde se marque o se mire.
      */
-    private void startDash(double moveX, double moveY) {
+    private void startDash(PlayerInput input, double moveX, double moveY) {
         if (dashCooldown > 0 || !(onGround || airDashAvailable)) {
             return;
         }
@@ -1085,12 +1096,12 @@ final class Player extends Entity {
             dirX = -dirX; // Desde la pared el dash sale hacia fuera.
         }
 
-        if (onGround && isDownDiagonal(dirX, dirY)) {
-            startSlide(dirX > 0 ? 1 : -1, false);
+        if (onGround && input.isDown(Action.CROUCH)) {
+            startSlide(Math.abs(dirX) >= DIAGONAL_THRESHOLD ? (int) Math.signum(dirX) : facing, false);
             return;
         }
-        if (onGround && isStraightDown(dirX, dirY)) {
-            dirX = 0;
+        if (onGround && dirY > 0) {
+            dirX = alongGround(dirX);
             dirY = 0;
         }
 
@@ -1246,8 +1257,23 @@ final class Player extends Entity {
         return Math.min(stateTime / MAX_CHARGE_TIME, 1);
     }
 
-    private static boolean isDownDiagonal(double dirX, double dirY) {
-        return dirY >= DIAGONAL_THRESHOLD && Math.abs(dirX) >= DIAGONAL_THRESHOLD;
+    /**
+     * Hacia dónde se desliza al caer agachado: adonde se empuja o, sin empujar,
+     * adonde lo lleva la inercia. 0 si cae a plomo: entonces solo se agacha.
+     */
+    private int landingDirection(double moveX) {
+        if (Math.abs(moveX) > AIM_THRESHOLD) {
+            return (int) Math.signum(moveX);
+        }
+        return Math.abs(vx) >= WALK_SPEED ? (int) Math.signum(vx) : 0;
+    }
+
+    /**
+     * Componente horizontal de un dash que apunta hacia el suelo estando ya en
+     * él: en diagonal va recto a toda velocidad y hacia abajo se queda en el sitio.
+     */
+    private static double alongGround(double dirX) {
+        return Math.abs(dirX) < DIAGONAL_THRESHOLD ? 0 : Math.signum(dirX);
     }
 
     private static boolean isStraightDown(double dirX, double dirY) {
