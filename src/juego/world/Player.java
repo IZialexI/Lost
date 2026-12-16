@@ -48,18 +48,18 @@ import juego.input.PlayerInput;
  * <b>Barra de poder</b>: se llena golpeando y, mucho más, con parrys y
  * esquivas perfectas. Se gasta en el dash especial y en curarse; la vida no
  * se recupera de ninguna otra forma.
- * <b>Barra de lanzamiento</b>: se llena igual, pero no con las esquivas
- * perfectas; la gasta lanzar a un enemigo.
+ * <b>Barra de lanzamiento</b>: se llena a la vez y con lo mismo; la gasta
+ * lanzar a un enemigo.
  */
 final class Player extends Entity {
 
     static final double MAX_HEALTH = 6;
     static final double MAX_POWER = 100;
     /** Barra que gasta el dash especial. */
-    static final double SPECIAL_COST = 25;
+    static final double SPECIAL_COST = 40;
     static final double MAX_THROW_POWER = 100;
     /** Barra de lanzamiento que gasta lanzar: algo menos que el especial de la suya. */
-    static final double THROW_COST = 20;
+    static final double THROW_COST = 30;
     /** Segundos que tarda en recargarse la onda expansiva del dash normal. */
     static final double SHOCKWAVE_COOLDOWN = 5;
     /** Segundos que tarda en recargarse la curación. */
@@ -158,10 +158,10 @@ final class Player extends Entity {
     /** Un dash especial que hace una esquiva perfectas golpea el doble. */
     private static final double SPECIAL_PERFECT_MULTIPLIER = 2;
 
-    // Barra de poder.
-    private static final double POWER_PER_HIT = 6;
-    private static final double POWER_PER_PARRY = 14;
-    private static final double POWER_PER_PERFECT_DODGE = 18;
+    // Lo que llena cada acierto, igual en la barra de poder y en la de lanzamiento.
+    private static final double POWER_PER_HIT = 4;
+    private static final double POWER_PER_PARRY = 10;
+    private static final double POWER_PER_PERFECT_DODGE = 12;
     /** Vida que cura gastar la barra llena; con menos barra, la parte proporcional. */
     private static final double HEAL_AT_FULL_POWER = 3;
     /** La curación dura este tiempo con el personaje plantado. */
@@ -551,7 +551,6 @@ final class Player extends Entity {
         if (state == State.ATTACK && stateTime <= PARRY_WINDOW) {
             if (source.rewardsParry()) {
                 gainPower(POWER_PER_PARRY);
-                gainThrowPower(POWER_PER_PARRY);
                 parryChain = true; // El siguiente ataque puede encadenarse al instante.
             }
             sounds.play(Sound.PARRY);
@@ -675,7 +674,6 @@ final class Player extends Entity {
         }
         if (state == State.ATTACK) {
             gainPower(POWER_PER_HIT);
-            gainThrowPower(POWER_PER_HIT);
         }
         return true;
     }
@@ -1067,15 +1065,9 @@ final class Player extends Entity {
         setState(State.HEAL);
     }
 
+    /** Un acierto llena a la vez las dos barras, la de poder y la de lanzamiento. */
     private void gainPower(double amount) {
         power = Math.min(MAX_POWER, power + amount);
-    }
-
-    /**
-     * Llena la barra de lanzamiento. Las esquivas perfectas no la llenan: como
-     * cada lanzamiento necesita una, se pagaría casi solo y se podría abusar.
-     */
-    private void gainThrowPower(double amount) {
         throwPower = Math.min(MAX_THROW_POWER, throwPower + amount);
     }
 

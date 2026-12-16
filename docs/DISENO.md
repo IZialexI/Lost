@@ -71,7 +71,7 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
     ataque encadenado, así que se puede parsear en cadena. El extra se
     consume al encadenar y se limpia si se recibe un golpe o el ataque
     acaba de forma normal.
-- **Dash especial** (mantener el botón de especial y soltar): gasta 25 de
+- **Dash especial** (mantener el botón de especial y soltar): gasta 40 de
   poder y sale un dash al doble de recorrido (~420 px) que **atraviesa
   enemigos hirientes** (el doble que uno normal; cargado hasta 1 s, el
   cuádruple) y **devuelve las balas** que toca. Si hace una esquiva perfecta
@@ -122,15 +122,14 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   otro lado en vez de quedarse empujando.
 
 ### Barra de poder
-Máximo 100. Se llena con los ataques normales que aciertan (+6) y, mucho más,
-con los parrys (+14) y las esquivas perfectas (+18). Se gasta en el dash
+Máximo 100. Se llena con los ataques normales que aciertan (+4) y, mucho más,
+con los parrys (+10) y las esquivas perfectas (+12). Se gasta en el dash
 especial y en curarse. El nombre definitivo está pendiente.
 
 ### Barra de lanzamiento
-Máximo 100, debajo de la de poder. Lanzar gasta **20** (el especial, 25 de la suya)
-y sin ella no se puede. Se llena con los golpes (+6) y los parrys (+14), pero **no
-con las esquivas perfectas**: cada lanzamiento necesita una, así que se pagaría
-casi solo. Son unos 4 golpes, o un parry y un golpe, por lanzamiento.
+Máximo 100, debajo de la de poder. Lanzar gasta **30** (el especial, 40 de la suya)
+y sin ella no se puede. Se llena a la vez que la de poder y con lo mismo. Cada
+lanzamiento necesita una esquiva perfecta, pero con sus +12 no se paga solo.
 
 ### Iconos de recarga
 Debajo de la barra de poder se muestran las habilidades con recarga (onda
@@ -402,3 +401,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Coop: al caer un jugador, el tiempo se frena 0,5 s con el aviso «Jugador n abatido», y revive al empezar la ronda siguiente. El cuerpo de un abatido ya no para las balas que van al otro jugador.
 - 16/12/2026 — Controles: ratón (atacar, especial y curar), dash en `Mayús`/`RT`, lanzar en `F` y agacharse en `C`/`B`. Barra de lanzamiento propia; lanzar quita más guardia que el especial y muy poca vida.
 - 16/12/2026 — El deslizamiento pasa a agachado + dash, o agacharse mantenido justo al caer (también con el especial); abajo en diagonal + dash ya no desliza.
+- 16/12/2026 — Barras más caras y lentas: el especial pasa de 25 a 40 y el lanzamiento de 20 a 30; golpe +4, parry +10 y esquiva perfecta +12 (antes +6, +14 y +18), que ahora también llena la de lanzamiento.
