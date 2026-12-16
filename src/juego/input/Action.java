@@ -18,15 +18,15 @@ public enum Action {
     ATTACK("Atacar / Parry", Keyboard.MOUSE_LEFT, Button.WEST),
     // Agachado, el dash es un deslizamiento. Se dispara con
     // una pulsación y se corre mientras se mantiene pulsado.
-    DASH("Dash", KeyEvent.VK_SHIFT, Button.RIGHT_TRIGGER),
+    DASH("Dash", Keyboard.MOUSE_RIGHT, Button.RIGHT_TRIGGER),
     // Agachado mientras se mantiene.
     CROUCH("Agacharse", KeyEvent.VK_C, Button.EAST),
     // Dash especial que daña lo que atraviesa. Se mantiene para cargarlo y
     // gasta barra de poder, igual que curarse.
-    SPECIAL("Especial", Keyboard.MOUSE_RIGHT, Button.RIGHT_SHOULDER),
-    HEAL("Curar", Keyboard.MOUSE_MIDDLE, Button.LEFT_SHOULDER),
+    SPECIAL("Especial", Keyboard.MOUSE_MIDDLE, Button.RIGHT_SHOULDER),
+    HEAL("Curar", KeyEvent.VK_F, Button.LEFT_SHOULDER),
     // Solo sirve tras una esquiva perfecta y gasta barra de lanzamiento.
-    THROW("Lanzar", KeyEvent.VK_F, Button.NORTH),
+    THROW("Lanzar", KeyEvent.VK_E, Button.NORTH),
     // En el menú sale del juego; en el juego, vuelve al menú.
     EXIT("Salir", KeyEvent.VK_ESCAPE, Button.START);
 

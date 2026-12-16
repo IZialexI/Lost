@@ -12,7 +12,7 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
 
 ### Jugador (`world/Player`)
 - **Andar** (250 px/s) y **correr** (420 px/s): correr = **mantener el botón
-  de dash** (teclado `Mayús` / mando `RT`); al soltarlo, se anda. Una pulsación
+  de dash** (clic derecho / mando `RT`); al soltarlo, se anda. Una pulsación
   dispara el dash y, si el botón queda mantenido al acabar (o cancelar) el
   dash, se corre desde ese momento.
 - **Salto** con altura variable (soltar pronto = salto corto), *coyote time*
@@ -402,3 +402,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Controles: ratón (atacar, especial y curar), dash en `Mayús`/`RT`, lanzar en `F` y agacharse en `C`/`B`. Barra de lanzamiento propia; lanzar quita más guardia que el especial y muy poca vida.
 - 16/12/2026 — El deslizamiento pasa a agachado + dash, o agacharse mantenido justo al caer (también con el especial); abajo en diagonal + dash ya no desliza.
 - 16/12/2026 — Barras más caras y lentas: el especial pasa de 25 a 40 y el lanzamiento de 20 a 30; golpe +4, parry +10 y esquiva perfecta +12 (antes +6, +14 y +18), que ahora también llena la de lanzamiento.
+- 16/12/2026 — Teclado y ratón: dash en el clic derecho, especial en la rueda, curar en `F` y lanzar en `E`.
