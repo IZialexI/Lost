@@ -24,6 +24,9 @@ public final class PauseScreen {
     /** Velo oscuro para que la partida congelada se vea pero no distraiga. */
     private static final Color VEIL = new Color(0, 0, 0, 170);
 
+    /** Franja opaca de abajo: tapa los controles del HUD para que no se pisen con la ayuda del menú. */
+    private static final int FOOTER_HEIGHT = 80;
+
     private final int width;
     private final int height;
     private final MenuList list = new MenuList(LABELS);
@@ -45,6 +48,8 @@ public final class PauseScreen {
     public void render(Graphics2D g, DeviceType device) {
         g.setColor(VEIL);
         g.fillRect(0, 0, width, height);
+        g.setColor(MenuPainter.BACKGROUND);
+        g.fillRect(0, height - FOOTER_HEIGHT, width, FOOTER_HEIGHT);
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);

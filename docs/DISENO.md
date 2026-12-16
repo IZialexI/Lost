@@ -202,6 +202,8 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   cualquier botón de cara (A/B/X/Y): mismo personaje en naranja, con su
   propia vida/estamina/poder y controlado por su mando vía `GamepadInput`
   (si el mando se desconecta, ese jugador deja de responder: no revienta).
+  Mientras está dentro, su mando no cuenta para el jugador 1
+  (`FirstPlayerInput`); en los menús y la pausa sirven todos.
 - Al entrar, TODOS los enemigos pasan a ×1,5 de daño, vida y estamina como
   estado del enemigo (`buffed` en `Enemy`): retroactivo a los existentes
   (escalando lo que tienen, sin curar de más) y a los que nazcan después.
@@ -233,7 +235,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
     de recarga) está listo, el golpe no le hace nada (destello blanco) y el
     jugador queda **0,25 s sin poder atacar** (`attackLock`: ni atacar ni, por
     tanto, parryar; el personaje parpadea en gris). El golpe y el combo en
-    curso se cortan.
+    curso se cortan. Un golpe que ya le ha dado no se puede parryar a mitad.
   - **Durante su dash**: el parry del jugador le hace inmune a ese dash, pero
     no le afecta a él (ni aturdido ni estamina) ni da poder al jugador. Si el
     jugador dasha en la **misma dirección** y se solapan, el espadachín se
@@ -311,3 +313,4 @@ _Pendiente._
 - 16/12/2026 — Fase B1 (tanda 6): balas del tirador a 1150 px/s; rebote de la esquiva perfecta más alto (1250) y con empujón horizontal (600); combo del jugador más lento (encadenado desde 0,24 s, golpes 2.º y 3.º de 0,38 s) con el 3.er golpe empujando ×3; ventana de parry de 0,15 a 0,10 s.
 - 16/12/2026 — Fase B2 (tanda 6): nuevo enemigo, el espadachín (`Swordsman`): 7 de vida, espada de 120 px, combo de 3 tajos rápidos de 1 de daño, dash con aviso luminoso de 0,4 s, parry al jugador (`attackLock` de 0,25 s en `Player`), inmunidad sin efecto al parry en su dash, aturdimiento de 0,25 s si el jugador dasha en su misma dirección (−25 % de estamina extra con esquiva perfecta) y aparición desde la ronda 2.
 - 16/12/2026 — Fase C (tanda 6): pausa (Esc / Start congelan la partida y abren Continuar · Opciones · Menú principal; ya no se sale de la partida), menú principal completo (Historia · Supervivencia · Entrenamiento · Opciones · Salir, con las no implementadas en gris «Próximamente»), submenú de opciones (Prueba de entrada · Controles · Vídeo · Sonido · Volver) y pantalla de prueba de entrada (acciones iluminadas por dispositivo, stick de cada mando, salir manteniendo Salir 1 s). Nuevos estados `OPTIONS`, `INPUT_TEST` y `PAUSED` en `Game`, con `MenuList` y `MenuPainter` compartidos por todas las pantallas.
+- 16/12/2026 — Revisión de la tanda 6: el espadachín ya no hace parry a un golpe que le acaba de dar; en coop el mando 2 ya no mueve también al jugador 1 (`FirstPlayerInput`); en los menús las opciones disponibles se distinguen de las de «Próximamente»; el HUD dice «Pausa» y la ayuda de la pausa no se pisa con él.

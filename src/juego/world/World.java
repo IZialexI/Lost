@@ -338,7 +338,9 @@ public final class World {
                 continue;
             }
             for (Enemy enemy : enemies) {
-                if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && enemy.blocksPlayerAttack(player)) {
+                // Un golpe que ya le ha dado no se puede parryar a mitad: la zona de golpe dura varios pasos.
+                if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && !player.hasHit(enemy)
+                        && enemy.blocksPlayerAttack(player)) {
                     // El enemigo le hace parry: el golpe no cuenta y el jugador se queda sin atacar un rato.
                     player.attackParried();
                     popup("PARRY", enemy);
@@ -575,7 +577,7 @@ public final class World {
         int y = height - 31;
         Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.SPECIAL, Action.HEAL, Action.EXIT };
         for (Action action : shown) {
-            x += Glyphs.drawPrompt(g, action, action.getLabel(), device, x, y, size) + 20;
+            x += Glyphs.drawPrompt(g, action, action == Action.EXIT ? "Pausa" : action.getLabel(), device, x, y, size) + 20;
         }
         g.setColor(TEXT);
         g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));

@@ -363,7 +363,7 @@ final class Player extends Entity {
                         startDash(moveX, moveY); // El dash cancela el ataque.
                     } else if (attackPressed(input) && (stateTime >= COMBO_CHAIN_MIN || parryChain)) {
                         // Encadena el siguiente golpe del combo; el extra del
-                        // parry permite hacerlo sin esperar a HIT_END.
+                        // parry permite hacerlo sin esperar.
                         parryChain = false;
                         startAttack(moveX, moveY);
                     } else if (stateTime >= attackTime()) {
@@ -607,6 +607,11 @@ final class Player extends Entity {
         double push = empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
         boolean finisher = state == State.ATTACK && comboStep == COMBO_MULTIPLIERS.length - 1;
         return finisher ? push * FINISHER_PUSH_MULTIPLIER : push;
+    }
+
+    /** ¿El ataque en curso ya ha alcanzado a ese enemigo? */
+    boolean hasHit(Enemy enemy) {
+        return hitThisAttack.contains(enemy);
     }
 
     /**

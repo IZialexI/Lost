@@ -52,7 +52,7 @@ final class MenuList {
         g.setFont(g.getFont().deriveFont(Font.BOLD, 40f));
         for (int i = 0; i < labels.length; i++) {
             boolean selected = i == nav.selected();
-            g.setColor(selected && enabled[i] ? MenuPainter.TEXT : MenuPainter.DIM);
+            g.setColor(!enabled[i] ? MenuPainter.DIM : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
             String text = (selected ? "▶ " : "") + labels[i] + (enabled[i] ? "" : SOON);
             MenuPainter.centered(g, width, text, firstBaselineY + i * SPACING);
         }

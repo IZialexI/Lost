@@ -102,7 +102,7 @@ abstract class Entity {
     }
 
     /**
-     * ¿Hay una pared pegada al cuerpo por ese lado? Se sondra 1 px al lado,
+     * ¿Hay una pared pegada al cuerpo por ese lado? Se sondea 1 px al lado,
      * como el suelo en {@link #move}. Solo cuentan los sólidos altos
      * ({@link World#WALL_MIN_HEIGHT}): una plataforma no es pared.
      *

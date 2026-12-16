@@ -16,7 +16,10 @@ final class MenuPainter {
 
     static final Color BACKGROUND = new Color(20, 20, 30);
     static final Color TEXT = new Color(235, 235, 235);
-    static final Color DIM = new Color(120, 120, 130);
+    /** Opción que se puede elegir pero no está marcada. */
+    static final Color IDLE = new Color(175, 175, 190);
+    /** Texto secundario y opciones deshabilitadas. */
+    static final Color DIM = new Color(95, 95, 108);
 
     private MenuPainter() {
         // Solo métodos estáticos.

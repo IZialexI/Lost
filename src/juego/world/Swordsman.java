@@ -255,7 +255,7 @@ final class Swordsman extends Enemy {
     @Override
     protected void renderBody(Graphics2D g, Color tint) {
         boolean blink = phase == Phase.WINDUP && (int) (phaseTime * 14) % 2 == 0;
-        // Iluminado antes del dash: pulsa cada vez más claro, nada que ver con el aviso naranja.
+        // Iluminado fijo antes del dash, para no confundirlo con el parpadeo naranja del tajo.
         boolean glow = phase == Phase.DASH_WARNING;
         g.setColor(tint != null ? tint : glow ? DASH_WARNING : blink ? WINDUP : BODY);
         g.fillRect((int) x, (int) y, (int) width, (int) height);
