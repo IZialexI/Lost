@@ -3,9 +3,12 @@ package juego.world;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 
 import juego.audio.Sound;
 import juego.audio.SoundPlayer;
+import juego.sprite.Animation;
+import juego.sprite.Sprite;
 
 /**
  * Lo que comparten todos los enemigos: vida, estamina, aturdimiento y el
@@ -81,7 +84,9 @@ abstract class Enemy extends Entity {
     private static final double ACCELERATION = 1500;
     private static final double HURT_FLASH_TIME = 0.12;
 
-    private static final Color HURT_COLOR = Color.WHITE;
+    private static final Color HURT_TINT = new Color(255, 60, 70, 190);
+    /** Aviso de que va a golpear: parpadea en este naranja. */
+    protected static final Color WINDUP_TINT = new Color(255, 150, 40, 190);
     private static final Color STUN_COLOR = new Color(255, 225, 90);
     private static final Color HEALTH_COLOR = new Color(220, 60, 60);
     private static final Color STAMINA_COLOR = new Color(240, 200, 60);
@@ -89,6 +94,10 @@ abstract class Enemy extends Entity {
     private static final Color BAR_BACKGROUND = new Color(0, 0, 0, 150);
 
     private final Size size;
+    private final Animation stunnedAnimation;
+    private final Animation thrownAnimation;
+    /** Segundos que lleva en juego: marca el ritmo de las animaciones que se repiten. */
+    protected double age;
     private double maxHealth;
     private double health;
     /** Multiplica la estamina que pierde: más de 1 se rompe antes; menos de 1 aguanta más. */
@@ -109,9 +118,12 @@ abstract class Enemy extends Entity {
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
 
+    /** @param sprites carpeta con sus animaciones; todos tienen «aturdido» y «lanzado». */
     protected Enemy(double x, double feetY, double width, double height, Size size, double maxHealth,
-            double staminaWeakness, SoundPlayer sounds) {
+            double staminaWeakness, String sprites, SoundPlayer sounds) {
         super(x, feetY, width, height, sounds);
+        this.stunnedAnimation = Animation.load(sprites + "/aturdido");
+        this.thrownAnimation = Animation.load(sprites + "/lanzado");
         this.size = size;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
@@ -147,8 +159,13 @@ abstract class Enemy extends Entity {
     /** ¿Está preparando o lanzando un ataque? Mientras tanto no retrocede al recibir golpes. */
     protected abstract boolean isAttacking();
 
-    /** Dibuja el cuerpo; las barras y efectos comunes los pone {@link #render}. */
-    protected abstract void renderBody(Graphics2D g, Color tint);
+    /** El dibujo que toca según lo que esté haciendo. Aturdido o lanzado no se pregunta: eso es común a todos. */
+    protected abstract BufferedImage currentFrame();
+
+    /** Color por encima del dibujo para avisar de un ataque; {@code null} si no hay nada que avisar. */
+    protected Color warningTint() {
+        return null;
+    }
 
     /**
      * Zona que hace daño en este paso, o {@code null} si no está golpeando.
@@ -201,6 +218,7 @@ abstract class Enemy extends Entity {
     }
 
     final void update(World world, double dt) {
+        age += dt;
         hurtFlash -= dt;
 
         if (thrown) {
@@ -314,7 +332,7 @@ abstract class Enemy extends Entity {
         return stun > 0 || thrown;
     }
 
-    /** Destello blanco, el mismo de recibir un golpe. */
+    /** Destello, el mismo de recibir un golpe. */
     protected void flash() {
         hurtFlash = HURT_FLASH_TIME;
     }
@@ -380,13 +398,14 @@ abstract class Enemy extends Entity {
     }
 
     void render(Graphics2D g) {
-        Color tint = hurtFlash > 0 ? HURT_COLOR : null;
-        renderBody(g, tint);
+        BufferedImage frame = thrown ? thrownAnimation.loop(age, 14)
+                : stun > 0 ? stunnedAnimation.loop(age, 6) : currentFrame();
+        Sprite.draw(g, frame, centerX(), y + height, facing, hurtFlash > 0 ? HURT_TINT : warningTint());
 
         if (stun > 0 && !thrown) {
             // Estrellitas girando sobre la cabeza: aturdido.
             g.setColor(broken ? BROKEN_COLOR : STUN_COLOR);
-            double angle = System.nanoTime() / 1e8;
+            double angle = age * 10;
             for (int i = 0; i < 3; i++) {
                 double a = angle + i * 2 * Math.PI / 3;
                 int sx = (int) (centerX() + Math.cos(a) * 18);

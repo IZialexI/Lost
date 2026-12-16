@@ -3,6 +3,7 @@ package juego.world;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -10,6 +11,7 @@ import juego.audio.Sound;
 import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.PlayerInput;
+import juego.sprite.Sprite;
 
 /**
  * El personaje del jugador.
@@ -108,7 +110,7 @@ final class Player extends Entity {
      * Seno de 22,5°. Una dirección es diagonal si sus dos componentes pasan
      * de esto; así las 8 direcciones del stick ocupan sectores iguales.
      */
-    private static final double DIAGONAL_THRESHOLD = 0.38;
+    static final double DIAGONAL_THRESHOLD = 0.38;
 
     // Ataque normal y parry.
     private static final double ATTACK_TIME = 0.3;
@@ -224,13 +226,30 @@ final class Player extends Entity {
     private static final double KNOCKBACK_X = 320;
     private static final double KNOCKBACK_Y = 380;
 
-    private static final Color DASH_COLOR = new Color(150, 220, 255);
-    private static final Color PARRY_COLOR = new Color(255, 255, 255);
-    private static final Color SPECIAL_COLOR = new Color(255, 200, 60);
-    private static final Color HEAL_COLOR = new Color(90, 230, 120);
+    // Animaciones. Las de andar y correr avanzan con el camino: estos son los píxeles de cada vuelta (dos pasos).
+    private static final double WALK_CYCLE = 76;
+    private static final double RUN_CYCLE = 124;
+    private static final double CROUCH_WALK_CYCLE = 40;
+    private static final double WALL_RUN_CYCLE = 90;
+    /** Por debajo de esta velocidad se le ve quieto. */
+    private static final double STILL_SPEED = 20;
+    /** Segundos que tarda en verse agachado del todo; el cuerpo ya lo está desde el principio. */
+    private static final double CROUCH_POSE_TIME = 0.08;
+    /** Segundos que se ve el gesto de encajar un golpe. */
+    private static final double HURT_POSE_TIME = 0.25;
+    /** Segundos que se ve el gesto de lanzar a un enemigo. */
+    private static final double THROW_POSE_TIME = 0.25;
+    /** Segundos que tarda en caer al suelo al quedar abatido. */
+    private static final double DOWNED_POSE_TIME = 0.45;
+
+    // Colores que se echan por encima del dibujo; el último número es cuánto tapan (de 0 a 255).
+    private static final Color DASH_TINT = new Color(120, 205, 255, 150);
+    private static final Color SPECIAL_TINT = new Color(255, 190, 50, 190);
+    private static final Color HEAL_TINT = new Color(90, 230, 120, 150);
+    private static final Color DOWNED_TINT = new Color(70, 70, 85, 150);
     /** El personaje parpadea en este gris mientras tiene el ataque bloqueado. */
-    private static final Color LOCKED_COLOR = new Color(130, 130, 140);
-    private static final Color ATTACK_COLOR = new Color(255, 255, 255, 170);
+    private static final Color LOCKED_TINT = new Color(110, 110, 125, 200);
+    private static final Color HEAL_BAR = new Color(90, 230, 120);
 
     private enum State { NORMAL, CROUCH, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HEAL, DEAD }
 
@@ -305,12 +324,15 @@ final class Player extends Entity {
     /** Enemigos ya golpeados en este ataque: cada ataque les da una sola vez. */
     private final Set<Enemy> hitThisAttack = new HashSet<>();
 
-    /** Color del personaje: el mismo para los dos jugadores, se distinguen por esto. */
-    private final Color bodyColor;
+    /** Segundos que le quedan al gesto de lanzar. */
+    private double throwPose;
 
-    Player(double x, double feetY, Color color, double health, SoundPlayer sounds) {
+    /** Color que distingue a este jugador; {@code null}, el dibujo tal cual. */
+    private final Color playerTint;
+
+    Player(double x, double feetY, Color tint, double health, SoundPlayer sounds) {
         super(x, feetY, WIDTH, HEIGHT, sounds);
-        this.bodyColor = color;
+        this.playerTint = tint;
         this.health = health;
     }
 
@@ -333,6 +355,7 @@ final class Player extends Entity {
         healCooldown -= dt;
         counterWindow -= dt;
         empoweredPush -= dt;
+        throwPose -= dt;
 
         if (state == State.DEAD) {
             vx = approach(vx, 0, GROUND_ACCELERATION * dt);
@@ -753,34 +776,14 @@ final class Player extends Entity {
         if (invulnerability > 0 && state != State.DEAD && (int) (invulnerability * 20) % 2 == 0) {
             return;
         }
-        Color color = switch (state) {
-            case DASH -> DASH_COLOR;
-            case SPECIAL_DASH, SLIDE -> slideDamaging || state == State.SPECIAL_DASH ? SPECIAL_COLOR : DASH_COLOR;
-            case ATTACK -> stateTime <= PARRY_WINDOW ? PARRY_COLOR : bodyColor;
-            case CHARGE -> mix(bodyColor, SPECIAL_COLOR, chargeFraction());
-            case HEAL -> HEAL_COLOR;
-            case DEAD -> Color.GRAY;
-            default -> healFlash > 0 ? HEAL_COLOR : bodyColor;
-        };
-        if (attackLock > 0 && state != State.DEAD && (int) (attackLock * 24) % 2 == 0) {
-            color = LOCKED_COLOR;
-        }
-        g.setColor(color);
-        g.fillRect((int) x, (int) y, (int) width, (int) height);
-        if (state == State.CHARGE && chargeFraction() >= 1) {
-            // Carga completa: borde blanco.
-            g.setColor(Color.WHITE);
-            g.drawRect((int) x - 2, (int) y - 2, (int) width + 3, (int) height + 3);
-        }
-
-        g.setColor(Color.BLACK);
-        int eyeX = (int) (facing > 0 ? x + width - 12 : x + 4);
-        g.fillRect(eyeX, (int) y + 8, 8, 8);
+        Sprite.draw(g, currentFrame(), centerX(), y + height, facing, currentTint());
 
         Rectangle2D.Double hitbox = attackHitbox();
         if (hitbox != null) {
-            g.setColor(ATTACK_COLOR);
-            g.fillOval((int) hitbox.x, (int) hitbox.y, (int) hitbox.width, (int) hitbox.height);
+            BufferedImage slash = PlayerAnimations.slash(attackDirX, attackDirY)
+                    .during((stateTime - HIT_START) / (HIT_END - HIT_START));
+            double bottom = hitbox.getCenterY() + slash.getHeight() * Sprite.SCALE / 2.0;
+            Sprite.draw(g, slash, hitbox.getCenterX(), bottom, facing, null);
         }
         if (state == State.HEAL) {
             // Barra de progreso de la curación sobre la cabeza.
@@ -789,9 +792,77 @@ final class Player extends Entity {
             int top = (int) y - 12;
             g.setColor(new Color(0, 0, 0, 150));
             g.fillRect(left - 1, top - 1, barWidth + 2, 6);
-            g.setColor(HEAL_COLOR);
+            g.setColor(HEAL_BAR);
             g.fillRect(left, top, (int) (barWidth * Math.min(stateTime / HEAL_TIME, 1)), 4);
         }
+    }
+
+    /** El dibujo que toca ahora mismo, según lo que esté haciendo. */
+    private BufferedImage currentFrame() {
+        return switch (state) {
+            case NORMAL -> freeFrame();
+            case CROUCH -> Math.abs(vx) > STILL_SPEED
+                    ? PlayerAnimations.CROUCH_WALK.travel(x * facing, CROUCH_WALK_CYCLE)
+                    : PlayerAnimations.CROUCH.during(stateTime / CROUCH_POSE_TIME);
+            case ATTACK -> PlayerAnimations.attack(comboStep, attackDirX, attackDirY, attackFromWall, onGround)
+                    .during(stateTime / attackTime());
+            case CHARGE -> PlayerAnimations.CHARGE.loop(stateTime, 10);
+            case DASH -> PlayerAnimations.dash(dashDirX, dashDirY).during(stateTime / DASH_TIME);
+            case SPECIAL_DASH -> PlayerAnimations.dash(dashDirX, dashDirY).during(stateTime / SPECIAL_DASH_TIME);
+            case SLIDE -> PlayerAnimations.SLIDE.during(stateTime / SLIDE_TIME);
+            case WALL -> vy < 0 ? PlayerAnimations.WALL_UP.travel(-y, WALL_RUN_CYCLE)
+                    : vy > 0 ? PlayerAnimations.WALL_DOWN.loop(stateTime, 10)
+                    : PlayerAnimations.WALL.loop(stateTime, 3);
+            case HEAL -> PlayerAnimations.HEAL.loop(stateTime, 6);
+            case DEAD -> PlayerAnimations.DOWNED.during(stateTime / DOWNED_POSE_TIME);
+        };
+    }
+
+    /** El dibujo sin ninguna acción en marcha: gestos que acaban de empezar, saltar, caer, andar o estar quieto. */
+    private BufferedImage freeFrame() {
+        double hurtTime = HURT_INVULNERABILITY - invulnerability;
+        if (invulnerability > 0 && hurtTime < HURT_POSE_TIME) {
+            return PlayerAnimations.HURT.during(hurtTime / HURT_POSE_TIME);
+        }
+        if (throwPose > 0) {
+            return PlayerAnimations.THROW.during(1 - throwPose / THROW_POSE_TIME);
+        }
+        if (!onGround) {
+            // Las posturas siguen a la velocidad: estirado al despegar, encogido arriba y abierto al caer.
+            return vy < 0 ? PlayerAnimations.JUMP.during(1 + vy / JUMP_SPEED)
+                    : PlayerAnimations.FALL.during(vy / World.MAX_FALL_SPEED);
+        }
+        double speed = Math.abs(vx);
+        if (speed < STILL_SPEED) {
+            return PlayerAnimations.IDLE.loop(stateTime, 6);
+        }
+        return speed > WALK_SPEED ? PlayerAnimations.RUN.travel(x * facing, RUN_CYCLE)
+                : PlayerAnimations.WALK.travel(x * facing, WALK_CYCLE);
+    }
+
+    /** Color por encima del dibujo, que avisa del estado; {@code null} si no hay nada que avisar. */
+    private Color currentTint() {
+        if (attackLock > 0 && state != State.DEAD && (int) (attackLock * 24) % 2 == 0) {
+            return LOCKED_TINT;
+        }
+        return switch (state) {
+            case DASH -> DASH_TINT;
+            case SPECIAL_DASH -> SPECIAL_TINT;
+            case SLIDE -> slideDamaging ? SPECIAL_TINT : DASH_TINT;
+            case CHARGE -> chargeTint();
+            case HEAL -> HEAL_TINT;
+            case DEAD -> DOWNED_TINT;
+            default -> healFlash > 0 ? HEAL_TINT : playerTint;
+        };
+    }
+
+    /** Se va encendiendo con la carga y, al llegar al máximo, parpadea. */
+    private Color chargeTint() {
+        if (chargeFraction() >= 1 && (int) (stateTime * 12) % 2 == 0) {
+            return playerTint;
+        }
+        return new Color(SPECIAL_TINT.getRed(), SPECIAL_TINT.getGreen(), SPECIAL_TINT.getBlue(),
+                (int) (SPECIAL_TINT.getAlpha() * chargeFraction()));
     }
 
     private void updateDash(PlayerInput input, World world) {
@@ -1222,6 +1293,7 @@ final class Player extends Entity {
         } else if (input.wasPressed(Action.THROW) && canThrow()) {
             leaveCurrentState();
             throwPower -= THROW_COST;
+            throwPose = THROW_POSE_TIME;
             double length = Math.hypot(moveX, moveY);
             double dirX = length < AIM_THRESHOLD ? facing : moveX / length;
             double dirY = (length < AIM_THRESHOLD ? 0 : Math.min(moveY / length, 0)) - THROW_LIFT;
@@ -1271,14 +1343,6 @@ final class Player extends Entity {
 
     private static boolean isStraightDown(double dirX, double dirY) {
         return dirY >= DIAGONAL_THRESHOLD && Math.abs(dirX) < DIAGONAL_THRESHOLD;
-    }
-
-    /** Mezcla dos colores: {@code amount} 0 es {@code from} y 1 es {@code to}. */
-    private static Color mix(Color from, Color to, double amount) {
-        return new Color(
-                (int) (from.getRed() + (to.getRed() - from.getRed()) * amount),
-                (int) (from.getGreen() + (to.getGreen() - from.getGreen()) * amount),
-                (int) (from.getBlue() + (to.getBlue() - from.getBlue()) * amount));
     }
 
     /** Cambia de estado. La altura del cuerpo depende solo de él, así que se ajusta aquí. */

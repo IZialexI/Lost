@@ -1,11 +1,11 @@
 package juego.world;
 
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 
 import juego.audio.SoundPlayer;
+import juego.sprite.Animation;
 
 /**
  * Enemigo cuerpo a cuerpo con una porra. Va a por el jugador y, cuando lo
@@ -48,9 +48,13 @@ final class Brute extends Enemy {
     /** El último porrazo empuja al jugador tantas veces el empujón normal. */
     private static final double LAST_HIT_PUSH = 2.5;
 
-    private static final Color BODY = new Color(170, 60, 55);
-    private static final Color WINDUP = new Color(255, 150, 40);
-    private static final Color CLUB = new Color(120, 85, 50);
+    private static final Animation IDLE = Animation.load("bruto/quieto");
+    private static final Animation WALK = Animation.load("bruto/andar");
+    private static final Animation RAISE_CLUB = Animation.load("bruto/aviso");
+    private static final Animation CLUB_SWING = Animation.load("bruto/porrazo");
+    private static final Animation RECOVERING = Animation.load("bruto/recuperar");
+    /** Píxeles que recorre en una vuelta completa de la animación de andar. */
+    private static final double WALK_CYCLE = 72;
 
     private enum Phase { CHASE, WINDUP, SWING, RECOVER }
 
@@ -62,7 +66,7 @@ final class Brute extends Enemy {
     private int comboHits;
 
     Brute(double x, double feetY, SoundPlayer sounds) {
-        super(x, feetY, WIDTH, HEIGHT, Size.LARGE, MAX_HEALTH, STAMINA_WEAKNESS, sounds);
+        super(x, feetY, WIDTH, HEIGHT, Size.LARGE, MAX_HEALTH, STAMINA_WEAKNESS, "bruto", sounds);
     }
 
     @Override
@@ -91,9 +95,7 @@ final class Brute extends Enemy {
                 }
             }
             case WINDUP -> {
-                // El segundo porrazo se prepara con más calma que el primero.
-                double windup = comboHits == 0 ? WINDUP_TIME : COMBO_WINDUP_TIME;
-                if (phaseTime >= windup) {
+                if (phaseTime >= windupTime()) {
                     swingResolved = false;
                     setPhase(Phase.SWING);
                 }
@@ -158,32 +160,25 @@ final class Brute extends Enemy {
         swingResolved = true;
     }
 
+    /** El segundo porrazo se prepara con más calma que el primero. */
+    private double windupTime() {
+        return comboHits == 0 ? WINDUP_TIME : COMBO_WINDUP_TIME;
+    }
+
     @Override
-    protected void renderBody(Graphics2D g, Color tint) {
-        // Durante el aviso parpadea en naranja para que se vea venir.
-        boolean blink = phase == Phase.WINDUP && (int) (phaseTime * 12) % 2 == 0;
-        g.setColor(tint != null ? tint : blink ? WINDUP : BODY);
-        g.fillRect((int) x, (int) y, (int) width, (int) height);
-
-        // Ojo en el lado al que mira.
-        g.setColor(Color.BLACK);
-        int eyeX = (int) (facing > 0 ? x + width - 16 : x + 8);
-        g.fillRect(eyeX, (int) y + 14, 8, 8);
-
-        // Porra: arriba al preparar, extendida al golpear, caída al recuperarse.
-        int handX = (int) (facing > 0 ? x + width - 6 : x + 6);
-        int handY = (int) (y + height * 0.45);
-        double angle = switch (phase) {
-            case WINDUP -> -Math.PI / 2 - facing * 0.5;
-            case SWING -> 0;
-            default -> Math.PI / 3;
+    protected BufferedImage currentFrame() {
+        return switch (phase) {
+            case CHASE -> walkSpeed == 0 ? IDLE.loop(age, 5) : WALK.travel(x * facing, WALK_CYCLE);
+            case WINDUP -> RAISE_CLUB.during(phaseTime / windupTime());
+            case SWING -> CLUB_SWING.during(phaseTime / SWING_TIME);
+            case RECOVER -> RECOVERING.during(phaseTime / RECOVER_TIME);
         };
-        int length = (int) (CLUB_REACH * 0.8);
-        int tipX = handX + (int) (Math.cos(angle) * length * (phase == Phase.WINDUP ? 1 : facing));
-        int tipY = handY + (int) (Math.sin(angle) * length);
-        g.setColor(CLUB);
-        g.setStroke(new BasicStroke(9, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawLine(handX, handY, tipX, tipY);
+    }
+
+    /** Durante el aviso parpadea para que se vea venir. */
+    @Override
+    protected Color warningTint() {
+        return phase == Phase.WINDUP && (int) (phaseTime * 12) % 2 == 0 ? WINDUP_TINT : null;
     }
 
     private void setPhase(Phase next) {

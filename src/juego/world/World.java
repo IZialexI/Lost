@@ -80,8 +80,8 @@ public final class World {
     private static final Color THROW_POWER = new Color(60, 210, 190);
     private static final Color THROW_POWER_EMPTY = new Color(30, 65, 65);
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
-    /** Mismo personaje para los dos; el jugador 2 se distingue por el color. */
-    private static final Color[] PLAYER_COLORS = { new Color(70, 150, 230), new Color(240, 140, 40) };
+    /** Mismo personaje para los dos; el jugador 2 se distingue por un tinte naranja. */
+    private static final Color[] PLAYER_TINTS = { null, new Color(255, 140, 30, 120) };
     /** Parte de la vida con la que vuelve un abatido. */
     private static final double REVIVE_HEALTH = 0.5;
     /** Dónde aparece cada jugador, al entrar y al revivir. */
@@ -599,7 +599,7 @@ public final class World {
     }
 
     private Player createPlayer(int index, double health) {
-        return new Player(PLAYER_STARTS[index], floorY, PLAYER_COLORS[index], health, sounds);
+        return new Player(PLAYER_STARTS[index], floorY, PLAYER_TINTS[index], health, sounds);
     }
 
     /**

@@ -3,8 +3,10 @@ package juego.world;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 
 import juego.audio.SoundPlayer;
+import juego.sprite.Animation;
 
 /**
  * Enemigo a distancia. Mantiene las distancias con el jugador, apunta y
@@ -41,8 +43,15 @@ final class Gunner extends Enemy {
     /** Altura de la boca del arma desde la parte de arriba del cuerpo. */
     private static final double MUZZLE_HEIGHT = 22;
 
-    private static final Color BODY = new Color(130, 70, 170);
-    private static final Color GUN = new Color(60, 60, 70);
+    private static final Animation IDLE = Animation.load("tirador/quieto");
+    private static final Animation WALK = Animation.load("tirador/andar");
+    private static final Animation AIMING = Animation.load("tirador/apuntar");
+    private static final Animation SHOOTING = Animation.load("tirador/disparar");
+    /** Píxeles que recorre en una vuelta completa de la animación de andar. */
+    private static final double WALK_CYCLE = 44;
+    /** Segundos que tarda en levantar el arma al empezar a apuntar. */
+    private static final double RAISE_GUN_TIME = 0.2;
+
     private static final Color AIM = new Color(255, 60, 60, 110);
     private static final Color AIM_LOCKED = new Color(255, 60, 60, 220);
 
@@ -56,7 +65,7 @@ final class Gunner extends Enemy {
     private int shotsLeft;
 
     Gunner(double x, double feetY, SoundPlayer sounds) {
-        super(x, feetY, WIDTH, HEIGHT, Size.SMALL, MAX_HEALTH, STAMINA_WEAKNESS, sounds);
+        super(x, feetY, WIDTH, HEIGHT, Size.SMALL, MAX_HEALTH, STAMINA_WEAKNESS, "tirador", sounds);
     }
 
     @Override
@@ -128,17 +137,20 @@ final class Gunner extends Enemy {
     }
 
     @Override
-    protected void renderBody(Graphics2D g, Color tint) {
-        g.setColor(tint != null ? tint : BODY);
-        g.fillRect((int) x, (int) y, (int) width, (int) height);
+    protected BufferedImage currentFrame() {
+        return switch (phase) {
+            case REPOSITION -> walkSpeed == 0 ? IDLE.loop(age, 5) : WALK.travel(x * facing, WALK_CYCLE);
+            case AIM -> AIMING.during(phaseTime / RAISE_GUN_TIME);
+            case BURST -> SHOOTING.during(phaseTime / BURST_INTERVAL);
+            // El último disparo de la ráfaga ya pasa a descansar: ahí se ve su retroceso.
+            case COOLDOWN -> phaseTime < BURST_INTERVAL ? SHOOTING.during(phaseTime / BURST_INTERVAL) : IDLE.loop(age, 5);
+        };
+    }
 
-        g.setColor(Color.BLACK);
-        int eyeX = (int) (facing > 0 ? x + width - 14 : x + 6);
-        g.fillRect(eyeX, (int) y + 10, 8, 8);
-
-        g.setColor(GUN);
-        g.fillRect((int) (facing > 0 ? muzzleX() - 22 : muzzleX()), (int) (muzzleY() - 4), 22, 8);
-
+    /** Además del cuerpo, la línea que avisa de adónde va a disparar. */
+    @Override
+    void render(Graphics2D g) {
+        super.render(g);
         if (phase == Phase.AIM || phase == Phase.BURST) {
             boolean locked = phase == Phase.BURST || phaseTime >= AIM_TIME - AIM_LOCK_TIME;
             g.setColor(locked ? AIM_LOCKED : AIM);

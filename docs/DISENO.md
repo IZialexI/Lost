@@ -304,7 +304,33 @@ Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
 
 ## Arte y sonido
-Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
+Estética **cyberpunk en pixel art** (decisión de Zia, 16/12). Salas, pendientes.
+
+### Sprites
+Los personajes son de momento **maniquíes blancos** sin detalles: sirven para tener hechas las
+animaciones. Cuando los diseños estén decididos, se dibujan encima, en las mismas posturas, y
+se sustituyen los PNG. **No hay que tocar código.**
+
+- Una tira por animación en `res/sprites/<personaje>/<animación>.png`, con los fotogramas en
+  fila de izquierda a derecha. Cada fotograma es un **cuadrado del alto de la tira**, así que
+  el número de fotogramas sale del tamaño y se puede cambiar.
+- Cada píxel del dibujo son **2×2 en pantalla** (`Sprite.SCALE`): el juego equivale a 640×360.
+- El personaje mira a la **derecha**, centrado a lo ancho y con los **pies en el borde de abajo**.
+  Hacia la izquierda se pinta en espejo.
+
+| Personaje | Alto del cuerpo | Lado del fotograma | Animaciones |
+|---|---|---|---|
+| `jugador` | 32 | 96 | `quieto`, `andar`, `correr`, `saltar`, `caer`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…`, `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido` |
+| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado` |
+| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado` |
+| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado` |
+
+- `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
+  direcciones. El lado de 96 del jugador deja sitio para un arma, aún sin decidir.
+- **Tintes**: el estado se avisa echando un color por encima del dibujo: azul en el dash, dorado
+  en la carga y el especial, verde al curarse, gris con el ataque bloqueado o abatido, rojo en el
+  enemigo que recibe un golpe y naranja (o cian, en el dash del espadachín) en los avisos.
+  El jugador 2 lleva un tinte naranja fijo.
 
 ### Sonido
 | Efecto (`audio/Sound`) | Cuándo suena |
@@ -358,6 +384,16 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - La cámara lenta de la esquiva perfecta se hace pasando a enemigos y balas un
   paso más corto; el jugador sigue a velocidad normal.
 
+### Animaciones (`juego.sprite`)
+- `Animation` guarda los fotogramas y **no lleva la cuenta** de por dónde va: quien la usa dice en
+  qué momento está. Andar y correr avanzan con el **camino recorrido**, no con el tiempo, para que
+  los pies vayan al ritmo del suelo (y de espaldas salga al revés); las acciones se reparten en lo
+  que duran, así que cambiar un tiempo del combate no descuadra su dibujo.
+- `Sprite` pinta un fotograma apoyado en los pies, en espejo si hace falta y con su tinte.
+- El dibujo **no cuenta para los golpes**: las cajas de choque son las de siempre.
+- Qué dibujo toca lo decide cada personaje en `currentFrame()`; las del jugador están en
+  `world/PlayerAnimations`.
+
 ### Sonido (`juego.audio`)
 - **Mezclador a mano** (`Mixer`) sobre `javax.sound.sampled`, en su propio hilo y en
   bloques de 10 ms (unos 40 ms de búfer). No se usan los `Clip` de Java porque no
@@ -406,3 +442,4 @@ Estética **cyberpunk** (decisión de Zia, 16/12). Sprites y salas, pendientes.
 - 16/12/2026 — Teclado y ratón: dash en el clic derecho, especial en la rueda, curar en `F` y lanzar en `E`.
 - 16/12/2026 — Agacharse pasa de la `C` a `Ctrl`.
 - 16/12/2026 — El jugador abatido revive con media vida.
+- 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`juego.sprite`, `res/sprites`).

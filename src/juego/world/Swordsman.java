@@ -1,13 +1,13 @@
 package juego.world;
 
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.concurrent.ThreadLocalRandom;
 
 import juego.audio.Sound;
 import juego.audio.SoundPlayer;
+import juego.sprite.Animation;
 
 /**
  * Enemigo cuerpo a cuerpo ágil con espada: más vida que el tirador y menos que
@@ -23,6 +23,9 @@ import juego.audio.SoundPlayer;
  * misma dirección, que lo aturde (y le baja más estamina con esquiva perfecta).
  */
 final class Swordsman extends Enemy {
+
+    /** Carpeta de sus animaciones. */
+    private static final String FOLDER = "espadachin";
 
     private static final double WIDTH = 44;
     private static final double HEIGHT = 70;
@@ -60,10 +63,21 @@ final class Swordsman extends Enemy {
     /** Fracción de su estamina máxima que pierde si el dash del jugador es una esquiva perfecta contra el suyo. */
     private static final double PERFECT_CLASH_STAMINA = 0.25;
 
-    private static final Color BODY = new Color(80, 125, 175);
-    private static final Color WINDUP = new Color(255, 150, 40);
-    private static final Color DASH_WARNING = new Color(150, 245, 255);
-    private static final Color SWORD = new Color(215, 220, 230);
+    private static final Animation IDLE = load("quieto");
+    private static final Animation WALK = load("andar");
+    /** Cada tajo del combo tiene su aviso y su golpe: hacia abajo, hacia arriba y estocada. */
+    private static final Animation[] RAISE_SWORD = { load("aviso1"), load("aviso2"), load("aviso3") };
+    private static final Animation[] SLASHES = { load("tajo1"), load("tajo2"), load("tajo3") };
+    private static final Animation RECOVERING = load("recuperar");
+    private static final Animation DASH_READY = load("aviso_dash");
+    private static final Animation DASHING = load("dash");
+    private static final Animation PARRY = load("parry");
+    /** Píxeles que recorre en una vuelta completa de la animación de andar. */
+    private static final double WALK_CYCLE = 72;
+    /** Segundos que se ve el gesto de su parry. */
+    private static final double PARRY_POSE_TIME = 0.2;
+    /** Cuerpo iluminado antes del dash. */
+    private static final Color DASH_WARNING_TINT = new Color(90, 235, 255, 210);
 
     private enum Phase { CHASE, WINDUP, SLASH, RECOVER, DASH_WARNING, DASH }
 
@@ -80,7 +94,7 @@ final class Swordsman extends Enemy {
     private int dashDirection;
 
     Swordsman(double x, double feetY, SoundPlayer sounds) {
-        super(x, feetY, WIDTH, HEIGHT, Size.MEDIUM, MAX_HEALTH, STAMINA_WEAKNESS, sounds);
+        super(x, feetY, WIDTH, HEIGHT, Size.MEDIUM, MAX_HEALTH, STAMINA_WEAKNESS, FOLDER, sounds);
     }
 
     @Override
@@ -111,8 +125,7 @@ final class Swordsman extends Enemy {
                 }
             }
             case WINDUP -> {
-                double windup = comboHits == 0 ? WINDUP_TIME : COMBO_WINDUP_TIME;
-                if (phaseTime >= windup) {
+                if (phaseTime >= windupTime()) {
                     swingResolved = false;
                     setPhase(Phase.SLASH);
                 }
@@ -256,44 +269,36 @@ final class Swordsman extends Enemy {
         stagger(0); // Aturde 0,25 s y corta el dash (cancelAttack).
     }
 
+    private double windupTime() {
+        return comboHits == 0 ? WINDUP_TIME : COMBO_WINDUP_TIME;
+    }
+
     @Override
-    protected void renderBody(Graphics2D g, Color tint) {
-        boolean blink = phase == Phase.WINDUP && (int) (phaseTime * 14) % 2 == 0;
-        // Iluminado fijo antes del dash, para no confundirlo con el parpadeo naranja del tajo.
-        boolean glow = phase == Phase.DASH_WARNING;
-        g.setColor(tint != null ? tint : glow ? DASH_WARNING : blink ? WINDUP : BODY);
-        g.fillRect((int) x, (int) y, (int) width, (int) height);
-        if (glow) {
-            g.setColor(Color.WHITE);
-            g.drawRect((int) x - 3, (int) y - 3, (int) width + 6, (int) height + 6);
+    protected BufferedImage currentFrame() {
+        if (parryCooldown > PARRY_COOLDOWN - PARRY_POSE_TIME && !isAttacking()) {
+            return PARRY.during(0); // Acaba de parar un golpe.
         }
+        return switch (phase) {
+            case CHASE -> walkSpeed == 0 ? IDLE.loop(age, 5) : WALK.travel(x * facing, WALK_CYCLE);
+            case WINDUP -> RAISE_SWORD[comboHits].during(phaseTime / windupTime());
+            case SLASH -> SLASHES[comboHits].during(phaseTime / SLASH_TIME);
+            case RECOVER -> RECOVERING.during(phaseTime / RECOVER_TIME);
+            case DASH_WARNING -> DASH_READY.during(phaseTime / DASH_WARNING_TIME);
+            case DASH -> DASHING.during(phaseTime / DASH_TIME);
+        };
+    }
 
-        g.setColor(Color.BLACK);
-        int eyeX = (int) (facing > 0 ? x + width - 14 : x + 6);
-        g.fillRect(eyeX, (int) y + 12, 8, 8);
-
-        // Espada: arriba al preparar, extendida al tajar, baja el resto del tiempo.
-        int handX = (int) (facing > 0 ? x + width - 4 : x + 4);
-        int handY = (int) (y + height * 0.45);
-        int tipX;
-        int tipY;
-        switch (phase) {
-            case WINDUP -> {
-                tipX = handX + facing * 16;
-                tipY = handY - (int) (SWORD_REACH * 0.75);
-            }
-            case SLASH, DASH -> {
-                tipX = handX + facing * (int) SWORD_REACH;
-                tipY = handY;
-            }
-            default -> {
-                tipX = handX + facing * 30;
-                tipY = handY + (int) (SWORD_REACH * 0.55);
-            }
+    /** Parpadeo naranja antes de un tajo; iluminado fijo antes del dash, para no confundirlos. */
+    @Override
+    protected Color warningTint() {
+        if (phase == Phase.DASH_WARNING) {
+            return DASH_WARNING_TINT;
         }
-        g.setColor(SWORD);
-        g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawLine(handX, handY, tipX, tipY);
+        return phase == Phase.WINDUP && (int) (phaseTime * 14) % 2 == 0 ? WINDUP_TINT : null;
+    }
+
+    private static Animation load(String name) {
+        return Animation.load(FOLDER + "/" + name);
     }
 
     private void setPhase(Phase next) {
