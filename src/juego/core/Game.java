@@ -183,7 +183,8 @@ public final class Game implements Runnable {
             return;
         }
         tryJoinSecondPlayer();
-        world.update(input, SECONDS_PER_UPDATE);
+        // En coop, el mando del jugador 2 deja de contar para el 1.
+        world.update(world.hasSecondPlayer() ? input.firstPlayerInput() : input, SECONDS_PER_UPDATE);
         if (world.allPlayersDead()) {
             enterGameOver();
         }

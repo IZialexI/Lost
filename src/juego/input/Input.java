@@ -61,13 +61,13 @@ public class Input implements PlayerInput {
     /** ¿Se mantiene la acción? Útil para acciones continuas, como andar. */
     @Override
     public boolean isDown(Action action) {
-        return keyboard.isDown(action.getKey()) || gamepads.isDown(action.getButton());
+        return keyboard.isDown(action.getKey()) || gamepads.isDown(action.getButton(), null);
     }
 
     /** ¿Se ha hecho la acción justo en este paso? Útil para acciones únicas, como saltar. */
     @Override
     public boolean wasPressed(Action action) {
-        return keyboard.wasPressed(action.getKey()) || gamepads.wasPressed(action.getButton());
+        return keyboard.wasPressed(action.getKey()) || gamepads.wasPressed(action.getButton(), null);
     }
 
     /**
@@ -77,13 +77,13 @@ public class Input implements PlayerInput {
      */
     @Override
     public double moveX() {
-        return axis(Action.MOVE_LEFT, Action.MOVE_RIGHT, gamepads.stickX());
+        return axis(Action.MOVE_LEFT, Action.MOVE_RIGHT, gamepads.stickX(null));
     }
 
     /** Dirección vertical de movimiento, de -1 (arriba) a 1 (abajo). */
     @Override
     public double moveY() {
-        return axis(Action.MOVE_UP, Action.MOVE_DOWN, gamepads.stickY());
+        return axis(Action.MOVE_UP, Action.MOVE_DOWN, gamepads.stickY(null));
     }
 
     /** Dispositivo usado por última vez; decide qué glifos se muestran. */
@@ -112,6 +112,15 @@ public class Input implements PlayerInput {
             secondPlayer = new GamepadInput(secondPlayerPad);
         }
         return secondPlayer;
+    }
+
+    /**
+     * La entrada del jugador 1 mientras hay un jugador 2 en la partida: todo
+     * menos el mando del 2. Los menús y la pausa siguen usando esta clase
+     * entera, para que respondan a cualquiera de los dos.
+     */
+    public PlayerInput firstPlayerInput() {
+        return new FirstPlayerInput(keyboard, gamepads, secondPlayerPad);
     }
 
     /**

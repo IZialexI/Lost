@@ -112,18 +112,22 @@ final class Gamepads {
         return !connected.isEmpty();
     }
 
-    boolean isDown(Button button) {
+    /**
+     * ¿Se mantiene el botón en algún mando? Como en las demás consultas, el
+     * mando {@code excluded} no cuenta; {@code null} para mirarlos todos.
+     */
+    boolean isDown(Button button, Gamepad excluded) {
         for (Gamepad gamepad : connected.values()) {
-            if (gamepad.isDown(button)) {
+            if (gamepad != excluded && gamepad.isDown(button)) {
                 return true;
             }
         }
         return false;
     }
 
-    boolean wasPressed(Button button) {
+    boolean wasPressed(Button button, Gamepad excluded) {
         for (Gamepad gamepad : connected.values()) {
-            if (gamepad.wasPressed(button)) {
+            if (gamepad != excluded && gamepad.wasPressed(button)) {
                 return true;
             }
         }
@@ -131,14 +135,14 @@ final class Gamepads {
     }
 
     /** Stick izquierdo en X (de -1 a 1) del primer mando que lo esté moviendo. */
-    double stickX() {
-        Gamepad gamepad = movingStick();
+    double stickX(Gamepad excluded) {
+        Gamepad gamepad = movingStick(excluded);
         return gamepad == null ? 0 : gamepad.getStickX();
     }
 
     /** Stick izquierdo en Y (de -1 a 1, positivo abajo) del primer mando que lo esté moviendo. */
-    double stickY() {
-        Gamepad gamepad = movingStick();
+    double stickY(Gamepad excluded) {
+        Gamepad gamepad = movingStick(excluded);
         return gamepad == null ? 0 : gamepad.getStickY();
     }
 
@@ -146,9 +150,9 @@ final class Gamepads {
      * Mando cuyo stick se está moviendo. Se toman X e Y del mismo mando:
      * mezclar ejes de mandos distintos daría direcciones sin sentido.
      */
-    private Gamepad movingStick() {
+    private Gamepad movingStick(Gamepad excluded) {
         for (Gamepad gamepad : connected.values()) {
-            if (gamepad.isStickMoved()) {
+            if (gamepad != excluded && gamepad.isStickMoved()) {
                 return gamepad;
             }
         }
