@@ -14,7 +14,14 @@ public enum Sound {
     /** Choque de espadas: cualquier parry, lo haga quien lo haga. */
     PARRY("parry", 3, 0.75, true),
     DASH("dash", 3, 0.7, true),
-    SHOT("disparo", 3, 0.6, true),
+    /**
+     * La katana cortando el aire: cada ataque del jugador, acierte o no (si
+     * acierta suena además el golpe). Corto y agudo, para no confundirse con
+     * el dash, y bajo: suena muchísimo y no debe tapar los golpes.
+     */
+    SWING("aire", 3, 0.4, true),
+    /** Pistola: estallido seco con cuerpo y cola corta. Más fuerte que el resto: es el aviso de peligro. */
+    SHOT("disparo", 3, 0.85, true),
     /** El tiempo se frena y vuelve a la normalidad: estos dos marcan el cambio, así que no se frenan. */
     TIME_SLOWS("lento", 1, 0.8, false),
     TIME_RESUMES("normal", 1, 0.8, false);

@@ -125,8 +125,14 @@ final class Player extends Entity {
     private static final double COMBO_CHAIN_MIN = 0.24;
     /** ...y duran más que el primero, que sigue en {@link #ATTACK_TIME}. */
     private static final double COMBO_ATTACK_TIME = 0.38;
-    /** Lado de la zona de golpe, que sale pegada al cuerpo hacia donde se ataca. */
-    private static final double ATTACK_SIZE = 64;
+    /**
+     * Zona de golpe de la katana, pegada al cuerpo hacia donde se ataca: tan
+     * larga como esto en la dirección del golpe (un 35 % más que los 64 px
+     * de antes de la katana)...
+     */
+    private static final double ATTACK_REACH = 86;
+    /** ...y así de ancha de lado. */
+    private static final double ATTACK_THICKNESS = 64;
     private static final double ATTACK_DAMAGE = 1;
     private static final double ATTACK_STAMINA_LOSS = 10;
     /**
@@ -635,7 +641,7 @@ final class Player extends Entity {
     /** Zona de golpe del ataque normal en este paso, o {@code null} si no está golpeando. */
     Rectangle2D.Double attackHitbox() {
         return state == State.ATTACK && stateTime >= HIT_START && stateTime <= HIT_END
-                ? hitboxToward(ATTACK_SIZE) : null;
+                ? attackZone() : null;
     }
 
     /** Daño del golpe normal en curso, según el paso del combo (×1, ×1,25 o ×1,5). */
@@ -1055,6 +1061,7 @@ final class Player extends Entity {
         }
         aimAttack(moveX, moveY);
         hitThisAttack.clear();
+        sounds.play(Sound.SWING); // Siempre, acierte o no: si da, suena además el golpe.
         setState(State.ATTACK);
     }
 
@@ -1112,15 +1119,22 @@ final class Player extends Entity {
     }
 
     /**
-     * Zona de golpe cuadrada, pegada al cuerpo en la dirección del ataque.
-     * Su centro se aleja del centro del cuerpo lo que mide el cuerpo hasta su
-     * borde en esa dirección, más medio golpe.
+     * Zona de golpe de la katana, pegada al cuerpo en la dirección del ataque:
+     * larga ({@link #ATTACK_REACH}) hacia donde se golpea y más estrecha
+     * ({@link #ATTACK_THICKNESS}) de lado. En diagonal, cada lado mezcla las
+     * dos medidas según lo inclinado que vaya. Su centro se aleja del centro
+     * del cuerpo lo que mide el cuerpo hasta su borde en esa dirección, más
+     * medio alcance.
      */
-    private Rectangle2D.Double hitboxToward(double size) {
-        double reach = Math.abs(attackDirX) * width / 2 + Math.abs(attackDirY) * height / 2 + size / 2;
+    private Rectangle2D.Double attackZone() {
+        double ax = Math.abs(attackDirX);
+        double ay = Math.abs(attackDirY);
+        double zoneWidth = ATTACK_THICKNESS + (ATTACK_REACH - ATTACK_THICKNESS) * ax;
+        double zoneHeight = ATTACK_THICKNESS + (ATTACK_REACH - ATTACK_THICKNESS) * ay;
+        double reach = ax * width / 2 + ay * height / 2 + ATTACK_REACH / 2;
         double centerX = centerX() + attackDirX * reach;
         double centerY = centerY() + attackDirY * reach;
-        return new Rectangle2D.Double(centerX - size / 2, centerY - size / 2, size, size);
+        return new Rectangle2D.Double(centerX - zoneWidth / 2, centerY - zoneHeight / 2, zoneWidth, zoneHeight);
     }
 
     /**

@@ -9,8 +9,13 @@ comprobada en la página de cada una el 16/12/2026. Aquí van ya recortadas y me
 | `muerte1-3` | Como el golpe, con dos capas de carne, cola más larga y un golpe grave sintetizado |
 | `parry1-3` | Choque (*20 Sword Sound Effects*) con un golpe grave debajo (*37 hits/punches*) |
 | `dash1-3` | Silbido (*Swish - bamboo stick weapon swhoshes*) y aire sintetizado |
-| `disparo1-3` | Dos pistolas reales (*Gunshots*, de kurt, y *Gunshot Sounds*, de Tabasco) y un golpe grave sintetizado |
+| `disparo1-3` | Estallido de dos pistolas .22 reales (*Gunshots*, de kurt), sin los agudos que siseaban; cuerpo grave, explosión y cola de sala sintetizados |
+| `aire1-3` | El pico de un silbido de espada (*20 Sword Sound Effects*), acelerado y sin graves, con un brillo de hoja sintetizado |
 | `lento`, `normal` | Sintetizados: un tono y aire que caen (el tiempo se frena) o suben (vuelve) |
 
 Páginas en `https://opengameart.org/content/`: `20-sword-sound-effects-attacks-and-clashes`,
-`8-wet-squish-slurp-impacts`, `37-hitspunches`, `swish-bamboo-stick-weapon-swhoshes`, `gunshots`, `gunshot-sounds`.
+`8-wet-squish-slurp-impacts`, `37-hitspunches`, `swish-bamboo-stick-weapon-swhoshes`, `gunshots`.
+
+Desde el 17/12/2026 ya no se usa *Gunshot Sounds* (`gunshot-sounds`): la descarga trae un
+`creativecommons.txt` que dice CC-BY 3.0 (Vincent Sevedge), no CC0. Si se vuelve a usar, hay que
+comprobar la licencia y acreditarlo.

@@ -2,7 +2,6 @@ package juego.world;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 /**
  * Temblor de pantalla. Cualquiera que tenga el {@link World} lo pide con
@@ -52,19 +51,13 @@ public final class ScreenShake {
         }
     }
 
+    /** Desfase entre los dos ejes: así no se mueve en diagonal recta. */
+    private static final double PHASE_Y = 1.3;
+
     private final List<Shake> shakes = new ArrayList<>();
-    /** Fases al azar: cada partida tiembla un poco distinto, sin dejar de ser continuo. */
-    private final double phaseX;
-    private final double phaseY;
     private double clock;
     private double offsetX;
     private double offsetY;
-
-    ScreenShake() {
-        Random random = new Random();
-        phaseX = random.nextDouble() * Math.PI * 2;
-        phaseY = random.nextDouble() * Math.PI * 2;
-    }
 
     /**
      * Hace temblar la pantalla.
@@ -88,8 +81,8 @@ public final class ScreenShake {
         }
         shakes.removeIf(shake -> shake.age >= shake.duration);
         strength = Math.min(strength, MAX_OFFSET);
-        offsetX = strength * wave(FREQUENCY_X, phaseX);
-        offsetY = strength * wave(FREQUENCY_Y, phaseY);
+        offsetX = strength * wave(FREQUENCY_X, 0);
+        offsetY = strength * wave(FREQUENCY_Y, PHASE_Y);
     }
 
     /** Oscilación entre -1 y 1: un seno principal y otro más rápido que la desordena un poco. */

@@ -56,8 +56,10 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
     No quita vida; quita 15 de estamina, y si el enemigo ya está roto solo lo
     empuja más lejos. **Tiene 5 s de recarga** (icono debajo de la barra de
     poder mientras se recupera).
-- **Ataque** (0,3 s) **en cualquier dirección**. Sus primeros 0,10 s son la
-  ventana de **parry**: si llega un golpe o una bala, no hace daño. Al dar,
+- **Ataque con katana** (0,3 s) **en cualquier dirección**. La zona de golpe sale pegada al cuerpo:
+  **86 px de largo** hacia donde se golpea (un 35 % más que los 64 de antes de la katana) y 64 de
+  ancho; en diagonal mezcla las dos medidas. Con el impulsillo, de frente llega a unos 112 px del
+  cuerpo. Sus primeros 0,10 s son la ventana de **parry**: si llega un golpe o una bala, no hace daño. Al dar,
   empuja un poco al jugador hacia donde ataca (impulsillo, mucho menor que el
   dash especial).
   - **Combo de 3 golpes**, más pausado: encadenando atacar (a partir de
@@ -352,7 +354,8 @@ se sustituyen los PNG. **No hay que tocar código.**
 | `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado` |
 
 - `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
-  direcciones. El lado de 96 del jugador deja sitio para un arma, aún sin decidir.
+  direcciones. Mide 88 px de arte y se pinta centrada en la zona de golpe: su arco sale de cerca del
+  hombro y la punta llega al borde de fuera de los 86 px de alcance. El lado de 96 del jugador deja sitio para un arma, aún sin decidir.
 - **Tintes**: el estado se avisa echando un color por encima del dibujo: azul en el dash, dorado
   en la carga y el especial, verde al curarse, gris con el ataque bloqueado o abatido, rojo en el
   enemigo que recibe un golpe y naranja (o cian, en el dash del espadachín) en los avisos.
@@ -365,7 +368,8 @@ se sustituyen los PNG. **No hay que tocar código.**
 | `KILL`: golpe más fuerte y sangriento | El golpe que mata a un enemigo, en lugar del normal |
 | `PARRY`: choque de espadas | Cualquier parry: del jugador, del espadachín y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
 | `DASH` | Dash, deslizamiento, dash especial y dash del espadachín. En los menús, cambiar de opción |
-| `SHOT` | Cada bala del tirador |
+| `SWING`: katana cortando el aire | Cada ataque del jugador, acierte o no (si acierta, suena además el golpe). Corto (0,16 s) y agudo, distinto del dash; más bajo que el golpe |
+| `SHOT`: pistola | Cada bala del tirador. Estallido seco con cuerpo grave y cola corta; el más fuerte de todos, porque avisa de peligro |
 | `TIME_SLOWS` / `TIME_RESUMES` | El tiempo se frena / vuelve a la normalidad |
 
 - El salto no suena. El especial suena a dash y, si da a alguien, además a golpe.
@@ -476,3 +480,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`juego.sprite`, `res/sprites`).
 - 16/12/2026 — Pantalla completa (`F11` o Opciones), y más rápidos al correr el jugador (420 → 540 px/s) y el espadachín (200 → 280 px/s).
 - 17/12/2026 — Fase 1 (tanda ninja): temblor de pantalla reutilizable (`ScreenShake.shake(fuerza, duración)`, se suman con tope de 12 px, decae suave, en tiempo real); tiembla al acertar cualquier golpe (más si es el último del combo, mata o da al jugador) y con la onda expansiva. El HUD no tiembla.
+- 17/12/2026 — Fase 2 (tanda ninja): el jugador lleva katana: zona de golpe de 86 px de largo (antes 64) y estela del tajo al mismo alcance; sonido de corte al aire (`SWING`, `aire1-3`) en cada ataque; disparos rehechos para sonar a pistola (estallido seco con cuerpo grave, sin el siseo que los confundía con el dash) y más fuertes, sin saturar el mezclador.
