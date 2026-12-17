@@ -394,7 +394,7 @@ se sustituyen los PNG. **No hay que tocar código.**
 | `PARRY`: choque de espadas | Cualquier parry: del jugador, del espadachín y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
 | `DASH` | Dash, deslizamiento, dash especial y dash del espadachín. En los menús, cambiar de opción |
 | `SWING`: katana cortando el aire | Cada ataque del jugador, acierte o no (si acierta, suena además el golpe). Corto (0,16 s) y agudo, distinto del dash; más bajo que el golpe |
-| `SHOT`: pistola | Cada bala del tirador. Estallido seco con cuerpo grave y cola corta; el más fuerte de todos, porque avisa de peligro |
+| `SHOT`: pistola | Cada bala del tirador. Chasquido seco y agudo (la energía, entre 500 Hz y 4 kHz; casi nada bajo 150), poco cuerpo y una cola corta de eco (~0,12 s); el más fuerte de todos, porque avisa de peligro |
 | `TIME_SLOWS` / `TIME_RESUMES` | El tiempo se frena / vuelve a la normalidad |
 
 - El salto no suena. El especial suena a dash y, si da a alguien, además a golpe.
@@ -507,3 +507,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 17/12/2026 — Fase 1 (tanda ninja): temblor de pantalla reutilizable (`ScreenShake.shake(fuerza, duración)`, se suman con tope de 12 px, decae suave, en tiempo real); tiembla al acertar cualquier golpe (más si es el último del combo, mata o da al jugador) y con la onda expansiva. El HUD no tiembla.
 - 17/12/2026 — Fase 2 (tanda ninja): el jugador lleva katana: zona de golpe de 86 px de largo (antes 64) y estela del tajo al mismo alcance; sonido de corte al aire (`SWING`, `aire1-3`) en cada ataque; disparos rehechos para sonar a pistola (estallido seco con cuerpo grave, sin el siseo que los confundía con el dash) y más fuertes, sin saturar el mezclador.
 - 17/12/2026 — Fase 3 (tanda ninja): el protagonista es un ninja con katana siempre en la mano y todas sus animaciones se rehacen más dinámicas (anticipación, seguimiento, cintas en la nuca, más fotogramas); correr por la pared como Spider-Man, agazapado al pegarse y frenando al bajar; andar hacia atrás 0,2 s antes de girarse (`BACKPEDAL_TIME`), voltereta hacia atrás al saltar retrocediendo y pirueta al hacer dash hacia la espalda, sin cambiar la física; enemigos con más preparación e impacto en sus golpes.
+- 17/12/2026 — Tanda ninja 2, punto 1: disparos rehechos otra vez: sonaban a tambor por el grave sintetizado; ahora son un chasquido seco en medios-altos con poco cuerpo, clic mecánico leve y cola corta de eco, igual de fuertes y sin saturar.

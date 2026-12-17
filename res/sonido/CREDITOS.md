@@ -9,7 +9,7 @@ comprobada en la página de cada una el 16/12/2026. Aquí van ya recortadas y me
 | `muerte1-3` | Como el golpe, con dos capas de carne, cola más larga y un golpe grave sintetizado |
 | `parry1-3` | Choque (*20 Sword Sound Effects*) con un golpe grave debajo (*37 hits/punches*) |
 | `dash1-3` | Silbido (*Swish - bamboo stick weapon swhoshes*) y aire sintetizado |
-| `disparo1-3` | Estallido de dos pistolas .22 reales (*Gunshots*, de kurt), sin los agudos que siseaban; cuerpo grave, explosión y cola de sala sintetizados |
+| `disparo1-3` | Chasquido de dos pistolas .22 reales (*Gunshots*, de kurt), sin graves; un poco de cuerpo de la misma grabación, frente del transitorio, clic metálico leve y cola de eco corta sintetizados |
 | `aire1-3` | El pico de un silbido de espada (*20 Sword Sound Effects*), acelerado y sin graves, con un brillo de hoja sintetizado |
 | `lento`, `normal` | Sintetizados: un tono y aire que caen (el tiempo se frena) o suben (vuelve) |
 
