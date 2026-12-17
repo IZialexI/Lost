@@ -300,6 +300,32 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   multiplica por un factor que sale de su área (`pushScale`): cuanto más
   grande, menos volará.
 
+### Temblor de pantalla (`world/ScreenShake`)
+- **Cuándo**: cada vez que **cualquiera acierta un golpe** (el jugador a un enemigo, un enemigo o una
+  bala al jugador, el rebote, estrellar a un lanzado...). Sutil, en píxeles de pantalla (1280×720):
+
+  | Golpe | Fuerza | Duración |
+  |---|---|---|
+  | Normal del jugador (también bala devuelta, choque de lanzados) | 2,5 px | 0,12 s |
+  | Último del combo, o enemigo lanzado que se estrella | 4,5 px | 0,18 s |
+  | Golpe que mata a un enemigo | 6 px | 0,22 s |
+  | Al jugador | 7 px | 0,22 s |
+  | Al jugador, y cae | 10 px | 0,35 s |
+  | Onda expansiva (golpea el suelo aunque no pille a nadie) | 4 px | 0,2 s |
+- **Para usarlo en más sitios**: `world.screenShake().shake(fuerza, duración)` desde cualquier cosa
+  que tenga el `World`. No hay que limpiar nada: se apaga solo.
+- **Varios a la vez se suman**, con un tope de **12 px**: tres golpes seguidos tiemblan más que uno,
+  pero nunca marean. Cada uno decae con el cuadrado del tiempo que le queda (fuerte al principio y se
+  apaga sin cortes). La oscilación es continua (senos de 31 y 23 Hz por eje), no saltos al azar.
+- **Tiempo real**: no se frena con la cámara lenta (al 20 %, un temblor de 0,15 s duraría 0,75 s). En
+  la pausa se queda quieto, porque el mundo no se actualiza.
+- Solo mueve el **dibujo** del mundo (escenario, personajes, balas, ondas, textos flotantes): ni la
+  lógica ni las cajas de choque. **El HUD, el tinte de la cámara lenta y los menús no tiemblan.** Lo que
+  toca el borde de la pantalla (suelo, paredes) se pinta un poco más largo para no dejar hueco.
+- Cómo se entera: quien recibe un golpe lo apunta (`Entity.struck`, con `Impact` ligero, fuerte o
+  fatal) y `World` lo recoge una vez por paso (`consumeImpact`), como la caída o la onda. Así cualquier
+  forma nueva de herir tiembla sin acordarse de ello.
+
 Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
 
@@ -449,3 +475,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 16/12/2026 — El jugador abatido revive con media vida.
 - 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`juego.sprite`, `res/sprites`).
 - 16/12/2026 — Pantalla completa (`F11` o Opciones), y más rápidos al correr el jugador (420 → 540 px/s) y el espadachín (200 → 280 px/s).
+- 17/12/2026 — Fase 1 (tanda ninja): temblor de pantalla reutilizable (`ScreenShake.shake(fuerza, duración)`, se suman con tope de 12 px, decae suave, en tiempo real); tiembla al acertar cualquier golpe (más si es el último del combo, mata o da al jugador) y con la onda expansiva. El HUD no tiembla.

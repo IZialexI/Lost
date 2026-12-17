@@ -596,6 +596,7 @@ final class Player extends Entity {
             endSlide();
         }
         justFell = health <= 0;
+        struck(justFell ? Impact.FATAL : Impact.HEAVY);
         setState(justFell ? State.DEAD : State.NORMAL);
         vx = (centerX() >= fromX ? 1 : -1) * KNOCKBACK_X * push;
         vy = -KNOCKBACK_Y;

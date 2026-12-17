@@ -59,6 +59,23 @@ public final class World {
 
     private static final double SHOCKWAVE_VISUAL_TIME = 0.3;
 
+    // Temblor de pantalla por golpe acertado: fuerza (px de pantalla) y duración (s reales).
+    // Sutil: los golpes normales apenas se notan y lo que pesa (último del combo,
+    // muerte, recibir un golpe) algo más. Varios en el mismo paso se suman con tope.
+    private static final double SHAKE_HIT = 2.5;
+    private static final double SHAKE_HIT_TIME = 0.12;
+    private static final double SHAKE_HEAVY = 4.5;
+    private static final double SHAKE_HEAVY_TIME = 0.18;
+    private static final double SHAKE_KILL = 6;
+    private static final double SHAKE_KILL_TIME = 0.22;
+    private static final double SHAKE_PLAYER_HIT = 7;
+    private static final double SHAKE_PLAYER_HIT_TIME = 0.22;
+    private static final double SHAKE_PLAYER_DOWN = 10;
+    private static final double SHAKE_PLAYER_DOWN_TIME = 0.35;
+    /** La onda expansiva golpea el suelo: tiembla aunque no pille a nadie. */
+    private static final double SHAKE_SHOCKWAVE = 4;
+    private static final double SHAKE_SHOCKWAVE_TIME = 0.2;
+
     /** Grosor de las paredes laterales, ya dentro de la pantalla. */
     private static final double WALL_THICKNESS = 40;
     /** Grosor del techo invisible; da igual mientras no se pueda atravesar de un paso. */
@@ -106,6 +123,7 @@ public final class World {
      * llega en cada {@link #update}; la del 2 se liga a su mando al entrar.
      */
     private final List<PlayerInput> inputs = new ArrayList<>();
+    private final ScreenShake screenShake = new ScreenShake();
     /** Hay jugador 2: los enemigos nacen reforzados (y ya lo estaban los vivos). */
     private boolean coop;
 
@@ -178,6 +196,8 @@ public final class World {
         resolvePiercing();
         resolveThrownEnemies();
         pushPlayerOutOfEnemies();
+        resolveImpacts();
+        screenShake.update(realDt);
 
         enemies.removeIf(enemy -> !enemy.isAlive());
         bullets.removeIf(bullet -> !bullet.isAlive());
@@ -202,12 +222,43 @@ public final class World {
         return Math.max(0, 1 - deathTime / DEATH_TIME);
     }
 
+    /** El temblor de pantalla: cualquiera que tenga el mundo puede pedir uno. */
+    public ScreenShake screenShake() {
+        return screenShake;
+    }
+
     public void render(Graphics2D g, DeviceType device) {
         g.setColor(BACKGROUND);
         g.fillRect(0, 0, width, height);
+
+        // El mundo se pinta desplazado por el temblor; el HUD, más abajo, no.
+        Graphics2D scene = (Graphics2D) g.create();
+        scene.translate(screenShake.offsetX(), screenShake.offsetY());
+        renderScene(scene);
+        scene.dispose();
+
+        if (anyCounterWindow()) {
+            g.setColor(COUNTER_TINT);
+            g.fillRect(0, 0, width, height);
+        }
+        renderHud(g, device);
+        renderDowned(g);
+    }
+
+    /** Todo lo que está en el mundo: escenario, personajes, balas, ondas y textos flotantes. */
+    private void renderScene(Graphics2D g) {
         g.setColor(SOLID);
+        int margin = (int) Math.ceil(ScreenShake.MAX_OFFSET);
         for (Rectangle2D.Double solid : solids) {
-            g.fillRect((int) solid.x, (int) solid.y, (int) solid.width, (int) solid.height);
+            if (!isOnScreen(solid)) {
+                continue; // El techo invisible: al temblar asomaría por arriba.
+            }
+            // Lo que toca el borde de la pantalla se alarga por fuera: al temblar no se ve el hueco.
+            int left = solid.x <= 0 ? -margin : (int) solid.x;
+            int top = solid.y <= 0 ? -margin : (int) solid.y;
+            int right = solid.x + solid.width >= width ? width + margin : (int) (solid.x + solid.width);
+            int bottom = solid.y + solid.height >= height ? height + margin : (int) (solid.y + solid.height);
+            g.fillRect(left, top, right - left, bottom - top);
         }
 
         // Cada uno dibuja sobre su propia copia del contexto: así el grosor
@@ -225,15 +276,8 @@ public final class World {
             player.render(copy);
             copy.dispose();
         }
-
         renderShockwave(g);
-        if (anyCounterWindow()) {
-            g.setColor(COUNTER_TINT);
-            g.fillRect(0, 0, width, height);
-        }
         renderPopups(g);
-        renderHud(g, device);
-        renderDowned(g);
     }
 
     List<Rectangle2D.Double> getSolids() {
@@ -431,6 +475,7 @@ public final class World {
             shockwaveY = player.y + player.height;
             shockwaveAt = clock;
             lastShockwave = wave;
+            screenShake.shake(SHAKE_SHOCKWAVE, SHAKE_SHOCKWAVE_TIME);
 
             Rectangle2D.Double area = new Rectangle2D.Double(
                     shockwaveX - wave.width / 2, shockwaveY - Shockwave.HEIGHT, wave.width, Shockwave.HEIGHT);
@@ -459,6 +504,31 @@ public final class World {
                     enemy.takeHit(player.pierceDamage(), player.pierceStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
                     announceBreak(enemy, wasBroken);
                 }
+            }
+        }
+    }
+
+    /**
+     * Recoge los golpes que se han llevado jugadores y enemigos en este paso
+     * y hace temblar la pantalla según lo fuertes que han sido. Va antes de
+     * quitar a los muertos, para no perderse el golpe que los mata.
+     */
+    private void resolveImpacts() {
+        for (Player player : players) {
+            switch (player.consumeImpact()) {
+                case NONE, LIGHT -> {
+                }
+                case HEAVY -> screenShake.shake(SHAKE_PLAYER_HIT, SHAKE_PLAYER_HIT_TIME);
+                case FATAL -> screenShake.shake(SHAKE_PLAYER_DOWN, SHAKE_PLAYER_DOWN_TIME);
+            }
+        }
+        for (Enemy enemy : enemies) {
+            switch (enemy.consumeImpact()) {
+                case NONE -> {
+                }
+                case LIGHT -> screenShake.shake(SHAKE_HIT, SHAKE_HIT_TIME);
+                case HEAVY -> screenShake.shake(SHAKE_HEAVY, SHAKE_HEAVY_TIME);
+                case FATAL -> screenShake.shake(SHAKE_KILL, SHAKE_KILL_TIME);
             }
         }
     }

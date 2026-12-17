@@ -262,7 +262,7 @@ abstract class Enemy extends Entity {
      * Los golpes dados tras una esquiva perfecta empujan más.
      */
     void takeHit(double damage, double staminaLoss, int direction, double pushMultiplier) {
-        absorb(damage, staminaLoss);
+        absorb(damage, staminaLoss, false);
         if (!isAttacking()) {
             knockBack(direction, HIT_KNOCKBACK * pushMultiplier);
         }
@@ -282,7 +282,7 @@ abstract class Enemy extends Entity {
     void takeFinisher(double damage, double staminaLoss, int direction, double pushMultiplier) {
         switch (size) {
             case SMALL -> {
-                absorb(damage, staminaLoss);
+                absorb(damage, staminaLoss, true);
                 breakStamina();
                 finisherPush(direction, FINISHER_FAR_PUSH * pushMultiplier);
             }
@@ -290,11 +290,11 @@ abstract class Enemy extends Entity {
                 if (isAttacking()) {
                     cancelAttack();
                 }
-                absorb(damage, staminaLoss * FINISHER_MEDIUM_STAMINA);
+                absorb(damage, staminaLoss * FINISHER_MEDIUM_STAMINA, true);
                 finisherPush(direction, FINISHER_PUSH * pushMultiplier);
             }
             case LARGE -> {
-                absorb(damage * FINISHER_LARGE_DAMAGE, staminaLoss * FINISHER_LARGE_DAMAGE);
+                absorb(damage * FINISHER_LARGE_DAMAGE, staminaLoss * FINISHER_LARGE_DAMAGE, true);
                 if (broken) {
                     finisherPush(direction, FINISHER_PUSH * pushMultiplier);
                 }
@@ -302,8 +302,12 @@ abstract class Enemy extends Entity {
         }
     }
 
-    /** Reparte un golpe entre vida y estamina: con estamina, escudo; roto, el doble de daño. */
-    private void absorb(double damage, double staminaLoss) {
+    /**
+     * Reparte un golpe entre vida y estamina: con estamina, escudo; roto, el doble de daño.
+     *
+     * @param heavy es el último golpe del combo o se ha estrellado: la pantalla tiembla más.
+     */
+    private void absorb(double damage, double staminaLoss, boolean heavy) {
         if (broken) {
             health -= damage * BROKEN_DAMAGE_MULTIPLIER;
         } else {
@@ -312,6 +316,7 @@ abstract class Enemy extends Entity {
         }
         // Todo lo que le quita vida pasa por aquí: también el golpe que lo mata.
         sounds.play(isAlive() ? Sound.HIT : Sound.KILL);
+        struck(!isAlive() ? Impact.FATAL : heavy ? Impact.HEAVY : Impact.LIGHT);
         hurtFlash = HURT_FLASH_TIME;
     }
 
@@ -467,7 +472,7 @@ abstract class Enemy extends Entity {
     private void land() {
         thrown = false;
         vx = 0;
-        takeHit(THROW_IMPACT_DAMAGE, THROW_IMPACT_STAMINA_LOSS, 0);
+        absorb(THROW_IMPACT_DAMAGE, THROW_IMPACT_STAMINA_LOSS, true); // Sin empujón: ya se ha parado.
         stun = Math.max(stun, THROW_LANDING_STUN);
     }
 }

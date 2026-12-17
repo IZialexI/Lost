@@ -12,6 +12,13 @@ import juego.audio.SoundPlayer;
  */
 abstract class Entity {
 
+    /**
+     * Lo fuerte que le han dado en este paso. {@link World} lo recoge para
+     * hacer temblar la pantalla: así cualquier forma de herir (golpe, bala,
+     * rebote, estrellarse...) tiembla sin que cada una tenga que acordarse.
+     */
+    enum Impact { NONE, LIGHT, HEAVY, FATAL }
+
     // Esquina superior izquierda y tamaño de la caja.
     protected double x;
     protected double y;
@@ -27,6 +34,9 @@ abstract class Entity {
 
     /** Por donde suena lo que hace o le pasa. */
     protected final SoundPlayer sounds;
+
+    /** El golpe más fuerte recibido desde que {@link World} lo recogió por última vez. */
+    private Impact impact = Impact.NONE;
 
     /** Crea la entidad con los pies en {@code feetY}, que es lo cómodo al colocarla. */
     protected Entity(double x, double feetY, double width, double height, SoundPlayer sounds) {
@@ -122,6 +132,20 @@ abstract class Entity {
             }
         }
         return false;
+    }
+
+    /** Apunta que le han dado; si en el mismo paso le dan varias veces, cuenta el más fuerte. */
+    protected void struck(Impact strength) {
+        if (strength.compareTo(impact) > 0) {
+            impact = strength;
+        }
+    }
+
+    /** El golpe apuntado con {@link #struck}; {@link World} lo recoge una sola vez. */
+    Impact consumeImpact() {
+        Impact taken = impact;
+        impact = Impact.NONE;
+        return taken;
     }
 
     /** Acerca {@code value} a {@code target} como mucho {@code step}, sin pasarse. */
