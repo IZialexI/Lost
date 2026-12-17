@@ -248,6 +248,23 @@ final class Player extends Entity {
     /** Segundos que tarda en caer al suelo al quedar abatido. */
     private static final double DOWNED_POSE_TIME = 0.45;
 
+    // Retroceso y giro, al estilo de Hollow Knight: Silksong. Solo cambian hacia dónde mira
+    // y el dibujo; la velocidad es la de siempre.
+    /**
+     * Mirando a un lado y empujando hacia el otro en el suelo, anda hacia atrás
+     * este tiempo sin girarse (en guardia, de cara a lo que tenía delante) y
+     * luego se da la vuelta. Soltar antes lo deja mirando adonde miraba.
+     */
+    private static final double BACKPEDAL_TIME = 0.2;
+    /** Segundos que se ve el gesto de darse la vuelta. */
+    private static final double TURN_POSE_TIME = 0.12;
+    /**
+     * Saltar mientras retrocede es una voltereta hacia atrás: dura esto (algo
+     * más que la subida de un salto completo, 0,37 s) y, mientras, sigue
+     * mirando hacia delante. Si toca el suelo antes, acaba ahí.
+     */
+    private static final double BACKFLIP_TIME = 0.45;
+
     // Colores que se echan por encima del dibujo; el último número es cuánto tapan (de 0 a 255).
     private static final Color DASH_TINT = new Color(120, 205, 255, 150);
     private static final Color SPECIAL_TINT = new Color(255, 190, 50, 190);
@@ -332,6 +349,14 @@ final class Player extends Entity {
 
     /** Segundos que le quedan al gesto de lanzar. */
     private double throwPose;
+    /** Segundos que lleva andando hacia atrás (ver {@link #BACKPEDAL_TIME}); 0 si no retrocede. */
+    private double backpedal;
+    /** Segundos que le quedan al gesto de girarse. */
+    private double turnPose;
+    /** Segundos que le quedan a la voltereta hacia atrás; 0 si no está en una. */
+    private double backflip;
+    /** El dash en curso va hacia su espalda sin girarse: se ve como una pirueta hacia atrás. */
+    private boolean backDash;
 
     /** Color que distingue a este jugador; {@code null}, el dibujo tal cual. */
     private final Color playerTint;
@@ -362,6 +387,8 @@ final class Player extends Entity {
         counterWindow -= dt;
         empoweredPush -= dt;
         throwPose -= dt;
+        turnPose -= dt;
+        backflip -= dt;
 
         if (state == State.DEAD) {
             vx = approach(vx, 0, GROUND_ACCELERATION * dt);
@@ -545,6 +572,9 @@ final class Player extends Entity {
         boolean wasOnGround = onGround;
         move(world, dt);
         justLanded = onGround && !wasOnGround;
+        if (justLanded) {
+            backflip = 0; // La voltereta acaba al tocar el suelo.
+        }
     }
 
     /**
@@ -814,8 +844,8 @@ final class Player extends Entity {
             case ATTACK -> PlayerAnimations.attack(comboStep, attackDirX, attackDirY, attackFromWall, onGround)
                     .during(stateTime / attackTime());
             case CHARGE -> PlayerAnimations.CHARGE.loop(stateTime, 10);
-            case DASH -> PlayerAnimations.dash(dashDirX, dashDirY).during(stateTime / DASH_TIME);
-            case SPECIAL_DASH -> PlayerAnimations.dash(dashDirX, dashDirY).during(stateTime / SPECIAL_DASH_TIME);
+            case DASH -> PlayerAnimations.dash(dashDirX, dashDirY, backDash).during(stateTime / DASH_TIME);
+            case SPECIAL_DASH -> PlayerAnimations.dash(dashDirX, dashDirY, false).during(stateTime / SPECIAL_DASH_TIME);
             case SLIDE -> PlayerAnimations.SLIDE.during(stateTime / SLIDE_TIME);
             case WALL -> vy < 0 ? PlayerAnimations.WALL_UP.travel(-y, WALL_RUN_CYCLE)
                     : vy > 0 ? PlayerAnimations.WALL_DOWN.loop(stateTime, 10)
@@ -835,13 +865,22 @@ final class Player extends Entity {
             return PlayerAnimations.THROW.during(1 - throwPose / THROW_POSE_TIME);
         }
         if (!onGround) {
+            if (backflip > 0) {
+                return PlayerAnimations.BACKFLIP.during(1 - backflip / BACKFLIP_TIME);
+            }
             // Las posturas siguen a la velocidad: estirado al despegar, encogido arriba y abierto al caer.
             return vy < 0 ? PlayerAnimations.JUMP.during(1 + vy / JUMP_SPEED)
                     : PlayerAnimations.FALL.during(vy / World.MAX_FALL_SPEED);
         }
+        if (turnPose > 0) {
+            return PlayerAnimations.TURN.during(1 - turnPose / TURN_POSE_TIME);
+        }
         double speed = Math.abs(vx);
         if (speed < STILL_SPEED) {
             return PlayerAnimations.IDLE.loop(stateTime, 6);
+        }
+        if (backpedal > 0) {
+            return PlayerAnimations.BACKPEDAL.travel(x * facing, WALK_CYCLE);
         }
         return speed > WALK_SPEED ? PlayerAnimations.RUN.travel(x * facing, RUN_CYCLE)
                 : PlayerAnimations.WALK.travel(x * facing, WALK_CYCLE);
@@ -923,13 +962,50 @@ final class Player extends Entity {
         vx = approach(vx, moveX * speed, acceleration * dt);
         // Atacando no se gira: el golpe sale hacia donde empezó.
         if (moveX != 0 && state == State.NORMAL) {
-            facing = moveX > 0 ? 1 : -1;
+            faceToward(moveX > 0 ? 1 : -1, input, dt);
+        } else {
+            backpedal = 0;
+        }
+    }
+
+    /**
+     * Se vuelve hacia donde se empuja. En el suelo y andando, no de golpe:
+     * primero retrocede {@link #BACKPEDAL_TIME} y luego gira. Corriendo o en
+     * el aire gira al instante, como siempre; en la voltereta, no gira hasta
+     * acabarla.
+     */
+    private void faceToward(int wanted, PlayerInput input, double dt) {
+        if (wanted == facing) {
+            backpedal = 0;
+            return;
+        }
+        if (backflip > 0) {
+            return;
+        }
+        // Corriendo de verdad: el botón ya estaba pulsado. Si se acaba de pulsar es un dash, y el
+        // dash hacia la espalda necesita saber que retrocedía.
+        boolean running = input.isDown(Action.DASH) && !input.wasPressed(Action.DASH);
+        if (!onGround || running) {
+            facing = wanted;
+            backpedal = 0;
+            return;
+        }
+        backpedal += dt;
+        if (backpedal >= BACKPEDAL_TIME) {
+            facing = wanted;
+            backpedal = 0;
+            turnPose = TURN_POSE_TIME;
         }
     }
 
     private void startActions(PlayerInput input, double moveX, double moveY) {
         if (jumpBuffer > 0 && coyoteTimer > 0) {
+            boolean flip = backpedal > 0; // Saltar retrocediendo: voltereta hacia atrás.
             jump();
+            if (flip) {
+                backflip = BACKFLIP_TIME;
+                backpedal = 0;
+            }
         } else if (jumpBuffer > 0 && wallCoyoteTimer > 0) {
             wallJump(moveX, moveY); // Se acaba de soltar de la pared.
         } else if (input.wasPressed(Action.DASH)) {
@@ -1187,7 +1263,9 @@ final class Player extends Entity {
         if (!onGround) {
             airDashAvailable = false;
         }
-        if (dirX != 0) {
+        // Hacia la espalda mientras retrocede (o en la voltereta): pirueta sin girarse.
+        backDash = (backpedal > 0 || backflip > 0) && dirX * facing < 0 && Math.abs(dirY) < DIAGONAL_THRESHOLD;
+        if (dirX != 0 && !backDash) {
             facing = dirX > 0 ? 1 : -1;
         }
         dashDirX = dirX;
@@ -1362,6 +1440,12 @@ final class Player extends Entity {
 
     /** Cambia de estado. La altura del cuerpo depende solo de él, así que se ajusta aquí. */
     private void setState(State next) {
+        if (next != State.NORMAL) {
+            // Cualquier acción corta el retroceso, la voltereta y el giro: ya los ha leído quien los necesitaba.
+            backpedal = 0;
+            backflip = 0;
+            turnPose = 0;
+        }
         state = next;
         stateTime = 0;
         setHeight(switch (next) {

@@ -15,6 +15,16 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   de dash** (clic derecho / mando `RT`); al soltarlo, se anda. Una pulsación
   dispara el dash y, si el botón queda mantenido al acabar (o cancelar) el
   dash, se corre desde ese momento.
+- **Andar hacia atrás y girarse** (como en *Hollow Knight: Silksong*): en el suelo, mirando a un lado
+  y empujando al otro, anda hacia atrás en guardia **0,2 s** (`BACKPEDAL_TIME`) sin girarse y luego se
+  da la vuelta (gesto de 0,12 s). Soltar antes lo deja mirando adonde miraba. Corriendo o en el aire
+  gira al instante, como siempre. La velocidad no cambia: solo hacia dónde mira y el dibujo.
+  - **Saltar retrocediendo = voltereta hacia atrás**: el salto es el de siempre; durante 0,45 s
+    (`BACKFLIP_TIME`, o hasta tocar el suelo si el salto es corto) sigue mirando hacia delante y luego
+    gira hacia donde va.
+  - **Dash hacia la espalda retrocediendo** (también desde la voltereta, o pulsando a la vez la
+    espalda y el dash desde quieto) **= pirueta hacia atrás**: el dash de siempre, pero sin girarse,
+    así que al acabar sigue de cara al enemigo. Solo en horizontal; en diagonal es el dash normal.
 - **Salto** con altura variable (soltar pronto = salto corto), *coyote time*
   (0,08 s) y salto adelantado (0,1 s). Manteniendo **abajo en el aire, cae más
   rápido** (gravedad ×2,5), pero solo tras **0,20 s** seguidos en el aire con
@@ -348,14 +358,29 @@ se sustituyen los PNG. **No hay que tocar código.**
 
 | Personaje | Alto del cuerpo | Lado del fotograma | Animaciones |
 |---|---|---|---|
-| `jugador` | 32 | 96 | `quieto`, `andar`, `correr`, `saltar`, `caer`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…`, `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido` |
+| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido` |
 | `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado` |
 | `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado` |
 | `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado` |
 
 - `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
   direcciones. Mide 88 px de arte y se pinta centrada en la zona de golpe: su arco sale de cerca del
-  hombro y la punta llega al borde de fuera de los 86 px de alcance. El lado de 96 del jugador deja sitio para un arma, aún sin decidir.
+  hombro y la punta llega al borde de fuera de los 86 px de alcance. El lado de 96 del jugador deja sitio a la katana.
+- **El jugador es un ninja con katana**, siempre en la mano (también corriendo, en la pared, curando
+  o abatido), con dos cintas en la nuca que se quedan atrás con el movimiento. Las animaciones
+  buscan ser dinámicas: anticipación antes de cada acción, seguimiento después (la katana y las
+  cintas llegan tarde), la cadera que sube y baja y posturas inclinadas hacia el movimiento.
+  - **Correr**: tronco muy echado, brazos estirados atrás y la katana horizontal atrás.
+  - **Pared**: quieto, agazapado como una araña (pies y una mano contra la pared, listo para
+    saltar); **subiendo, corre por ella** con el cuerpo casi perpendicular a la pared e inclinado
+    hacia arriba, sin agarrarse (es el ciclo de correr girado 90°); bajando, agachado frenando con
+    un pie y una mano y la katana arriba por la velocidad.
+  - **Combo**: 7 fotogramas por golpe; el 0 es la preparación, el 1-3 el corte (cuando da) y el
+    resto, seguimiento y vuelta a la guardia.
+  - Enemigos: más preparación en los avisos (bruto y espadachín se cargan antes de levantar el arma),
+    un fotograma de impacto tras cada golpe y el retroceso del disparo más marcado. Sus tiempos no cambian.
+- Las animaciones de acciones se reparten en lo que dura cada una (`during`), así que nunca se cortan
+  ni se congelan; la Sim lo comprueba en el combo, el dash, la pirueta, la voltereta y el deslizamiento.
 - **Tintes**: el estado se avisa echando un color por encima del dibujo: azul en el dash, dorado
   en la carga y el especial, verde al curarse, gris con el ataque bloqueado o abatido, rojo en el
   enemigo que recibe un golpe y naranja (o cian, en el dash del espadachín) en los avisos.
@@ -481,3 +506,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 16/12/2026 — Pantalla completa (`F11` o Opciones), y más rápidos al correr el jugador (420 → 540 px/s) y el espadachín (200 → 280 px/s).
 - 17/12/2026 — Fase 1 (tanda ninja): temblor de pantalla reutilizable (`ScreenShake.shake(fuerza, duración)`, se suman con tope de 12 px, decae suave, en tiempo real); tiembla al acertar cualquier golpe (más si es el último del combo, mata o da al jugador) y con la onda expansiva. El HUD no tiembla.
 - 17/12/2026 — Fase 2 (tanda ninja): el jugador lleva katana: zona de golpe de 86 px de largo (antes 64) y estela del tajo al mismo alcance; sonido de corte al aire (`SWING`, `aire1-3`) en cada ataque; disparos rehechos para sonar a pistola (estallido seco con cuerpo grave, sin el siseo que los confundía con el dash) y más fuertes, sin saturar el mezclador.
+- 17/12/2026 — Fase 3 (tanda ninja): el protagonista es un ninja con katana siempre en la mano y todas sus animaciones se rehacen más dinámicas (anticipación, seguimiento, cintas en la nuca, más fotogramas); correr por la pared como Spider-Man, agazapado al pegarse y frenando al bajar; andar hacia atrás 0,2 s antes de girarse (`BACKPEDAL_TIME`), voltereta hacia atrás al saltar retrocediendo y pirueta al hacer dash hacia la espalda, sin cambiar la física; enemigos con más preparación e impacto en sus golpes.

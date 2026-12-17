@@ -11,6 +11,12 @@ final class PlayerAnimations {
     static final Animation IDLE = load("quieto");
     static final Animation WALK = load("andar");
     static final Animation RUN = load("correr");
+    /** Andar hacia atrás en guardia; se dibuja hacia delante y el camino la pasa al revés. */
+    static final Animation BACKPEDAL = load("andar_atras");
+    /** Darse la vuelta al acabar el retroceso, ya mirando al lado nuevo. */
+    static final Animation TURN = load("girar");
+    /** Voltereta hacia atrás: saltar mientras se retrocede. */
+    static final Animation BACKFLIP = load("voltereta");
     static final Animation JUMP = load("saltar");
     static final Animation FALL = load("caer");
     static final Animation CROUCH = load("agacharse");
@@ -31,6 +37,8 @@ final class PlayerAnimations {
     private static final Animation DASH_DIAGONAL_DOWN = load("dash_diagonal_abajo");
     private static final Animation DASH_DOWN = load("dash_abajo");
     private static final Animation DASH_IN_PLACE = load("dash_sitio");
+    /** Pirueta: el dash hacia la espalda mientras se retrocede. */
+    private static final Animation DASH_BACK = load("dash_atras");
 
     /** Un golpe distinto por cada paso del combo. */
     private static final Animation[] COMBO = { load("ataque1"), load("ataque2"), load("ataque3") };
@@ -48,8 +56,15 @@ final class PlayerAnimations {
     private PlayerAnimations() {
     }
 
-    /** El dash hacia esa dirección; (0, 0) es en el sitio. */
-    static Animation dash(double dirX, double dirY) {
+    /**
+     * El dash hacia esa dirección; (0, 0) es en el sitio.
+     *
+     * @param backward va hacia la espalda sin girarse: pirueta hacia atrás.
+     */
+    static Animation dash(double dirX, double dirY, boolean backward) {
+        if (backward) {
+            return DASH_BACK;
+        }
         if (dirX == 0 && dirY == 0) {
             return DASH_IN_PLACE;
         }
