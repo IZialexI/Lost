@@ -371,8 +371,8 @@ se sustituyen los PNG. **No hay que tocar código.**
   buscan ser dinámicas: anticipación antes de cada acción, seguimiento después (la katana y las
   cintas llegan tarde), la cadera que sube y baja y posturas inclinadas hacia el movimiento.
   - **Correr**: tronco muy echado, brazos estirados atrás y la katana horizontal atrás.
-  - **Pared**: quieto, agazapado como una araña (pies y una mano contra la pared, listo para
-    saltar); **subiendo, corre por ella** con el cuerpo casi perpendicular a la pared e inclinado
+  - **Pared**: quieto, agazapado como una araña (los dos pies contra la pared por debajo de la cadera,
+    las dos rodillas dobladas hacia delante, una mano en la pared; listo para saltar); **subiendo, corre por ella** con el cuerpo casi perpendicular a la pared e inclinado
     hacia arriba, sin agarrarse (es el ciclo de correr girado 90°); bajando, agachado frenando con
     un pie y una mano y la katana arriba por la velocidad.
   - **Combo**: 7 fotogramas por golpe; el 0 es la preparación, el 1-3 el corte (cuando da) y el
@@ -508,3 +508,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 17/12/2026 — Fase 2 (tanda ninja): el jugador lleva katana: zona de golpe de 86 px de largo (antes 64) y estela del tajo al mismo alcance; sonido de corte al aire (`SWING`, `aire1-3`) en cada ataque; disparos rehechos para sonar a pistola (estallido seco con cuerpo grave, sin el siseo que los confundía con el dash) y más fuertes, sin saturar el mezclador.
 - 17/12/2026 — Fase 3 (tanda ninja): el protagonista es un ninja con katana siempre en la mano y todas sus animaciones se rehacen más dinámicas (anticipación, seguimiento, cintas en la nuca, más fotogramas); correr por la pared como Spider-Man, agazapado al pegarse y frenando al bajar; andar hacia atrás 0,2 s antes de girarse (`BACKPEDAL_TIME`), voltereta hacia atrás al saltar retrocediendo y pirueta al hacer dash hacia la espalda, sin cambiar la física; enemigos con más preparación e impacto en sus golpes.
 - 17/12/2026 — Tanda ninja 2, punto 1: disparos rehechos otra vez: sonaban a tambor por el grave sintetizado; ahora son un chasquido seco en medios-altos con poco cuerpo, clic mecánico leve y cola corta de eco, igual de fuertes y sin saturar.
+- 17/12/2026 — Tanda ninja 2, punto 2: pegado a la pared (quieto, bajando y atacando) tenía cada rodilla doblada hacia un lado; ahora las dos van hacia delante, agazapado. Repasadas todas las tiras con un comprobador de articulaciones (rodillas al revés o a lados distintos): no había más; los codos marcados como dudosos son posibles girando el hombro y se dejan.
