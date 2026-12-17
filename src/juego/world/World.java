@@ -4,6 +4,8 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -72,6 +74,9 @@ public final class World {
     private static final double SHAKE_PLAYER_HIT_TIME = 0.22;
     private static final double SHAKE_PLAYER_DOWN = 10;
     private static final double SHAKE_PLAYER_DOWN_TIME = 0.35;
+    /** Parry: la katana choca con el arma o la bala. Pequeño: es un choque, no un golpe. */
+    private static final double SHAKE_PARRY = 3;
+    private static final double SHAKE_PARRY_TIME = 0.1;
     /** La onda expansiva golpea el suelo: tiembla aunque no pille a nadie. */
     private static final double SHAKE_SHOCKWAVE = 4;
     private static final double SHAKE_SHOCKWAVE_TIME = 0.2;
@@ -108,6 +113,13 @@ public final class World {
     private record Popup(String text, double x, double y, double createdAt) {
     }
 
+    /** Chispa en el punto donde la katana ha chocado con un arma o una bala. */
+    private record Spark(double x, double y, double createdAt) {
+    }
+
+    private static final double SPARK_TIME = 0.15;
+    private static final Color SPARK = new Color(255, 240, 170);
+
     private final SoundPlayer sounds;
     private final int width;
     private final int height;
@@ -116,6 +128,7 @@ public final class World {
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
+    private final List<Spark> sparks = new ArrayList<>();
     /** Los jugadores en juego: el 1 desde el principio, el 2 si entra al drop-in. */
     private final List<Player> players = new ArrayList<>();
     /**
@@ -189,6 +202,7 @@ public final class World {
             bullet.update(this, enemyDt);
         }
 
+        resolveParries(); // Antes que los golpes enemigos: la katana que llega a tiempo los para.
         resolveEnemyAttacks();
         resolveBullets();
         reflectBulletsOnSpecialDash();
@@ -202,6 +216,7 @@ public final class World {
         enemies.removeIf(enemy -> !enemy.isAlive());
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
+        sparks.removeIf(spark -> clock - spark.createdAt() > SPARK_TIME);
         downedTime += realDt;
         resolveFalls();
         updateRounds(dt);
@@ -277,7 +292,25 @@ public final class World {
             copy.dispose();
         }
         renderShockwave(g);
+        renderSparks(g);
         renderPopups(g);
+    }
+
+    /** Rayos cortos que salen del choque, se alargan y se apagan. */
+    private void renderSparks(Graphics2D g) {
+        g.setStroke(new BasicStroke(3));
+        for (Spark spark : sparks) {
+            double age = (clock - spark.createdAt()) / SPARK_TIME;
+            g.setColor(new Color(SPARK.getRed(), SPARK.getGreen(), SPARK.getBlue(), (int) (255 * Math.max(0, 1 - age))));
+            for (int i = 0; i < 8; i++) {
+                double angle = i * Math.PI / 4 + 0.4;
+                double inner = 4 + 10 * age;
+                double outer = inner + 10 * (1 - age) + 4;
+                g.drawLine((int) (spark.x() + Math.cos(angle) * inner), (int) (spark.y() + Math.sin(angle) * inner),
+                        (int) (spark.x() + Math.cos(angle) * outer), (int) (spark.y() + Math.sin(angle) * outer));
+            }
+        }
+        g.setStroke(new BasicStroke());
     }
 
     List<Rectangle2D.Double> getSolids() {
@@ -375,10 +408,6 @@ public final class World {
                 Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled(),
                         enemy.attackPush());
                 switch (outcome) {
-                    case PARRIED -> {
-                        enemy.attackResolved();
-                        parry(enemy);
-                    }
                     case PERFECT_DODGE -> {
                         enemy.attackResolved();
                         popup("¡ESQUIVA PERFECTA!", player);
@@ -393,6 +422,61 @@ public final class World {
                 }
             }
         }
+    }
+
+    /**
+     * Parry: la zona de la katana, mientras corta, toca un arma enemiga
+     * peligrosa (porra, espada) o una bala. El golpe enemigo ya no da
+     * (cuenta como resuelto) y la bala sale devuelta hacia su tirador; el
+     * jugador gana poder y puede encadenar. El tajo sigue: si además toca el
+     * cuerpo, también le da, en {@link #resolvePlayerAttack}.
+     */
+    private void resolveParries() {
+        for (Player player : players) {
+            Rectangle2D.Double zone = player.attackHitbox();
+            if (zone == null) {
+                continue;
+            }
+            for (Enemy enemy : enemies) {
+                Line2D.Double weapon = enemy.weapon();
+                if (weapon == null || !touches(zone, weapon, enemy.weaponRadius())) {
+                    continue;
+                }
+                player.parryWith(enemy);
+                enemy.attackResolved();
+                parry(enemy);
+                clash(closestPoint(weapon, zone.getCenterX(), zone.getCenterY()));
+            }
+            for (Bullet bullet : bullets) {
+                if (bullet.isAlive() && !bullet.isReflected() && zone.intersects(bullet.bounds())) {
+                    bullet.reflect();
+                    player.parryWith(bullet.getShooter());
+                    popup("PARRY", player);
+                    clash(new Point2D.Double(bullet.getX(), bullet.bounds().getCenterY()));
+                }
+            }
+        }
+    }
+
+    /** ¿El arma (un segmento con grosor) toca la zona? Se ensancha la zona con el grosor: basta para esto. */
+    private static boolean touches(Rectangle2D.Double zone, Line2D.Double weapon, double radius) {
+        return new Rectangle2D.Double(zone.x - radius, zone.y - radius, zone.width + 2 * radius, zone.height + 2 * radius)
+                .intersectsLine(weapon);
+    }
+
+    /** El punto del segmento más cercano a (x, y): ahí salta la chispa. */
+    private static Point2D.Double closestPoint(Line2D.Double line, double x, double y) {
+        double dx = line.x2 - line.x1;
+        double dy = line.y2 - line.y1;
+        double length2 = dx * dx + dy * dy;
+        double t = length2 == 0 ? 0 : Math.clamp(((x - line.x1) * dx + (y - line.y1) * dy) / length2, 0, 1);
+        return new Point2D.Double(line.x1 + t * dx, line.y1 + t * dy);
+    }
+
+    /** Chispa y temblor pequeño en el punto del choque. */
+    private void clash(Point2D.Double where) {
+        sparks.add(new Spark(where.x, where.y, clock));
+        screenShake.shake(SHAKE_PARRY, SHAKE_PARRY_TIME);
     }
 
     private void resolveBullets() {
@@ -416,10 +500,6 @@ public final class World {
                         continue;
                     }
                     switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
-                        case PARRIED -> {
-                            bullet.reflect();
-                            popup("PARRY", player);
-                        }
                         case PERFECT_DODGE -> popup("¡ESQUIVA PERFECTA!", player);
                         case HIT -> bullet.destroy();
                         case AVOIDED -> {

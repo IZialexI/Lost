@@ -114,8 +114,10 @@ final class Player extends Entity {
 
     // Ataque normal y parry.
     private static final double ATTACK_TIME = 0.3;
-    /** Al principio del ataque, un golpe recibido se convierte en parry. */
-    private static final double PARRY_WINDOW = 0.10;
+    /**
+     * Mientras dura este tramo, la katana corta: daña a quien toque y, si
+     * toca un arma enemiga peligrosa o una bala, es parry (ver {@link #parryWith}).
+     */
     private static final double HIT_START = 0.06;
     private static final double HIT_END = 0.16;
     /**
@@ -277,7 +279,7 @@ final class Player extends Entity {
     private enum State { NORMAL, CROUCH, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HEAL, DEAD }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
-    enum HitOutcome { HIT, PARRIED, PERFECT_DODGE, AVOIDED }
+    enum HitOutcome { HIT, PERFECT_DODGE, AVOIDED }
 
     private State state = State.NORMAL;
     /** Segundos que lleva en el estado actual. */
@@ -608,14 +610,6 @@ final class Player extends Entity {
             }
             return HitOutcome.AVOIDED;
         }
-        if (state == State.ATTACK && stateTime <= PARRY_WINDOW) {
-            if (source.rewardsParry()) {
-                gainPower(POWER_PER_PARRY);
-                parryChain = true; // El siguiente ataque puede encadenarse al instante.
-            }
-            sounds.play(Sound.PARRY);
-            return HitOutcome.PARRIED;
-        }
         if (invulnerability > 0 || counterWindow > 0) {
             return HitOutcome.AVOIDED;
         }
@@ -637,6 +631,20 @@ final class Player extends Entity {
         vx = (centerX() >= fromX ? 1 : -1) * KNOCKBACK_X * push;
         vy = -KNOCKBACK_Y;
         return HitOutcome.HIT;
+    }
+
+    /**
+     * Parry: la katana, mientras corta, ha tocado el arma peligrosa de
+     * {@code source} o una de sus balas antes de que le diera. {@link World}
+     * se encarga de lo que le pasa al enemigo y a la bala; aquí, lo que gana
+     * el jugador: poder y encadenar el siguiente ataque al instante.
+     */
+    void parryWith(Enemy source) {
+        if (source.rewardsParry()) {
+            gainPower(POWER_PER_PARRY);
+            parryChain = true; // El siguiente ataque puede encadenarse al instante.
+        }
+        sounds.play(Sound.PARRY);
     }
 
     /**

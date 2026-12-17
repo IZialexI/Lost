@@ -69,7 +69,7 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
 - **Ataque con katana** (0,3 s) **en cualquier dirección**. La zona de golpe sale pegada al cuerpo:
   **94 px de largo** hacia donde se golpea (64 antes de la katana; 86 con la primera, más corta) y 64
   de ancho; en diagonal mezcla las dos medidas. Con el impulsillo, de frente llega a unos 120 px del
-  cuerpo. Sus primeros 0,10 s son la ventana de **parry**: si llega un golpe o una bala, no hace daño. Al dar,
+  cuerpo. La katana corta (daña) entre los 0,06 y los 0,16 s del ataque. Al dar,
   empuja un poco al jugador hacia donde ataca (impulsillo, mucho menor que el
   dash especial).
   - **Combo de 3 golpes**, más pausado: encadenando atacar (a partir de
@@ -79,10 +79,30 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
     (ver «Tamaños de enemigo»). Recibir un golpe rompe el combo.
   - **Parry encadenable**: tras un parry, el siguiente ataque puede
     encadenarse al instante, saltándose la espera de los 0,24 s (igual que
-    el dash tras esquiva perfecta). La ventana de parry se aplica a cada
-    ataque encadenado, así que se puede parsear en cadena. El extra se
+    el dash tras esquiva perfecta). Cada ataque encadenado también puede
+    parar, así que se puede parsear en cadena. El extra se
     consume al encadenar y se limpia si se recibe un golpe o el ataque
     acaba de forma normal.
+- **Parry: la katana toca el arma enemiga.** Si, mientras corta, la zona de golpe de la katana toca
+  el **arma de un enemigo cuando es peligrosa** (la porra en el porrazo, la espada en cada tajo y en
+  su dash; no en el aviso ni en reposo) o **una bala**, es parry, antes de que el golpe le dé: el golpe
+  no le hace nada y pasa todo lo de siempre (el enemigo queda aturdido y pierde estamina, la bala
+  sale devuelta hacia su tirador, +10 de poder, sonido de parry y parry encadenable), con una chispa
+  en el punto del choque y un temblor pequeño (3 px, 0,1 s). Sustituye a la ventana de 0,10 s al
+  principio del ataque.
+  - **Hay que cortar hacia el arma**: un tajo hacia arriba no para un porrazo que viene de frente,
+    ni un tajo hacia delante una bala que llega por la espalda.
+  - **Arma y cuerpo a la vez**: cuentan las dos cosas, el parry y el golpe (como antes, cuando un
+    parry también podía dar).
+  - **Cuándo pulsar** (medido en la Sim, con el enemigo atacando de verdad): contra el porrazo y el
+    tajo, entre 4-5 y 9-10 pasos antes de que baje el arma (unos 0,1 s de margen, el mismo de antes,
+    pero algo antes de que llegue el golpe: hay que salirle al encuentro). Contra las balas, 12 pasos
+    (0,2 s): la katana las encuentra delante del cuerpo.
+  - Dónde está el arma en cada fotograma sale del mismo programa que dibuja las tiras:
+    `res/sprites/<enemigo>/<golpe>.arma` (`sprite/WeaponTrack`), un segmento con grosor por
+    fotograma. Con los diseños finales hay que rehacerlo junto a los PNG.
+  - El **parry del espadachín al jugador** no cambia: solo lo hace sin estar atacando, y el del
+    jugador solo existe contra un arma que está atacando, así que no se cruzan.
 - **Dash especial** (mantener el botón de especial y soltar): gasta 40 de
   poder y sale un dash al doble de recorrido (~420 px) que **atraviesa
   enemigos hirientes** (el doble que uno normal; cargado hasta 1 s, el
@@ -349,6 +369,8 @@ Los personajes son de momento **maniquíes blancos** sin detalles: sirven para t
 animaciones. Cuando los diseños estén decididos, se dibujan encima, en las mismas posturas, y
 se sustituyen los PNG. **No hay que tocar código.**
 
+- Los golpes enemigos que se pueden parar llevan al lado un `.arma` con dónde está el arma en cada
+  fotograma (ver «Parry»).
 - Una tira por animación en `res/sprites/<personaje>/<animación>.png`, con los fotogramas en
   fila de izquierda a derecha. Cada fotograma es un **cuadrado del alto de la tira**, así que
   el número de fotogramas sale del tamaño y se puede cambiar.
@@ -512,3 +534,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 17/12/2026 — Tanda ninja 2, punto 1: disparos rehechos otra vez: sonaban a tambor por el grave sintetizado; ahora son un chasquido seco en medios-altos con poco cuerpo, clic mecánico leve y cola corta de eco, igual de fuertes y sin saturar.
 - 17/12/2026 — Tanda ninja 2, punto 2: pegado a la pared (quieto, bajando y atacando) tenía cada rodilla doblada hacia un lado; ahora las dos van hacia delante, agazapado. Repasadas todas las tiras con un comprobador de articulaciones (rodillas al revés o a lados distintos): no había más; los codos marcados como dudosos son posibles girando el hombro y se dejan.
 - 17/12/2026 — Tanda ninja 2, punto 3: katana más larga (hoja de 15 a 19 px de arte, mango de 3,5 a 4,5) en todas las animaciones; el alcance sube lo mismo que la hoja (86 → 94 px) y la estela con él.
+- 17/12/2026 — Tanda ninja 2, punto 4: parry nuevo: ocurre cuando la katana, mientras corta, toca el arma peligrosa de un enemigo (porra, espada, también en el dash del espadachín) o una bala, en vez de por la ventana de 0,10 s al empezar el ataque. El arma de cada golpe sigue a su dibujo (`.arma` junto a la tira, `WeaponTrack`). Chispa y temblor pequeño al chocar; arma y cuerpo a la vez cuentan los dos.

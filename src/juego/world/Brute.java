@@ -1,11 +1,13 @@
 package juego.world;
 
 import java.awt.Color;
+import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 import juego.audio.SoundPlayer;
 import juego.sprite.Animation;
+import juego.sprite.WeaponTrack;
 
 /**
  * Enemigo cuerpo a cuerpo con una porra. Va a por el jugador y, cuando lo
@@ -53,6 +55,8 @@ final class Brute extends Enemy {
     private static final Animation RAISE_CLUB = Animation.load("bruto/aviso");
     private static final Animation CLUB_SWING = Animation.load("bruto/porrazo");
     private static final Animation RECOVERING = Animation.load("bruto/recuperar");
+    /** Dónde va la porra en cada fotograma del porrazo: la katana puede pararla. */
+    private static final WeaponTrack CLUB = WeaponTrack.load("bruto/porrazo");
     /** Píxeles que recorre en una vuelta completa de la animación de andar. */
     private static final double WALK_CYCLE = 72;
 
@@ -141,6 +145,20 @@ final class Brute extends Enemy {
     }
 
     @Override
+    Line2D.Double weapon() {
+        return phase == Phase.SWING && !swingResolved ? CLUB.at(swingProgress(), centerX(), y + height, facing) : null;
+    }
+
+    @Override
+    double weaponRadius() {
+        return CLUB.radius(swingProgress());
+    }
+
+    private double swingProgress() {
+        return phaseTime / SWING_TIME;
+    }
+
+    @Override
     int attackDamage() {
         return isLastHit() ? LAST_HIT_DAMAGE : DAMAGE;
     }
@@ -170,7 +188,7 @@ final class Brute extends Enemy {
         return switch (phase) {
             case CHASE -> walkSpeed == 0 ? IDLE.loop(age, 5) : WALK.travel(x * facing, WALK_CYCLE);
             case WINDUP -> RAISE_CLUB.during(phaseTime / windupTime());
-            case SWING -> CLUB_SWING.during(phaseTime / SWING_TIME);
+            case SWING -> CLUB_SWING.during(swingProgress());
             case RECOVER -> RECOVERING.during(phaseTime / RECOVER_TIME);
         };
     }

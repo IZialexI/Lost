@@ -1,6 +1,7 @@
 package juego.world;
 
 import java.awt.Color;
+import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.ThreadLocalRandom;
@@ -8,6 +9,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import juego.audio.Sound;
 import juego.audio.SoundPlayer;
 import juego.sprite.Animation;
+import juego.sprite.WeaponTrack;
 
 /**
  * Enemigo cuerpo a cuerpo ágil con espada: más vida que el tirador y menos que
@@ -72,6 +74,9 @@ final class Swordsman extends Enemy {
     private static final Animation DASH_READY = load("aviso_dash");
     private static final Animation DASHING = load("dash");
     private static final Animation PARRY = load("parry");
+    /** Dónde va la espada en cada tajo y en el dash: la katana puede pararla. */
+    private static final WeaponTrack[] SLASH_SWORD = { track("tajo1"), track("tajo2"), track("tajo3") };
+    private static final WeaponTrack DASH_SWORD = track("dash");
     /** Píxeles que recorre en una vuelta completa de la animación de andar. */
     private static final double WALK_CYCLE = 80;
     /** Segundos que se ve el gesto de su parry. */
@@ -214,6 +219,31 @@ final class Swordsman extends Enemy {
         return new Rectangle2D.Double(left, y + 10, SWORD_REACH, height - 20);
     }
 
+    /** La espada mientras corta (tajo o dash), hasta que el golpe se resuelve. */
+    @Override
+    Line2D.Double weapon() {
+        WeaponTrack sword = currentSword();
+        return sword == null || swingResolved ? null : sword.at(swordProgress(), centerX(), y + height, facing);
+    }
+
+    @Override
+    double weaponRadius() {
+        WeaponTrack sword = currentSword();
+        return sword == null ? 0 : sword.radius(swordProgress());
+    }
+
+    private WeaponTrack currentSword() {
+        return switch (phase) {
+            case SLASH -> SLASH_SWORD[comboHits];
+            case DASH -> DASH_SWORD;
+            default -> null;
+        };
+    }
+
+    private double swordProgress() {
+        return phaseTime / (phase == Phase.DASH ? DASH_TIME : SLASH_TIME);
+    }
+
     @Override
     int attackDamage() {
         return DAMAGE;
@@ -281,7 +311,7 @@ final class Swordsman extends Enemy {
         return switch (phase) {
             case CHASE -> walkSpeed == 0 ? IDLE.loop(age, 5) : WALK.travel(x * facing, WALK_CYCLE);
             case WINDUP -> RAISE_SWORD[comboHits].during(phaseTime / windupTime());
-            case SLASH -> SLASHES[comboHits].during(phaseTime / SLASH_TIME);
+            case SLASH -> SLASHES[comboHits].during(swordProgress());
             case RECOVER -> RECOVERING.during(phaseTime / RECOVER_TIME);
             case DASH_WARNING -> DASH_READY.during(phaseTime / DASH_WARNING_TIME);
             case DASH -> DASHING.during(phaseTime / DASH_TIME);
@@ -295,6 +325,10 @@ final class Swordsman extends Enemy {
             return DASH_WARNING_TINT;
         }
         return phase == Phase.WINDUP && (int) (phaseTime * 14) % 2 == 0 ? WINDUP_TINT : null;
+    }
+
+    private static WeaponTrack track(String name) {
+        return WeaponTrack.load(FOLDER + "/" + name);
     }
 
     private static Animation load(String name) {

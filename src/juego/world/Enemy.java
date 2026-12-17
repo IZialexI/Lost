@@ -2,6 +2,7 @@ package juego.world;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
@@ -173,6 +174,20 @@ abstract class Enemy extends Entity {
      */
     Rectangle2D.Double attackHitbox() {
         return null;
+    }
+
+    /**
+     * El arma mientras es peligrosa (en la parte del golpe que hace daño, no
+     * en el aviso ni en reposo), o {@code null}. Si la katana del jugador la
+     * toca, es parry. Sigue al dibujo del golpe: ver {@link juego.sprite.WeaponTrack}.
+     */
+    Line2D.Double weapon() {
+        return null;
+    }
+
+    /** Medio grosor del arma de {@link #weapon()}, en píxeles de pantalla. */
+    double weaponRadius() {
+        return 0;
     }
 
     /** Daño del ataque cuerpo a cuerpo. */
