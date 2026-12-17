@@ -127,10 +127,10 @@ final class Player extends Entity {
     private static final double COMBO_ATTACK_TIME = 0.38;
     /**
      * Zona de golpe de la katana, pegada al cuerpo hacia donde se ataca: tan
-     * larga como esto en la dirección del golpe (un 35 % más que los 64 px
-     * de antes de la katana)...
+     * larga como esto en la dirección del golpe (64 px antes de la katana;
+     * 86 con la primera; 94 al alargar la hoja 4 px de arte, 8 de pantalla)...
      */
-    private static final double ATTACK_REACH = 86;
+    private static final double ATTACK_REACH = 94;
     /** ...y así de ancha de lado. */
     private static final double ATTACK_THICKNESS = 64;
     private static final double ATTACK_DAMAGE = 1;
