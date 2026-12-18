@@ -233,9 +233,25 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   y Salir; Historia y Entrenamiento salen en gris con «Próximamente» y
   confirmarlos no hace nada. Esc / Start salen directo.
 - **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
-  Controles · Pantalla completa (sí/no) · Sonido · Volver. Controles y Sonido
-  siguen en gris «Próximamente». Esc también vuelve. «Volver»
+  Controles · Pantalla completa (sí/no) · Sonido · Volver. El sonido sigue en
+  gris «Próximamente». Esc también vuelve. «Volver»
   regresa a donde se abrieron.
+- **Controles**: una fila por acción (todas menos Salir, que siempre vuelve y
+  pausa) con su nombre, el glifo de teclado/ratón y el glifo del mando
+  (Xbox o PlayStation según el último mando usado). Confirmar una fila espera
+  la siguiente pulsación: tecla o botón de ratón reasignan la tecla; botón o
+  gatillo del mando, el botón. Si la tecla o el botón ya lo usaba otra
+  acción, **se intercambian** (`input/Bindings`), así nunca hay dos acciones
+  con lo mismo. Esc / Start cancela la espera y el clic o botón con el que se
+  confirma la fila no cuenta como pulsación nueva (la escucha empieza en el
+  fotograma siguiente). Última fila, «Restablecer predeterminados».
+  Los cambios valen al instante (todo lee `Action.getKey()` /
+  `getButton()`, que ahora pasan por `Bindings`) y se guardan al momento en
+  `~/.local/share/juego/controles` con `core/BindingsStore` (formato
+  `Properties`, una línea por acción; ruta inyectable como el récord): se
+  carga al arrancar y un fichero que falte o esté corrupto cae a los
+  predeterminados sin fallar. El stick y las flechas del menú siguen
+  funcionando aunque se reasignen las de moverse.
 - **Prueba de entrada**: una columna por dispositivo (teclado y cada mando,
   con su tipo y número) con todas las acciones de `Action` y su glifo,
   iluminadas mientras se mantienen, y el stick izquierdo de cada mando
@@ -535,3 +551,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 17/12/2026 — Tanda ninja 2, punto 2: pegado a la pared (quieto, bajando y atacando) tenía cada rodilla doblada hacia un lado; ahora las dos van hacia delante, agazapado. Repasadas todas las tiras con un comprobador de articulaciones (rodillas al revés o a lados distintos): no había más; los codos marcados como dudosos son posibles girando el hombro y se dejan.
 - 17/12/2026 — Tanda ninja 2, punto 3: katana más larga (hoja de 15 a 19 px de arte, mango de 3,5 a 4,5) en todas las animaciones; el alcance sube lo mismo que la hoja (86 → 94 px) y la estela con él.
 - 17/12/2026 — Tanda ninja 2, punto 4: parry nuevo: ocurre cuando la katana, mientras corta, toca el arma peligrosa de un enemigo (porra, espada, también en el dash del espadachín) o una bala, en vez de por la ventana de 0,10 s al empezar el ataque. El arma de cada golpe sigue a su dibujo (`.arma` junto a la tira, `WeaponTrack`). Chispa y temblor pequeño al chocar; arma y cuerpo a la vez cuentan los dos.
+- 18/12/2026 — Controles reasignables: `input/Bindings` guarda la tecla y el botón actuales de cada acción (intercambio si se repiten) y `Action.getKey()`/`getButton()` leen de ahí; persistencia en `~/.local/share/juego/controles` (`core/BindingsStore`, formato `Properties`, se carga al arrancar; fichero ausente o corrupto cae a predeterminados). Pantalla nueva `ui/ControlsScreen` que abre Opciones → «Controles» (ya no en gris): una fila por acción (todas menos Salir) con glifo de teclado/ratón y de mando, la siguiente pulsación reasigna la tecla (teclado/ratón) o el botón (mando, gatillos incluidos), Esc/Start cancela la espera, la pulsación con la que se confirma no cuenta y hay fila «Restablecer predeterminados». Los cambios valen al instante y se guardan en el acto; estado nuevo `CONTROLS` en `Game`.
