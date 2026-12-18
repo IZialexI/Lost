@@ -185,12 +185,17 @@ final class StoryRules implements GameRules {
         return true;
     }
 
-    /** El jugador 1 sale del punto de control; el 2, junto al 1 (o al de su punto si el 1 no está). */
+    /**
+     * Junto a un compañero vivo, por detrás de él (el 2 al entrar, o
+     * cualquiera al revivir); si no hay nadie, en el último punto de control.
+     */
     @Override
     public Point2D.Double spawnPoint(World world, int index) {
-        if (index > 0 && !world.players().isEmpty() && world.players().getFirst().isAlive()) {
-            Player first = world.players().getFirst();
-            return new Point2D.Double(first.centerX() - first.facing * PARTNER_OFFSET, first.y + first.height);
+        for (int i = 0; i < world.players().size(); i++) {
+            Player partner = world.players().get(i);
+            if (i != index && partner.isAlive()) {
+                return new Point2D.Double(partner.centerX() - partner.facing * PARTNER_OFFSET, partner.y + partner.height);
+            }
         }
         if (checkpoint == 0 || level.sections().isEmpty()) {
             return level.start();

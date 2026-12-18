@@ -84,9 +84,4 @@ public record Level(String name, double width, double height, String next, Strin
     /** Decorado sin colisión: {@code type} es el dibujo; (x, feetY), sus pies. */
     public record Decor(String type, double x, double feetY) {
     }
-
-    /** ¿Es la última pantalla hecha? Entonces al acabarla sale el fin de la demo. */
-    public boolean isLast() {
-        return next == null;
-    }
 }
