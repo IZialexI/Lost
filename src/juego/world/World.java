@@ -83,6 +83,8 @@ public final class World {
 
     /** Grosor de las paredes laterales, ya dentro de la pantalla. */
     private static final double WALL_THICKNESS = 40;
+    /** Margen alrededor de la vista dentro del que las balas siguen vivas. */
+    private static final double VIEW_MARGIN = 200;
     /** Grosor del techo invisible; da igual mientras no se pueda atravesar de un paso. */
     private static final double CEILING_THICKNESS = 40;
     /**
@@ -137,6 +139,7 @@ public final class World {
      */
     private final List<PlayerInput> inputs = new ArrayList<>();
     private final ScreenShake screenShake = new ScreenShake();
+    private final Camera camera;
     /** Hay jugador 2: los enemigos nacen reforzados (y ya lo estaban los vivos). */
     private boolean coop;
 
@@ -174,10 +177,14 @@ public final class World {
         solids.add(new Rectangle2D.Double(180, floorY - 170, 220, 20)); // Plataformas.
         solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
         solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
+        // La arena es una pantalla de cámara fija: se ve entera, sin moverse.
+        camera = new Camera(width, height, width, height, List.of(new Camera.FixedZone(
+                new Rectangle2D.Double(0, 0, width, height), new Point2D.Double(width / 2.0, height / 2.0))));
 
         players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
         spawnEnemies();
+        camera.snapTo(getPlayer().centerX(), getPlayer().centerY());
     }
 
     public void update(PlayerInput input, double realDt) {
@@ -212,6 +219,7 @@ public final class World {
         pushPlayerOutOfEnemies();
         resolveImpacts();
         screenShake.update(realDt);
+        updateCamera(realDt);
 
         enemies.removeIf(enemy -> !enemy.isAlive());
         bullets.removeIf(bullet -> !bullet.isAlive());
@@ -220,6 +228,32 @@ public final class World {
         downedTime += realDt;
         resolveFalls();
         updateRounds(dt);
+    }
+
+    /**
+     * La cámara sigue al jugador o, en coop, al punto medio de los vivos (si
+     * no queda nadie, se queda donde estaba). Va en tiempo real: en la cámara
+     * lenta no se arrastra.
+     */
+    private void updateCamera(double realDt) {
+        double sumX = 0;
+        double sumY = 0;
+        int alive = 0;
+        for (Player player : players) {
+            if (player.isAlive()) {
+                sumX += player.centerX();
+                sumY += player.centerY();
+                alive++;
+            }
+        }
+        if (alive > 0) {
+            camera.update(sumX / alive, sumY / alive, realDt);
+        }
+    }
+
+    /** La cámara, para cinemáticas (fijarla, moverla y soltarla). */
+    Camera camera() {
+        return camera;
     }
 
     /** Velocidad a la que debe sonar el mundo: 1 normal, menos si el tiempo va frenado. */
@@ -246,9 +280,9 @@ public final class World {
         g.setColor(BACKGROUND);
         g.fillRect(0, 0, width, height);
 
-        // El mundo se pinta desplazado por el temblor; el HUD, más abajo, no.
+        // El mundo se pinta desde la cámara y desplazado por el temblor; el HUD, más abajo, no.
         Graphics2D scene = (Graphics2D) g.create();
-        scene.translate(screenShake.offsetX(), screenShake.offsetY());
+        scene.translate(screenShake.offsetX() - camera.viewX(), screenShake.offsetY() - camera.viewY());
         renderScene(scene);
         scene.dispose();
 
@@ -265,10 +299,10 @@ public final class World {
         g.setColor(SOLID);
         int margin = (int) Math.ceil(ScreenShake.MAX_OFFSET);
         for (Rectangle2D.Double solid : solids) {
-            if (!isOnScreen(solid)) {
-                continue; // El techo invisible: al temblar asomaría por arriba.
+            if (!camera.sees(solid, margin) || solid.y + solid.height <= 0) {
+                continue; // Fuera de la vista, o el techo invisible: al temblar asomaría por arriba.
             }
-            // Lo que toca el borde de la pantalla se alarga por fuera: al temblar no se ve el hueco.
+            // Lo que toca el borde del nivel se alarga por fuera: al temblar no se ve el hueco.
             int left = solid.x <= 0 ? -margin : (int) solid.x;
             int top = solid.y <= 0 ? -margin : (int) solid.y;
             int right = solid.x + solid.width >= width ? width + margin : (int) (solid.x + solid.width);
@@ -326,9 +360,13 @@ public final class World {
         return false;
     }
 
-    /** ¿Está dentro de la pantalla? Lo que sale (una bala hacia arriba) ya no vuelve. */
+    /**
+     * ¿Está a la vista de la cámara, con un margen? Lo que sale (una bala que
+     * se pierde) ya no vuelve. El margen deja vivir a la bala de un tirador
+     * que dispara desde justo fuera de la vista.
+     */
     boolean isOnScreen(Rectangle2D.Double box) {
-        return box.intersects(0, 0, width, height);
+        return camera.sees(box, VIEW_MARGIN);
     }
 
     /** El jugador 1; los demás solo existen si entra el coop drop-in. */
@@ -887,8 +925,8 @@ public final class World {
         // que se pueden usar y con lo que hacen en ese momento.
         if (player.isCounterAvailable()) {
             int size = 30;
-            int x = (int) Math.clamp(player.centerX() - 230, 10, width - 480);
-            int y = (int) player.y - 100;
+            int x = (int) Math.clamp(player.centerX() - camera.viewX() - 230, 10, width - 480);
+            int y = (int) player.y - camera.viewY() - 100;
             x += Glyphs.drawPrompt(g, Action.ATTACK, "Golpear", device, x, y, size) + 24;
             x += Glyphs.drawPrompt(g, Action.JUMP, "Rebotar", device, x, y, size) + 24;
             if (player.canThrow()) {
