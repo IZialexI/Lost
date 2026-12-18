@@ -11,18 +11,17 @@ import lost.input.PlayerInput;
 
 /**
  * Menú principal: título, récord y las cinco opciones del juego completo.
- * Funcionan Historia, Supervivencia, Opciones y Salir; Entrenamiento sale
- * en gris para que se vea ya cómo será el menú entero.
+ * Funcionan Modo Historia, Supervivencia, Entrenamiento, Opciones y Salir.
  */
 public final class MenuScreen {
 
     /** Lo que decidió el jugador en este menú. */
-    public enum Result { STORY, SURVIVAL, OPTIONS, QUIT, NONE }
+    public enum Result { STORY, SURVIVAL, TRAINING, OPTIONS, QUIT, NONE }
 
     private static final String TITLE = "LOST";
     private static final String[] LABELS = { "Modo Historia", "Supervivencia", "Entrenamiento", "Opciones", "Salir" };
-    private static final boolean[] ENABLED = { true, true, false, true, true };
-    private static final Result[] RESULTS = { Result.STORY, Result.SURVIVAL, Result.NONE, Result.OPTIONS, Result.QUIT };
+    private static final boolean[] ENABLED = { true, true, true, true, true };
+    private static final Result[] RESULTS = { Result.STORY, Result.SURVIVAL, Result.TRAINING, Result.OPTIONS, Result.QUIT };
 
     private final int width;
     private final int height;

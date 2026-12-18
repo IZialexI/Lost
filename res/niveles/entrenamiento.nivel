@@ -1,0 +1,50 @@
+# Arena de Entrenamiento: el doble de ancha que la de Supervivencia, para practicar.
+# Formato: docs/DISENO.md, «Formato de los niveles».
+nombre Entrenamiento
+tamano 2560 900
+lejano ciudad
+siguiente fin
+jugador 300 840
+
+solido 0 840 2560 60 suelo
+# Paredes de lado a lado: se ven y se pueden agarrar.
+solido 0 0 40 840 pared
+solido 2520 0 40 840 pared
+# Techo invisible (fuera de la vista) para que nada salga por arriba.
+solido 0 -40 2560 40 invisible noagarre
+
+# Plataformas repartidas por el ancho para practicar salto, gancho y pared;
+# nada por encima de x>2240 y y<600: la zona del ascensor queda libre.
+solido 260 670 220 20 plataforma
+solido 760 670 220 20 plataforma
+solido 1560 670 220 20 plataforma
+solido 500 510 220 20 plataforma
+solido 900 510 220 20 plataforma
+solido 1450 510 220 20 plataforma
+solido 800 350 220 20 plataforma
+solido 1750 350 220 20 plataforma
+# Pared suelta en medio, para practicar el rebote.
+solido 1260 420 40 200 pared
+
+# Sin zona de cámara fija: la cámara sigue al jugador por toda la arena.
+
+seccion Arena
+control 200 740 100 100
+# Abajo a la derecha, todo: aquí salen los enemigos que pide el menú.
+ascensor 2380 720 110 120
+
+fondo 0 2560 arena
+
+# Decorado sin colisión (tipo, x, pies): repartido por el doble de ancho.
+decorado maquina 2200 840
+decorado cajas 120 840
+decorado planta 640 840
+decorado terminal 1400 840
+decorado cartel 1280 300
+
+# Arena bien iluminada: que no cambie la jugabilidad.
+ambiente 0 2560 0.08 0c1226
+luz techo 400 6 640 e8f4ff 0.9
+luz techo 1280 6 640 e8f4ff 0.9
+luz techo 2160 6 640 e8f4ff 0.9
+luz radial 1280 450 560 c8e6ff 0.5

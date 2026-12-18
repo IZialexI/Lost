@@ -105,6 +105,7 @@ public final class World {
     private static final Color ANNOUNCE = new Color(60, 255, 170);
     /** Fichero de la arena de Supervivencia en {@code res/niveles/}. */
     private static final String SURVIVAL_LEVEL = "supervivencia";
+    private static final String TRAINING_LEVEL = "entrenamiento";
 
     /** Texto flotante que sube y se desvanece ("PARRY", "¡ROTO!"...). */
     private record Popup(String text, double x, double y, double createdAt) {
@@ -193,6 +194,20 @@ public final class World {
     /** Partida de Supervivencia en su arena: así empieza cualquier mundo sin más datos. */
     public World(int width, int height, SoundPlayer sounds) {
         this(width, height, LevelParser.load(SURVIVAL_LEVEL), new SurvivalRules(), sounds);
+    }
+
+    /** Arena de Entrenamiento: práctica libre de enemigos, sin rondas ni fin. */
+    public static World training(int width, int height, SoundPlayer sounds) {
+        Level level = LevelParser.load(TRAINING_LEVEL);
+        return new World(width, height, level, new TrainingRules(level), sounds);
+    }
+
+    /**
+     * Enemigos pedidos desde fuera (el menú del modo Entrenamiento). Los demás
+     * modos no tienen cola de pedidos: se lo pasan a las reglas y no pasa nada.
+     */
+    public void requestEnemies(Map<Level.EnemyType, Integer> counts) {
+        rules.request(counts);
     }
 
     /**
@@ -1278,6 +1293,7 @@ public final class World {
         g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
         String roundText = rules.hudText();
         g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
+        rules.renderHud(g, device, width);
 
         // Un bloque de HUD por jugador (corazones + barras + iconos),
         // apilados: con el jugador 2, el suyo va debajo.

@@ -28,6 +28,7 @@ import lost.ui.OptionsScreen;
 import lost.ui.PauseScreen;
 import lost.ui.StoryMenuScreen;
 import lost.ui.StoryOverScreen;
+import lost.ui.TrainingScreen;
 import lost.world.GameOptions;
 import lost.world.World;
 
@@ -69,7 +70,7 @@ public final class Game implements Runnable {
      * es una clase de {@code lost.ui}; aquí solo se decide a cuál se pasa.
      */
     private enum State { MENU, OPTIONS, CONTROLS, INPUT_TEST, PLAYING, TRANSITION, PAUSED, GAMEOVER, STORY_OVER, DEMO_END,
-            STORY_MENU, LEVEL_SELECT }
+            STORY_MENU, LEVEL_SELECT, TRAINING, TRAINING_MENU }
 
     /** Primera pantalla de Historia; las demás se encadenan con «siguiente» en cada fichero. */
     private static final String FIRST_STORY_LEVEL = "pantalla1";
@@ -117,8 +118,12 @@ public final class Game implements Runnable {
     private List<String> storyLevelLabels;
     private StoryMenuScreen storyMenu;
     private LevelSelectScreen levelSelect;
+    /** Menú de enemigos del Entrenamiento: se conserva entre reintentos para no perder las cantidades. */
+    private TrainingScreen trainingScreen;
     /** Si la partida en curso es de Historia: en Supervivencia no hay progreso que guardar. */
     private boolean inStory;
+    /** Si la partida en curso es de Entrenamiento: su botón de menú de enemigos solo funciona ahí. */
+    private boolean inTraining;
     /** Punto de control guardado la última vez; el siguiente guardado es el que cambie respecto a este. */
     private int savedCheckpoint = -1;
     private State state = State.MENU;
@@ -195,6 +200,8 @@ public final class Game implements Runnable {
             case CONTROLS -> updateControls();
             case INPUT_TEST -> updateInputTest();
             case PLAYING -> updatePlaying();
+            case TRAINING -> updatePlaying();
+            case TRAINING_MENU -> updateTrainingMenu();
             case TRANSITION -> updateTransition();
             case PAUSED -> updatePaused();
             case GAMEOVER -> updateGameOver();
@@ -204,7 +211,7 @@ public final class Game implements Runnable {
             case LEVEL_SELECT -> updateLevelSelect();
         }
         // Solo jugando: en la pausa los menús suenan normales aunque el mundo esté a cámara lenta.
-        mixer.setSpeed(state == State.PLAYING ? world.soundSpeed() : 1);
+        mixer.setSpeed(state == State.PLAYING || state == State.TRAINING ? world.soundSpeed() : 1);
     }
 
     /** El menú decide: «Modo Historia» abre su menú (o entra directo, probando); «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
@@ -219,6 +226,7 @@ public final class Game implements Runnable {
                 }
             }
             case SURVIVAL -> startSurvival();
+            case TRAINING -> startTraining();
             case OPTIONS -> openOptions(State.MENU);
             case QUIT -> stop();
             case NONE -> {
@@ -338,6 +346,11 @@ public final class Game implements Runnable {
             state = State.PAUSED;
             return;
         }
+        if (inTraining && input.wasPressed(Action.ENEMY_MENU)) {
+            // El menú de enemigos solo existe en Entrenamiento; la partida queda congelada debajo.
+            state = State.TRAINING_MENU;
+            return;
+        }
         advanceTransition();
         tryJoinSecondPlayer();
         // En coop, el mando del jugador 2 deja de contar para el 1.
@@ -424,6 +437,7 @@ public final class Game implements Runnable {
             case OPTIONS -> openOptions(State.PAUSED);
             case MAIN_MENU -> {
                 world = null; // Se abandona la partida.
+                trainingScreen = null; // Al volver a entrar en Entrenamiento, cantidades por defecto.
                 state = State.MENU;
             }
             case NONE -> {
@@ -458,8 +472,39 @@ public final class Game implements Runnable {
         }
     }
 
+    /**
+     * Menú de enemigos encima del Entrenamiento congelado: «Generar» pide los
+     * enemigos elegidos y ambos estados vuelven a la partida.
+     */
+    private void updateTrainingMenu() {
+        switch (trainingScreen.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case SPAWN -> {
+                world.requestEnemies(trainingScreen.counts());
+                state = State.TRAINING;
+            }
+            case CLOSE -> state = State.TRAINING;
+            case NONE -> {
+            }
+        }
+    }
+
+    /**
+     * Entrenamiento: arena de práctica sin fin. Al caer todos se empieza
+     * otra vez directamente; el menú de enemigos se conserva entre reintentos
+     * para que las cantidades elegidas no se pierdan.
+     */
+    private void startTraining() {
+        inStory = false;
+        inTraining = true;
+        if (trainingScreen == null) {
+            trainingScreen = new TrainingScreen(WIDTH, HEIGHT, mixer); // Entrando desde el menú principal: cantidades por defecto.
+        }
+        startGame(World.training(WIDTH, HEIGHT, mixer), this::startTraining);
+    }
+
     private void startSurvival() {
         inStory = false; // En Supervivencia no hay progreso que guardar.
+        inTraining = false;
         startGame(new World(WIDTH, HEIGHT, mixer), this::showSurvivalEnd);
     }
 
@@ -473,6 +518,7 @@ public final class Game implements Runnable {
         storyEntry = carry;
         transition = null; // Un reintento o una pantalla nueva no heredan un fundido a medias.
         inStory = true;
+        inTraining = false;
         savedCheckpoint = -1; // Pantalla nueva: sea cual sea su punto de partida, hay que guardarlo.
         // El compañero sigue si estaba y su mando está conectado; si no, entra luego como siempre.
         PlayerInput second = carry != null && input.hasSecondGamepad() ? input.secondPlayerInput() : null;
@@ -556,6 +602,11 @@ public final class Game implements Runnable {
                 if (transition != null) {
                     transition.render(g); // El fundido desde negro.
                 }
+            }
+            case TRAINING -> world.render(g, device);
+            case TRAINING_MENU -> {
+                world.render(g, device);
+                trainingScreen.render(g, device);
             }
             case TRANSITION -> {
                 world.render(g, device);

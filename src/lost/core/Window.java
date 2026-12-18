@@ -74,6 +74,9 @@ public class Window {
         canvas = new Canvas();
         canvas.setPreferredSize(new Dimension(width, height));
         canvas.setIgnoreRepaint(true); // Pintamos nosotros, no Swing.
+        // Tab dispara el menú de enemigos (Action.ENEMY_MENU): sin esto, Swing se
+        // lo queda para mover el foco entre componentes y la tecla no llegaría al juego.
+        canvas.setFocusTraversalKeysEnabled(false);
         canvas.addKeyListener(keyboard);
         canvas.addKeyListener(new KeyAdapter() {
             @Override

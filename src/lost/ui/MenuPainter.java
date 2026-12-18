@@ -36,13 +36,17 @@ final class MenuPainter {
         g.drawString(text, (width - metrics.stringWidth(text)) / 2, baselineY);
     }
 
-    /** Fila de ayuda abajo a la izquierda: mover, confirmar y lo que haga «salir» en esa pantalla. */
-    static void hints(Graphics2D g, int height, DeviceType device, String exitLabel) {
+    /**
+     * Fila de ayuda abajo a la izquierda: mover, confirmar y lo que haga «salir» en esa pantalla.
+     *
+     * @return la x donde termina la fila, para poder seguir dibujando a su derecha.
+     */
+    static int hints(Graphics2D g, int height, DeviceType device, String exitLabel) {
         int size = 28;
         int y = height - 70;
         int x = 24;
         x += Glyphs.drawPrompt(g, Action.MOVE_UP, "Mover", device, x, y, size) + 24;
         x += Glyphs.drawPrompt(g, Action.JUMP, "Confirmar", device, x, y, size) + 24;
-        Glyphs.drawPrompt(g, Action.EXIT, exitLabel, device, x, y, size);
+        return x + Glyphs.drawPrompt(g, Action.EXIT, exitLabel, device, x, y, size);
     }
 }
