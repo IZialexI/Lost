@@ -17,12 +17,13 @@ import juego.input.PlayerInput;
 public final class OptionsScreen {
 
     /** Lo que decidió el jugador en este submenú. */
-    public enum Result { INPUT_TEST, CONTROLS, FULLSCREEN, BACK, NONE }
+    public enum Result { INPUT_TEST, CONTROLS, FULLSCREEN, BLOOD, BACK, NONE }
 
-    private static final String[] LABELS = { "Prueba de entrada", "Controles", "Pantalla completa", "Sonido", "Volver" };
-    private static final boolean[] ENABLED = { true, true, true, false, true };
-    private static final Result[] RESULTS = { Result.INPUT_TEST, Result.CONTROLS, Result.FULLSCREEN, Result.NONE, Result.BACK };
+    private static final String[] LABELS = { "Prueba de entrada", "Controles", "Pantalla completa", "Sangre", "Sonido", "Volver" };
+    private static final boolean[] ENABLED = { true, true, true, true, false, true };
+    private static final Result[] RESULTS = { Result.INPUT_TEST, Result.CONTROLS, Result.FULLSCREEN, Result.BLOOD, Result.NONE, Result.BACK };
     private static final int FULLSCREEN_INDEX = 2;
+    private static final int BLOOD_INDEX = 3;
 
     private final int width;
     private final int height;
@@ -44,7 +45,13 @@ public final class OptionsScreen {
 
     /** @param fullscreen cómo está la pantalla ahora: también cambia con F11, sin pasar por aquí. */
     public void render(Graphics2D g, DeviceType device, boolean fullscreen) {
+        render(g, device, fullscreen, true);
+    }
+
+    /** @param blood si los golpes sacan sangre (si no, chispas). */
+    public void render(Graphics2D g, DeviceType device, boolean fullscreen, boolean blood) {
         list.setLabel(FULLSCREEN_INDEX, LABELS[FULLSCREEN_INDEX] + (fullscreen ? ": sí" : ": no"));
+        list.setLabel(BLOOD_INDEX, LABELS[BLOOD_INDEX] + (blood ? ": sí" : ": no"));
         MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
