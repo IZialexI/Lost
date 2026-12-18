@@ -154,6 +154,7 @@ public final class World {
     private int navSolids;
     private final Effects effects = new Effects();
     private final Lighting lighting;
+    private final Rain rain;
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
@@ -287,6 +288,7 @@ public final class World {
         camera = new Camera(width, height, level.width(), level.height(), zones);
         scenery = new Scenery(level, width, height);
         lighting = new Lighting(level, width, height);
+        rain = new Rain(level.rains(), width, height);
 
         players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
@@ -302,7 +304,8 @@ public final class World {
         clock += dt;
         inputs.set(0, input);
         for (int i = 0; i < players.size(); i++) {
-            players.get(i).update(inputs.get(i), this, dt);
+            // En una cinemática cada jugador sigue su guion, no su mando.
+            players.get(i).update(isCutscene() ? rules.cutscene().inputOf(i) : inputs.get(i), this, dt);
         }
         resolveShockwave();
 
@@ -317,8 +320,10 @@ public final class World {
         }
 
         resolveParries(); // Antes que los golpes enemigos: la katana que llega a tiempo los para.
-        resolveEnemyAttacks();
-        resolveBullets();
+        if (!isCutscene()) { // Empezada la cinemática ya no se puede caer.
+            resolveEnemyAttacks();
+            resolveBullets();
+        }
         reflectBulletsOnSpecialDash();
         resolvePlayerAttack();
         resolvePiercing();
@@ -399,6 +404,8 @@ public final class World {
         renderScene(scene);
         scene.dispose();
 
+        rain.render(g, camera.viewX(), camera.viewY(), clock);
+
         // La luz va sobre el mundo y bajo lo que brilla por sí mismo (balas, chispas) y el HUD.
         if (lighting.isActive()) {
             collectLights();
@@ -412,6 +419,10 @@ public final class World {
         if (anyCounterWindow()) {
             g.setColor(COUNTER_TINT);
             g.fillRect(0, 0, width, height);
+        }
+        if (isCutscene()) {
+            rules.cutscene().renderOverlay(g, device);
+            return; // Sin HUD ni avisos.
         }
         renderHud(g, device);
         renderDowned(g);
@@ -442,9 +453,12 @@ public final class World {
             enemy.render(copy);
             copy.dispose();
         }
-        for (Player player : players) {
+        for (int i = 0; i < players.size(); i++) {
+            if (isCutscene() && !rules.cutscene().shows(i)) {
+                continue;
+            }
             Graphics2D copy = (Graphics2D) g.create();
-            player.render(copy);
+            players.get(i).render(copy);
             copy.dispose();
         }
         renderShockwave(g);
@@ -456,10 +470,14 @@ public final class World {
             bullet.render(g);
         }
         // El cable y la marca del gancho son guía para el jugador: se ven siempre, aunque la sala esté a oscuras.
-        for (Player player : players) {
-            Graphics2D copy = (Graphics2D) g.create();
-            player.renderHook(copy);
-            copy.dispose();
+        if (isCutscene()) {
+            rules.cutscene().renderEmissive(g);
+        } else {
+            for (Player player : players) {
+                Graphics2D copy = (Graphics2D) g.create();
+                player.renderHook(copy);
+                copy.dispose();
+            }
         }
         // Las barras, el «!» y la línea de puntería avisan: tampoco los tapa la oscuridad.
         for (Enemy enemy : enemies) {
@@ -670,6 +688,29 @@ public final class World {
         sounds.play(Sound.PARRY);
     }
 
+    /** Empieza la cinemática final, con la salida en esa zona. */
+    EscapeCutscene createEscape(Rectangle2D.Double exit) {
+        return new EscapeCutscene(this, exit, width, height);
+    }
+
+    /** Fuera enemigos y balas, sin más: lo que viene ahora es una cinemática. */
+    void clearCombat() {
+        enemies.clear();
+        bullets.clear();
+    }
+
+    /** ¿Hay una cinemática en marcha? Entonces Salir no pausa: la salta. */
+    public boolean isCutscene() {
+        return rules.cutscene() != null;
+    }
+
+    /** Salta la cinemática en marcha, si la hay. */
+    public void skipCutscene() {
+        if (isCutscene()) {
+            rules.cutscene().skip();
+        }
+    }
+
     /** ¿Ha terminado la pantalla (el ascensor, en Historia)? */
     public boolean isComplete() {
         return rules.isComplete();
@@ -755,8 +796,8 @@ public final class World {
      * estamina) y los que nazcan también.
      */
     public void addSecondPlayer(PlayerInput input) {
-        if (coop || allPlayersDead()) {
-            return; // Ya está dentro, o la partida se está acabando.
+        if (coop || allPlayersDead() || isCutscene()) {
+            return; // Ya está dentro, o la partida (o la pantalla) se está acabando.
         }
         inputs.add(input);
         players.add(createPlayer(1, Player.MAX_HEALTH));

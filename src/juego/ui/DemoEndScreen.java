@@ -49,8 +49,7 @@ public final class DemoEndScreen {
 
             copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 30f));
             copy.setColor(MenuPainter.IDLE);
-            MenuPainter.centered(copy, width, "Eclipse sube al siguiente piso de la torre…", 320);
-            MenuPainter.centered(copy, width, "Gracias por jugar.", 370);
+            MenuPainter.centered(copy, width, "Gracias por jugar.", 340);
 
             // «Pulsa [glifo] para volver al menú», centrado: se mide con el glifo dentro.
             int size = 36;

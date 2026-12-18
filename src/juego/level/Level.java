@@ -31,11 +31,13 @@ import java.util.List;
  * @param decor    decorado sin colisión de la capa de juego.
  * @param ambients oscuridad ambiente por tramo horizontal (vacío: el nivel no se oscurece).
  * @param lights   fuentes de luz fijas.
+ * @param exit     salida que lanza la cinemática final, o {@code null}.
+ * @param rains    tramos horizontales a la intemperie, donde llueve.
  */
 public record Level(String name, String subtitle, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
         List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
-        List<Ambient> ambients, List<Light> lights) {
+        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains) {
 
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }
@@ -69,10 +71,11 @@ public record Level(String name, String subtitle, double width, double height, S
      * @param section tramo al que pertenece (-1 si el nivel no tiene tramos).
      * @param room    habitación, índice en {@link Level#rooms()}, o -1 si no es de ninguna.
      * @param facing  hacia dónde mira al aparecer (1 derecha, -1 izquierda).
+     * @param wave   oleada dentro de su tramo: la 1 está desde el principio; las demás llegan, ya en combate, al caer la anterior.
      * @param patrolLeft  sin activar, patrulla entre estas dos x (centro de los pies); {@code NaN} si se queda quieto.
      */
     public record EnemySpawn(EnemyType type, double x, double feetY, int section, int room, int facing,
-            double patrolLeft, double patrolRight) {
+            double patrolLeft, double patrolRight, int wave) {
 
         public boolean patrols() {
             return !Double.isNaN(patrolLeft);
@@ -81,6 +84,14 @@ public record Level(String name, String subtitle, double width, double height, S
 
     /** El ascensor: se abre al limpiar de enemigos su tramo ({@code section}). */
     public record Elevator(Rectangle2D.Double area, int section) {
+    }
+
+    /** La salida al aire libre: limpio su tramo ({@code section}), entrar en ella lanza la cinemática final. */
+    public record Exit(Rectangle2D.Double area, int section) {
+    }
+
+    /** Entre estas dos x llueve. */
+    public record Rain(double fromX, double toX) {
     }
 
     /**

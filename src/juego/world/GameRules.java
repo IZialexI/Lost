@@ -31,6 +31,14 @@ interface GameRules {
     default void collectLights(Lighting lighting, double clock) {
     }
 
+    /**
+     * La cinemática en marcha, o {@code null}. Mientras dure, manda ella: los
+     * jugadores siguen su guion, nadie hiere a nadie y no hay HUD.
+     */
+    default EscapeCutscene cutscene() {
+        return null;
+    }
+
     /** Ronda alcanzada; 0 en los modos sin rondas. */
     default int round() {
         return 0;
