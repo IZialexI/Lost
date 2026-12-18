@@ -1,0 +1,185 @@
+package juego.level;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Lee una pantalla de {@code res/niveles/<nombre>.nivel}: texto simple, una
+ * orden por línea, para poder hacer pantallas sin tocar código. El formato
+ * está documentado en {@code docs/DISENO.md} («Formato de los niveles»).
+ * <p>
+ * Las órdenes {@code sala}, {@code enemigo} y {@code ascensor} se refieren al
+ * último {@code seccion} (y los enemigos, a la última {@code sala}), así el
+ * fichero se lee de arriba abajo como se juega. Un error dice la línea.
+ */
+public final class LevelParser {
+
+    /** Carpeta de los niveles dentro de los recursos. */
+    private static final String FOLDER = "/niveles/";
+
+    private String name = "";
+    private double width;
+    private double height;
+    private String next;
+    private String far = "ciudad";
+    private Point2D.Double start;
+    private final List<Level.Block> blocks = new ArrayList<>();
+    private final List<Level.CameraZone> cameras = new ArrayList<>();
+    private final List<Level.Section> sections = new ArrayList<>();
+    private final List<Level.Room> rooms = new ArrayList<>();
+    private final List<Level.EnemySpawn> enemies = new ArrayList<>();
+    private Level.Elevator elevator;
+    private final List<Level.Backdrop> backdrops = new ArrayList<>();
+    private final List<Level.Decor> decor = new ArrayList<>();
+    /** Sala en curso: los enemigos que vengan son de ella. Se cierra al empezar otra sección. */
+    private int room = -1;
+
+    private LevelParser() {
+    }
+
+    /** Carga el nivel {@code res/niveles/<file>.nivel}. */
+    public static Level load(String file) {
+        String path = FOLDER + file + ".nivel";
+        try (InputStream in = LevelParser.class.getResourceAsStream(path)) {
+            if (in == null) {
+                throw new IllegalArgumentException("No existe el nivel " + path);
+            }
+            return parse(new String(in.readAllBytes(), StandardCharsets.UTF_8), path);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Lee un nivel a partir de su texto; {@code source} solo sirve para los mensajes de error. */
+    public static Level parse(String text, String source) {
+        LevelParser parser = new LevelParser();
+        String[] lines = text.split("\\R");
+        for (int i = 0; i < lines.length; i++) {
+            int comment = lines[i].indexOf('#');
+            String clean = (comment >= 0 ? lines[i].substring(0, comment) : lines[i]).trim();
+            if (clean.isEmpty()) {
+                continue;
+            }
+            try {
+                parser.command(clean.split("\\s+"));
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException(source + ":" + (i + 1) + ": " + e.getMessage(), e);
+            }
+        }
+        return parser.build(source);
+    }
+
+    private void command(String[] words) {
+        switch (words[0].toLowerCase(Locale.ROOT)) {
+            case "nombre" -> name = String.join(" ", List.of(words).subList(1, words.length));
+            case "tamano", "tamaño" -> {
+                width = number(words, 1);
+                height = number(words, 2);
+            }
+            case "siguiente" -> next = words[1].equals("fin") ? null : words[1];
+            case "lejano" -> far = words[1];
+            case "jugador" -> start = new Point2D.Double(number(words, 1), number(words, 2));
+            case "solido", "sólido" -> blocks.add(block(words));
+            case "camara", "cámara" -> cameras.add(new Level.CameraZone(rect(words, 1),
+                    new Point2D.Double(number(words, 5), number(words, 6))));
+            case "seccion", "sección" -> {
+                // El punto de control llega con «control»; hasta entonces, el de la sección anterior.
+                sections.add(new Level.Section(words[1], null, null));
+                room = -1;
+            }
+            case "control" -> {
+                Level.Section last = currentSection(words[0]);
+                Rectangle2D.Double area = rect(words, 1);
+                sections.set(sections.size() - 1, new Level.Section(last.name(), area,
+                        new Point2D.Double(area.getCenterX(), area.getMaxY())));
+            }
+            case "sala" -> {
+                currentSection(words[0]);
+                rooms.add(new Level.Room(rect(words, 1), sections.size() - 1));
+                room = rooms.size() - 1;
+            }
+            case "enemigo" -> enemies.add(new Level.EnemySpawn(enemyType(words[1]), number(words, 2), number(words, 3),
+                    sections.size() - 1, room, words.length > 4 ? (int) Math.signum(number(words, 4)) : -1));
+            case "ascensor" -> {
+                currentSection(words[0]);
+                elevator = new Level.Elevator(rect(words, 1), sections.size() - 1);
+            }
+            case "fondo" -> backdrops.add(new Level.Backdrop(number(words, 1), number(words, 2), words[3]));
+            case "decorado" -> decor.add(new Level.Decor(words[1], number(words, 2), number(words, 3)));
+            default -> throw new IllegalArgumentException("orden desconocida «" + words[0] + "»");
+        }
+    }
+
+    /** {@code solido x y ancho alto [material] [noagarre]}; sin material, sale de la forma. */
+    private Level.Block block(String[] words) {
+        Rectangle2D.Double box = rect(words, 1);
+        Level.Material material = null;
+        boolean grabbable = true;
+        for (int i = 5; i < words.length; i++) {
+            switch (words[i]) {
+                case "suelo" -> material = Level.Material.FLOOR;
+                case "pared" -> material = Level.Material.WALL;
+                case "plataforma" -> material = Level.Material.PLATFORM;
+                case "techo" -> material = Level.Material.CEILING;
+                case "invisible" -> material = Level.Material.INVISIBLE;
+                case "noagarre" -> grabbable = false;
+                default -> throw new IllegalArgumentException("material desconocido «" + words[i] + "»");
+            }
+        }
+        if (material == null) {
+            // Lo alto es pared, lo fino plataforma y el resto un bloque de suelo.
+            material = box.height >= 120 ? Level.Material.WALL
+                    : box.height <= 24 ? Level.Material.PLATFORM : Level.Material.FLOOR;
+        }
+        return new Level.Block(box, material, grabbable);
+    }
+
+    private static Level.EnemyType enemyType(String word) {
+        return switch (word) {
+            case "ligero" -> Level.EnemyType.LIGHT_GUARD;
+            case "pesado" -> Level.EnemyType.HEAVY_GUARD;
+            case "ninja" -> Level.EnemyType.NINJA;
+            default -> throw new IllegalArgumentException("enemigo desconocido «" + word + "»");
+        };
+    }
+
+    private Level.Section currentSection(String command) {
+        if (sections.isEmpty()) {
+            throw new IllegalArgumentException("«" + command + "» antes de la primera «seccion»");
+        }
+        return sections.getLast();
+    }
+
+    private static Rectangle2D.Double rect(String[] words, int from) {
+        return new Rectangle2D.Double(number(words, from), number(words, from + 1),
+                number(words, from + 2), number(words, from + 3));
+    }
+
+    private static double number(String[] words, int index) {
+        if (index >= words.length) {
+            throw new IllegalArgumentException("faltan números en «" + words[0] + "»");
+        }
+        return Double.parseDouble(words[index]);
+    }
+
+    private Level build(String source) {
+        if (width <= 0 || height <= 0 || start == null) {
+            throw new IllegalArgumentException(source + ": faltan «tamano» o «jugador»");
+        }
+        for (Level.Section section : sections) {
+            if (section.checkpoint() == null) {
+                throw new IllegalArgumentException(source + ": la sección «" + section.name() + "» no tiene «control»");
+            }
+        }
+        return new Level(name, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
+                List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
+                List.copyOf(backdrops), List.copyOf(decor));
+    }
+}

@@ -8,26 +8,30 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 import juego.audio.Sound;
 import juego.audio.SoundPlayer;
 import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.PlayerInput;
+import juego.level.Level;
+import juego.level.LevelParser;
 import juego.ui.Glyphs;
 
 /**
- * La escena de juego: el escenario, los jugadores, los enemigos y las balas.
+ * La escena de juego: el nivel, los jugadores, los enemigos y las balas.
  * Mueve a todos y resuelve el combate entre ellos.
  * <p>
- * La partida sobrevive por rondas: cada ronda lanza una oleada (la 1 es un
- * bruto y un tirador; cada ronda siguiente añade un enemigo más, hasta un
- * tope) y, cuando todos caen, pasa una corta pasada antes de la siguiente.
- * Puede haber un segundo jugador (coop drop-in, naranja) con su propia
- * entrada. Si cae uno, queda abatido hasta que empieza la ronda siguiente;
- * cuando TODOS mueren, la partida termina: de eso se encarga
- * {@link juego.core.Game}.
+ * Lo que es de cada modo de juego (las rondas de Supervivencia; en Historia,
+ * los enemigos dormidos, los puntos de control y el ascensor) lo llevan sus
+ * {@link GameRules}. El escenario sale de un {@link Level} leído de
+ * {@code res/niveles/}. Puede haber un segundo jugador (coop drop-in,
+ * naranja) con su propia entrada. Cuando TODOS mueren, la partida termina:
+ * de eso se encarga {@link juego.core.Game}.
  */
 public final class World {
 
@@ -52,12 +56,10 @@ public final class World {
     private static final double SLOW_SOUND_SPEED = 0.4;
     /** Segundos que tarda el tiempo en detenerse del todo cuando caen todos los jugadores. */
     private static final double DEATH_TIME = 0.75;
-    /** Pasada corta entre la ronda que cae y la siguiente. */
-    private static final double WAVE_BREAK = 1.5;
     private static final double POPUP_TIME = 0.7;
-
-    /** Tope de enemigos por oleada: más que no caben o se amontonan. */
-    private static final int MAX_ENEMIES_PER_ROUND = 8;
+    /** Un aviso grande («ASCENSOR ACTIVO») se lee este rato y luego se desvanece. */
+    private static final double ANNOUNCE_TIME = 2.2;
+    private static final double ANNOUNCE_FADE = 0.6;
 
     private static final double SHOCKWAVE_VISUAL_TIME = 0.3;
 
@@ -81,12 +83,8 @@ public final class World {
     private static final double SHAKE_SHOCKWAVE = 4;
     private static final double SHAKE_SHOCKWAVE_TIME = 0.2;
 
-    /** Grosor de las paredes laterales, ya dentro de la pantalla. */
-    private static final double WALL_THICKNESS = 40;
     /** Margen alrededor de la vista dentro del que las balas siguen vivas. */
     private static final double VIEW_MARGIN = 200;
-    /** Grosor del techo invisible; da igual mientras no se pueda atravesar de un paso. */
-    private static final double CEILING_THICKNESS = 40;
     /**
      * Un sólido tan alto o más es una pared a la que agarrarse; las plataformas
      * (20 px) y el techo no. Vale para cualquier escenario futuro.
@@ -104,12 +102,11 @@ public final class World {
     private static final Color THROW_POWER = new Color(60, 210, 190);
     private static final Color THROW_POWER_EMPTY = new Color(30, 65, 65);
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
+    private static final Color ANNOUNCE = new Color(60, 255, 170);
     /** Mismo personaje para los dos; el jugador 2 se distingue por un tinte naranja. */
     private static final Color[] PLAYER_TINTS = { null, new Color(255, 140, 30, 120) };
-    /** Parte de la vida con la que vuelve un abatido. */
-    private static final double REVIVE_HEALTH = 0.5;
-    /** Dónde aparece cada jugador, al entrar y al revivir. */
-    private static final double[] PLAYER_STARTS = { 120, 220 };
+    /** Fichero de la arena de Supervivencia en {@code res/niveles/}. */
+    private static final String SURVIVAL_LEVEL = "supervivencia";
 
     /** Texto flotante que sube y se desvanece ("PARRY", "¡ROTO!"...). */
     private record Popup(String text, double x, double y, double createdAt) {
@@ -123,10 +120,14 @@ public final class World {
     private static final Color SPARK = new Color(255, 240, 170);
 
     private final SoundPlayer sounds;
+    /** Tamaño de la vista (la pantalla): el HUD se pinta en él. */
     private final int width;
     private final int height;
-    private final double floorY;
+    private final Level level;
+    private final GameRules rules;
     private final List<Rectangle2D.Double> solids = new ArrayList<>();
+    /** Sólidos cuyos bordes no se pueden agarrar con el gancho (por identidad: dos iguales pueden ser distintos). */
+    private final Set<Rectangle2D.Double> notGrabbable = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
@@ -153,37 +154,54 @@ public final class World {
 
     /** Tiempo total de juego. Sirve para la vida de los textos flotantes. */
     private double clock;
-    /** Ronda en curso (empieza en 1) y cuenta atrás de la pasada entre rondas. */
-    private int round = 1;
-    private double waveTimer;
+    /** Aviso grande del modo de juego y segundos reales desde que salió. */
+    private String announceText;
+    private double announceTime = Double.POSITIVE_INFINITY;
     /** Última onda expansiva, solo para dibujarla: dónde, cuándo y de qué tipo. */
     private double shockwaveX;
     private double shockwaveY;
     private double shockwaveAt = Double.NEGATIVE_INFINITY;
     private Shockwave lastShockwave;
 
+    /** Partida de Supervivencia en su arena: así empieza cualquier mundo sin más datos. */
     public World(int width, int height, SoundPlayer sounds) {
+        this(width, height, LevelParser.load(SURVIVAL_LEVEL), new SurvivalRules(), sounds);
+    }
+
+    /**
+     * Una pantalla de Historia.
+     *
+     * @param levelFile  nombre del fichero en {@code res/niveles/}, sin extensión.
+     * @param checkpoint tramo desde el que se empieza: 0, o el último punto de control al reintentar.
+     */
+    public static World story(int width, int height, String levelFile, int checkpoint, SoundPlayer sounds) {
+        Level level = LevelParser.load(levelFile);
+        return new World(width, height, level, new StoryRules(level, checkpoint), sounds);
+    }
+
+    World(int width, int height, Level level, GameRules rules, SoundPlayer sounds) {
         this.sounds = sounds;
         this.width = width;
         this.height = height;
-        this.floorY = height - 60;
-
-        solids.add(new Rectangle2D.Double(0, floorY, width, height - floorY)); // Suelo.
-        // Paredes dentro de la pantalla, de arriba hasta el suelo: se ven y se pueden agarrar.
-        solids.add(new Rectangle2D.Double(0, 0, WALL_THICKNESS, floorY)); // Pared izquierda.
-        solids.add(new Rectangle2D.Double(width - WALL_THICKNESS, 0, WALL_THICKNESS, floorY)); // Pared derecha.
-        // Techo invisible (queda fuera de la pantalla) para que nada salga por arriba.
-        solids.add(new Rectangle2D.Double(0, -CEILING_THICKNESS, width, CEILING_THICKNESS));
-        solids.add(new Rectangle2D.Double(180, floorY - 170, 220, 20)); // Plataformas.
-        solids.add(new Rectangle2D.Double(width - 400, floorY - 170, 220, 20));
-        solids.add(new Rectangle2D.Double(width / 2.0 - 110, floorY - 330, 220, 20));
-        // La arena es una pantalla de cámara fija: se ve entera, sin moverse.
-        camera = new Camera(width, height, width, height, List.of(new Camera.FixedZone(
-                new Rectangle2D.Double(0, 0, width, height), new Point2D.Double(width / 2.0, height / 2.0))));
+        this.level = level;
+        this.rules = rules;
+        for (Level.Block block : level.blocks()) {
+            // Copias: la partida puede cambiarlos sin tocar los datos del nivel.
+            Rectangle2D.Double solid = (Rectangle2D.Double) block.box().clone();
+            solids.add(solid);
+            if (!block.grabbable()) {
+                notGrabbable.add(solid);
+            }
+        }
+        List<Camera.FixedZone> zones = new ArrayList<>();
+        for (Level.CameraZone zone : level.cameras()) {
+            zones.add(new Camera.FixedZone(zone.area(), zone.center()));
+        }
+        camera = new Camera(width, height, level.width(), level.height(), zones);
 
         players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
-        spawnEnemies();
+        rules.start(this);
         camera.snapTo(getPlayer().centerX(), getPlayer().centerY());
     }
 
@@ -226,8 +244,9 @@ public final class World {
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
         sparks.removeIf(spark -> clock - spark.createdAt() > SPARK_TIME);
         downedTime += realDt;
+        announceTime += realDt;
         resolveFalls();
-        updateRounds(dt);
+        rules.update(this, dt);
     }
 
     /**
@@ -292,6 +311,7 @@ public final class World {
         }
         renderHud(g, device);
         renderDowned(g);
+        renderAnnouncement(g);
     }
 
     /** Todo lo que está en el mundo: escenario, personajes, balas, ondas y textos flotantes. */
@@ -305,10 +325,12 @@ public final class World {
             // Lo que toca el borde del nivel se alarga por fuera: al temblar no se ve el hueco.
             int left = solid.x <= 0 ? -margin : (int) solid.x;
             int top = solid.y <= 0 ? -margin : (int) solid.y;
-            int right = solid.x + solid.width >= width ? width + margin : (int) (solid.x + solid.width);
-            int bottom = solid.y + solid.height >= height ? height + margin : (int) (solid.y + solid.height);
+            int right = solid.x + solid.width >= level.width() ? (int) level.width() + margin : (int) (solid.x + solid.width);
+            int bottom = solid.y + solid.height >= level.height() ? (int) level.height() + margin : (int) (solid.y + solid.height);
             g.fillRect(left, top, right - left, bottom - top);
         }
+
+        rules.renderScene(g, clock);
 
         // Cada uno dibuja sobre su propia copia del contexto: así el grosor
         // de línea o el color que deje uno no le llegan al siguiente.
@@ -347,8 +369,79 @@ public final class World {
         g.setStroke(new BasicStroke());
     }
 
+    /** Todo lo sólido del nivel actual. */
     List<Rectangle2D.Double> getSolids() {
         return solids;
+    }
+
+    /**
+     * ¿Se pueden agarrar los bordes de este sólido con el gancho? Por
+     * defecto sí; el nivel marca los que no ({@code noagarre}).
+     */
+    boolean isGrabbable(Rectangle2D.Double solid) {
+        return !notGrabbable.contains(solid);
+    }
+
+    /** Los datos del nivel: límites, salas, tramos... Para la IA y las reglas del modo. */
+    Level level() {
+        return level;
+    }
+
+    /** Las reglas del modo de juego en curso. */
+    GameRules rules() {
+        return rules;
+    }
+
+    List<Enemy> enemies() {
+        return enemies;
+    }
+
+    List<Player> players() {
+        return players;
+    }
+
+    /** La entrada del jugador {@code index} en este paso. */
+    PlayerInput inputOf(int index) {
+        return inputs.get(index);
+    }
+
+    SoundPlayer sounds() {
+        return sounds;
+    }
+
+    /** Entra un enemigo en juego; con el jugador 2 dentro, nace reforzado. */
+    void addEnemy(Enemy enemy) {
+        if (coop) {
+            enemy.applyCoopBuff();
+        }
+        enemies.add(enemy);
+    }
+
+    /** Vuelve el jugador {@code index}, como recién llegado a ese sitio (pies) y con esa vida. */
+    void revive(int index, double centerX, double feetY, double health) {
+        players.set(index, createPlayer(index, centerX, feetY, health));
+    }
+
+    /** Aviso grande en el centro de la pantalla, que se lee un rato y se va. */
+    void announce(String text) {
+        announceText = text;
+        announceTime = 0;
+        sounds.play(Sound.PARRY);
+    }
+
+    /** ¿Ha terminado la pantalla (el ascensor, en Historia)? */
+    public boolean isComplete() {
+        return rules.isComplete();
+    }
+
+    /** Tramo del último punto de control: desde ahí se reintenta en Historia. */
+    public int checkpoint() {
+        return rules.checkpoint();
+    }
+
+    /** Fichero de la pantalla siguiente, o {@code null} si esta es la última hecha. */
+    public String nextLevel() {
+        return level.next();
     }
 
     boolean collidesWithSolid(Rectangle2D.Double box) {
@@ -388,9 +481,9 @@ public final class World {
         return nearest;
     }
 
-    /** La ronda en curso, empezando en 1: es lo que se muestra en el HUD. */
+    /** La ronda en curso, empezando en 1 (0 en los modos sin rondas). */
     public int getRound() {
-        return round;
+        return rules.round();
     }
 
     /** ¿Está muerto todo el mundo? Entonces el tiempo empieza a detenerse. */
@@ -418,8 +511,8 @@ public final class World {
         if (coop || allPlayersDead()) {
             return; // Ya está dentro, o la partida se está acabando.
         }
-        players.add(createPlayer(1, Player.MAX_HEALTH));
         inputs.add(input);
+        players.add(createPlayer(1, Player.MAX_HEALTH));
         coop = true;
         for (Enemy enemy : enemies) {
             enemy.applyCoopBuff();
@@ -761,65 +854,18 @@ public final class World {
         popup(enemy.isBroken() ? "¡ROTO!" : "PARRY", enemy);
     }
 
-    /**
-     * Avanza las rondas: mientras quede algún enemigo no pasa nada; con la
-     * oleada caída, cuenta una pasada corta y lanza la siguiente.
-     */
-    private void updateRounds(double dt) {
-        if (!enemies.isEmpty() || allPlayersDead()) {
-            return; // Con todos caídos no cuenta ninguna ronda más.
-        }
-        waveTimer += dt;
-        if (waveTimer >= WAVE_BREAK) {
-            round++;
-            reviveFallen();
-            spawnEnemies();
-        }
-    }
-
-    /** Los abatidos vuelven al empezar la ronda, como recién llegados pero con media vida: barras vacías. */
-    private void reviveFallen() {
-        for (int i = 0; i < players.size(); i++) {
-            if (!players.get(i).isAlive()) {
-                players.set(i, createPlayer(i, Player.MAX_HEALTH * REVIVE_HEALTH));
-            }
-        }
-    }
-
     private Player createPlayer(int index, double health) {
-        return new Player(PLAYER_STARTS[index], floorY, PLAYER_TINTS[index], health, sounds);
+        Point2D.Double at = rules.spawnPoint(this, index);
+        return createPlayer(index, at.x, at.y, health);
     }
 
-    /**
-     * Lanza la oleada de la ronda actual: 1 bruto + 1 tirador en la 1 y un
-     * enemigo más por ronda (mezcla de tipos; desde la 2, uno de cada tres es
-     * espadachín), hasta el tope.
-     * Se reparten por la derecha de la arena para no aparecer encima del
-     * jugador.
-     */
-    private void spawnEnemies() {
-        enemies.clear();
-        int count = Math.min(round + 1, MAX_ENEMIES_PER_ROUND);
-        double left = width * 0.4;
-        double right = width - 140;
-        for (int i = 0; i < count; i++) {
-            double x = count == 1 ? right : left + (right - left) * i / (count - 1);
-            // Alternando tipos: la ronda 1 queda como 1 bruto + 1 tirador.
-            Enemy enemy;
-            if (round >= 2 && i % 3 == 2) {
-                enemy = new Swordsman(x, floorY, sounds); // Desde la ronda 2, uno de cada tres.
-            } else {
-                enemy = i % 2 == 0 ? new Brute(x, floorY, sounds) : new Gunner(x, floorY, sounds);
-            }
-            if (coop) {
-                enemy.applyCoopBuff(); // Con el jugador 2 dentro, la oleada nace reforzada.
-            }
-            enemies.add(enemy);
-        }
-        waveTimer = 0;
+    private Player createPlayer(int index, double centerX, double feetY, double health) {
+        Player player = new Player(centerX, feetY, PLAYER_TINTS[index], health, sounds);
+        player.x -= player.width / 2; // Los sitios de salida son el centro de los pies.
+        return player;
     }
 
-    private void popup(String text, Entity where) {
+    void popup(String text, Entity where) {
         popups.add(new Popup(text, where.centerX(), where.y - 50, clock));
     }
 
@@ -864,12 +910,28 @@ public final class World {
         g.drawString(downedText, left, baseline);
     }
 
+    /** Aviso del modo de juego («ASCENSOR ACTIVO»), arriba en el centro, que se desvanece. */
+    private void renderAnnouncement(Graphics2D g) {
+        double opacity = Math.min(1, 1 - (announceTime - ANNOUNCE_TIME) / ANNOUNCE_FADE);
+        if (announceText == null || opacity <= 0) {
+            return;
+        }
+        int alpha = (int) (255 * opacity);
+        g.setFont(g.getFont().deriveFont(Font.BOLD, 40f));
+        int left = (width - g.getFontMetrics().stringWidth(announceText)) / 2;
+        int baseline = height / 4;
+        g.setColor(new Color(0, 0, 0, alpha));
+        g.drawString(announceText, left + 3, baseline + 3);
+        g.setColor(new Color(ANNOUNCE.getRed(), ANNOUNCE.getGreen(), ANNOUNCE.getBlue(), alpha));
+        g.drawString(announceText, left, baseline);
+    }
+
     private void renderHud(Graphics2D g, DeviceType device) {
         // Ronda actual, arriba a la derecha, con el mismo estilo de texto
         // del resto del HUD.
         g.setColor(TEXT);
         g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
-        String roundText = "Ronda " + round;
+        String roundText = rules.hudText();
         g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
 
         // Un bloque de HUD por jugador (corazones + barras + iconos),
