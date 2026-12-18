@@ -49,4 +49,13 @@ final class MenuPainter {
         x += Glyphs.drawPrompt(g, Action.JUMP, "Confirmar", device, x, y, size) + 24;
         return x + Glyphs.drawPrompt(g, Action.EXIT, exitLabel, device, x, y, size);
     }
+
+    /** Detrás de la fila de ayuda (que acaba en {@code end}): izquierda y derecha, y qué cambian. */
+    static void adjustHint(Graphics2D g, int height, DeviceType device, String label, int end) {
+        int size = 28;
+        int y = height - 70;
+        int x = end + 24;
+        x += Glyphs.draw(g, Action.MOVE_LEFT, device, x, y, size) + size / 4;
+        Glyphs.drawPrompt(g, Action.MOVE_RIGHT, label, device, x, y, size);
+    }
 }

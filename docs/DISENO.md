@@ -281,12 +281,17 @@ comparten `MenuList` (opciones, navegación y opciones deshabilitadas),
 `MenuNav` (entrada) y `MenuPainter` (fondo, texto centrado y glifos de ayuda).
 Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 (cruceta/stick + A o X; el clic del ratón no confirma); los glifos se dibujan según el dispositivo activo.
-- **Menú principal**: Historia · Supervivencia · Entrenamiento · Opciones ·
-  Salir, con el récord bajo el título. **Historia** empieza la Pantalla 1. Entrenamiento sale
-  en gris con «Próximamente» y confirmarlo no hace nada. Esc / Start salen directo.
+- **Menú principal**: Modo Historia · Supervivencia · Entrenamiento · Opciones ·
+  Salir, con el récord bajo el título. Esc / Start salen directo.
+- **Modo Historia** (`ui/StoryMenuScreen`): Continuar · Nueva partida · Selector de niveles · Volver.
+  - El progreso (pantalla y punto de control) se guarda solo en `~/.local/share/lost/historia`
+    (`core/ProgressStore`) al empezar una pantalla y al alcanzar cada punto de control. Es **uno**: el
+    selector también lo cambia. Se borra con «Nueva partida» y al acabar la demo.
+  - **Continuar** vuelve a ese punto de control con la vida llena y las barras vacías; sin partida sale en gris.
+  - **Selector** (`ui/LevelSelectScreen`): la cadena de pantallas, siguiendo `siguiente` desde la primera. Todas
+    abiertas desde el principio, porque es una demo.
 - **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
-  Controles · Pantalla completa (sí/no) · **Sangre (sí/no)** · Sonido · Volver. El sonido sigue en
-  gris «Próximamente». Esc también vuelve. «Volver»
+  Controles · Pantalla completa (sí/no) · **Sangre (sí/no)** · Sonido · Volver. Esc también vuelve. «Volver»
   regresa a donde se abrieron.
 - **Controles**: una fila por acción (todas menos Salir, que siempre vuelve y
   pausa) con su nombre, el glifo de teclado/ratón y el glifo del mando
@@ -304,6 +309,8 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   carga al arrancar y un fichero que falte o esté corrupto cae a los
   predeterminados sin fallar. El stick y las flechas del menú siguen
   funcionando aunque se reasignen las de moverse.
+- **Sonido** (`ui/SoundScreen`): volumen de la música (7 de 10 al principio) y de los efectos (10), con izquierda y
+  derecha (`ui/MenuAdjust`). Se oye al momento y se guarda con las demás opciones.
 - **Prueba de entrada**: una columna por dispositivo (teclado y cada mando,
   con su tipo y número) con todas las acciones de `Action` y su glifo,
   iluminadas mientras se mantienen, y el stick izquierdo de cada mando
@@ -340,6 +347,16 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   directorio temporal). Se carga al arrancar, se actualiza al morir si la
   ronda alcanzada supera el récord y se muestra en el menú y en la
   pantalla de fin.
+
+### Entrenamiento (`world/TrainingRules`, `res/niveles/entrenamiento.nivel`)
+- Arena de 2560×900, el doble de ancha que la de Supervivencia, con ocho plataformas a tres alturas y una pared suelta
+  para rebotar. La cámara sigue al jugador. Sin rondas ni récord, y empieza sin enemigos.
+- **Menú de enemigos** (`ui/TrainingScreen`): Create en PlayStation, View en Xbox, Tab en teclado (acción `ENEMY_MENU`,
+  reasignable). Congela la partida. Arriba y abajo eligen el enemigo; izquierda y derecha, cuántos (0 a 6). «Generar» los
+  hace salir. Las cantidades se conservan hasta volver al menú principal.
+- **Ascensor**, a la derecha del todo: se abre, salen de uno en uno cada 0,35 s, ya en combate y con los tipos
+  mezclados, y se cierra. Se puede pedir más con otros en pie, hasta **20** a la vez; lo que pase de ahí no sale.
+- Al caer todos, la arena empieza de nuevo sin pantalla de fin. En coop, el abatido vuelve a los 2 s.
 
 ### Coop drop-in
 - Estando en partida, un SEGUNDO mando conectado mete al jugador 2 con
@@ -547,7 +564,7 @@ rondas, `StoryRules` con lo de Historia). Para añadir una pantalla basta con su
 con `siguiente` desde la anterior.
 
 **Probar una pantalla suelta**: `LOST_PANTALLA=<fichero sin extensión> ./run.sh` (p. ej. `pantalla3`) hace que
-«Historia» empiece en ella. Sin la variable (o si el nombre no existe, con un aviso en la consola), empieza en
+«Modo Historia» empiece en ella sin pasar por su menú. Sin la variable (o si el nombre no existe, con un aviso en la consola), empieza en
 la Pantalla 1.
 
 **Formato**: una orden por línea; `#` empieza un comentario. Unidades en píxeles de pantalla, Y hacia
@@ -561,6 +578,7 @@ pies**.
 | `subtitulo <texto>` | Línea pequeña del rótulo que sale al entrar en la pantalla desde otra |
 | `siguiente <fichero>` / `siguiente fin` | Pantalla que viene después (nombre sin `.nivel`); `fin` o sin la orden = última hecha (fin de la demo). Si el fichero no existe, también cae al fin de la demo |
 | `lejano <tema>` | Fondo lejano (`res/escenarios/lejano_<tema>.png`) |
+| `musica <pista>` | Música en bucle (`res/musica/<pista>.wav`); sin la orden, silencio |
 | `jugador <x> <pies>` | Salida del jugador |
 | `solido <x> <y> <ancho> <alto> [material] [noagarre]` | Sólido. Material: `suelo`, `pared`, `plataforma`, `techo` o `invisible`; sin él, sale de la forma (≥ 120 de alto pared, ≤ 24 plataforma, si no suelo). `noagarre`: sus bordes no se agarran con el gancho |
 | `camara <x> <y> <ancho> <alto> <cx> <cy>` | Zona de cámara fija y centro de la vista |
@@ -880,8 +898,17 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 | `DASH` | Dash, deslizamiento, dash especial y dash del ninja. En los menús, cambiar de opción |
 | `SWING`: katana cortando el aire | Cada ataque del jugador, acierte o no (si acierta, suena además el golpe). Corto (0,16 s) y agudo, distinto del dash; más bajo que el golpe |
 | `SHOT`: pistola | Cada bala del guardia ligero. Grabación real de un disparo de .357 Magnum (1,1 s con su cola); avisa de peligro |
+| `SHOCKWAVE`: golpe grave y aire | La onda expansiva |
+| `CHARGE`: zumbido que sube 1 s | Cargar el especial; se corta al soltarlo, cancelarlo o recibir un golpe |
+| `HEAL`: acorde que se abre y dos notas | Curarse; se corta si un golpe la interrumpe |
+| `HOOK`: cable y enganche | El gancho |
+| `ELEVATOR`: timbre y puertas | El ascensor se abre |
+| `ALERT`: dos notas secas | Un enemigo ve a alguien, a la vez que su «!» |
 | `TIME_SLOWS` / `TIME_RESUMES` | El tiempo se frena / vuelve a la normalidad |
 
+- **Música**: una pista en bucle por pantalla (orden `musica` del nivel), más la del menú. Al cambiar, una se desvanece
+  (0,6 s) y entra la otra. En la pausa sigue, de fondo. Va con el mundo: en cámara lenta también se frena y se apaga,
+  y al caer todos se detiene con el tiempo.
 - El salto no suena. El especial suena a dash y, si da a alguien, además a golpe.
 - **Cámara lenta**: todo lo que suena se frena al 40 % (más largo y más grave) y se
   apaga con un filtro de agudos (2 kHz). La velocidad se desliza en unos 0,05 s, así
@@ -947,6 +974,9 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
   saben cómo se mezcla. Las pruebas le pasan una que solo apunta lo pedido.
 - Cada efecto elige al azar entre sus grabaciones y varía el tono hasta un 6 %. El mismo
   no se repite antes de 30 ms: un tajo que da a tres enemigos no suena el triple.
+- **Música** (`MusicTrack`): WAV en **IMA ADPCM** mono (4 bits por muestra), con un decodificador propio que
+  descomprime sobre la marcha. Java no lee OGG ni MP3 y sin comprimir serían unos 70 MB en vez de 18. Las pistas
+  duran compases exactos, así que el bucle es la pista entera. Las prepara `.sim/sonido/musica.py`.
 - Sin tarjeta de sonido, el juego funciona igual, mudo.
 
 ### Mandos
@@ -1019,3 +1049,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — `run.sh` dibuja con el OpenGL de Java2D (`-Dsun.java2d.opengl=true`): en XWayland, ampliar el lienzo por software se comía la CPU (Xwayland al 89 %) y el juego iba a tirones.
 - 18/12/2026 — El juego pasa a llamarse **Lost** (antes, JUEGO), como la historia de la que viene el personaje: paquete `lost`, repositorio, título de la ventana y del menú, datos en `~/.local/share/lost/` y variable `LOST_PANTALLA`.
 - 18/12/2026 — Coop: el aviso al caer pasa de «Jugador n abatido» a «Eclipse ha caído»; el jugador 2 sale como «Jugador 2 ha caído» hasta que tenga personaje.
+- 18/12/2026 — Menú de Modo Historia (Continuar, Nueva partida, Selector de niveles) con progreso guardado; modo Entrenamiento con ascensor y menú de enemigos; música en bucle por pantalla (ADPCM con decodificador propio), seis sonidos nuevos y Opciones → Sonido.

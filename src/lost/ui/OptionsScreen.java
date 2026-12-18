@@ -11,17 +11,15 @@ import lost.input.PlayerInput;
 
 /**
  * Submenú de opciones, el mismo desde el menú principal y desde la pausa.
- * Controles abre la pantalla de reasignación; el sonido sigue en gris: aún
- * no se puede cambiar.
+ * Controles abre la pantalla de reasignación y Sonido, la de los volúmenes.
  */
 public final class OptionsScreen {
 
     /** Lo que decidió el jugador en este submenú. */
-    public enum Result { INPUT_TEST, CONTROLS, FULLSCREEN, BLOOD, BACK, NONE }
+    public enum Result { INPUT_TEST, CONTROLS, FULLSCREEN, BLOOD, SOUND, BACK, NONE }
 
     private static final String[] LABELS = { "Prueba de entrada", "Controles", "Pantalla completa", "Sangre", "Sonido", "Volver" };
-    private static final boolean[] ENABLED = { true, true, true, true, false, true };
-    private static final Result[] RESULTS = { Result.INPUT_TEST, Result.CONTROLS, Result.FULLSCREEN, Result.BLOOD, Result.NONE, Result.BACK };
+    private static final Result[] RESULTS = { Result.INPUT_TEST, Result.CONTROLS, Result.FULLSCREEN, Result.BLOOD, Result.SOUND, Result.BACK };
     private static final int FULLSCREEN_INDEX = 2;
     private static final int BLOOD_INDEX = 3;
 
@@ -32,7 +30,7 @@ public final class OptionsScreen {
     public OptionsScreen(int width, int height, SoundPlayer sounds) {
         this.width = width;
         this.height = height;
-        this.list = new MenuList(sounds, LABELS.clone(), ENABLED);
+        this.list = new MenuList(sounds, LABELS.clone());
     }
 
     public Result update(PlayerInput input, Keyboard keyboard, double dt) {

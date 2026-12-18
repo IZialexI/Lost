@@ -132,14 +132,8 @@ public final class TrainingScreen {
         } finally {
             copy.dispose();
         }
-        int size = 28;
-        int y = height - 70;
-        int x = MenuPainter.hints(g, height, device, "Volver");
-        // A su derecha, el aviso de cambiar cantidad con izquierda/derecha.
-        x += 24;
-        x += Glyphs.draw(g, Action.MOVE_LEFT, device, x, y, size) + size / 4;
-        x += Glyphs.draw(g, Action.MOVE_RIGHT, device, x, y, size) + size / 4;
-        Glyphs.drawPromptText(g, "Cantidad", x, y, size);
+        int end = MenuPainter.hints(g, height, device, "Volver");
+        MenuPainter.adjustHint(g, height, device, "Cantidad", end);
     }
 
     /** Nombres en su columna y cantidades alineadas entre sí; no cada texto centrado por su lado. */

@@ -3,6 +3,7 @@
 nombre Entrenamiento
 tamano 2560 900
 lejano ciudad
+musica entrenamiento
 siguiente fin
 jugador 300 840
 
@@ -14,7 +15,7 @@ solido 2520 0 40 840 pared
 solido 0 -40 2560 40 invisible noagarre
 
 # Plataformas repartidas por el ancho para practicar salto, gancho y pared;
-# nada por encima de x>2240 y y<600: la zona del ascensor queda libre.
+# a la derecha de x=2240 no hay ninguna: la zona del ascensor queda libre.
 solido 260 670 220 20 plataforma
 solido 760 670 220 20 plataforma
 solido 1560 670 220 20 plataforma

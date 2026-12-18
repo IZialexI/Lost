@@ -26,6 +26,7 @@ import lost.ui.LevelTransition;
 import lost.ui.MenuScreen;
 import lost.ui.OptionsScreen;
 import lost.ui.PauseScreen;
+import lost.ui.SoundScreen;
 import lost.ui.StoryMenuScreen;
 import lost.ui.StoryOverScreen;
 import lost.ui.TrainingScreen;
@@ -70,10 +71,12 @@ public final class Game implements Runnable {
      * es una clase de {@code lost.ui}; aquí solo se decide a cuál se pasa.
      */
     private enum State { MENU, OPTIONS, CONTROLS, INPUT_TEST, PLAYING, TRANSITION, PAUSED, GAMEOVER, STORY_OVER, DEMO_END,
-            STORY_MENU, LEVEL_SELECT, TRAINING, TRAINING_MENU }
+            STORY_MENU, LEVEL_SELECT, TRAINING_MENU, SOUND }
 
     /** Primera pantalla de Historia; las demás se encadenan con «siguiente» en cada fichero. */
     private static final String FIRST_STORY_LEVEL = "pantalla1";
+    /** Pista del título y los menús, en {@code res/musica/}. */
+    private static final String MENU_MUSIC = "menu";
     /** Variable de entorno para probar: Historia empieza en esa pantalla (nombre del fichero, sin extensión). */
     private static final String LEVEL_VARIABLE = "LOST_PANTALLA";
 
@@ -111,6 +114,7 @@ public final class Game implements Runnable {
     private OptionsScreen options;
     private ControlsScreen controls;
     private InputTestScreen inputTest;
+    private SoundScreen soundScreen;
     /** Desde dónde se abrieron las opciones (menú o pausa): a donde se vuelve con «Volver». */
     private State optionsReturn = State.MENU;
     /** Pantallas de la cadena de Historia que se pueden elegir, con su etiqueta; se rellenan al abrir el menú de historia. */
@@ -200,8 +204,8 @@ public final class Game implements Runnable {
             case CONTROLS -> updateControls();
             case INPUT_TEST -> updateInputTest();
             case PLAYING -> updatePlaying();
-            case TRAINING -> updatePlaying();
             case TRAINING_MENU -> updateTrainingMenu();
+            case SOUND -> updateSound();
             case TRANSITION -> updateTransition();
             case PAUSED -> updatePaused();
             case GAMEOVER -> updateGameOver();
@@ -210,8 +214,20 @@ public final class Game implements Runnable {
             case STORY_MENU -> updateStoryMenu();
             case LEVEL_SELECT -> updateLevelSelect();
         }
+        mixer.playMusic(currentMusic());
+        mixer.duckMusic(state == State.PAUSED || state == State.TRAINING_MENU);
         // Solo jugando: en la pausa los menús suenan normales aunque el mundo esté a cámara lenta.
-        mixer.setSpeed(state == State.PLAYING || state == State.TRAINING ? world.soundSpeed() : 1);
+        mixer.setSpeed(state == State.PLAYING ? world.soundSpeed() : 1);
+    }
+
+    /** La pista de ahora: la de la pantalla en curso (también en sus pausas y finales) o, en los menús, la del título. */
+    private String currentMusic() {
+        boolean overGame = switch (state) {
+            case PLAYING, TRANSITION, PAUSED, TRAINING_MENU, GAMEOVER, STORY_OVER -> true;
+            case OPTIONS, CONTROLS, INPUT_TEST, SOUND -> optionsReturn == State.PAUSED;
+            default -> false;
+        };
+        return overGame ? world.level().music() : MENU_MUSIC;
     }
 
     /** El menú decide: «Modo Historia» abre su menú (o entra directo, probando); «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
@@ -312,6 +328,10 @@ public final class Game implements Runnable {
                 controls = new ControlsScreen(WIDTH, HEIGHT, mixer, bindings::save);
                 state = State.CONTROLS;
             }
+            case SOUND -> {
+                soundScreen = new SoundScreen(WIDTH, HEIGHT, mixer);
+                state = State.SOUND;
+            }
             case FULLSCREEN -> window.toggleFullscreen();
             case BLOOD -> {
                 GameOptions.setBlood(!GameOptions.blood());
@@ -326,6 +346,15 @@ public final class Game implements Runnable {
     private void updateControls() {
         if (controls.update(input, keyboard, SECONDS_PER_UPDATE) == ControlsScreen.Result.BACK) {
             state = State.OPTIONS;
+        }
+    }
+
+    private void updateSound() {
+        switch (soundScreen.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case CHANGED -> optionsStore.save(); // En el acto, como los controles.
+            case BACK -> state = State.OPTIONS;
+            case NONE -> {
+            }
         }
     }
 
@@ -480,9 +509,9 @@ public final class Game implements Runnable {
         switch (trainingScreen.update(input, keyboard, SECONDS_PER_UPDATE)) {
             case SPAWN -> {
                 world.requestEnemies(trainingScreen.counts());
-                state = State.TRAINING;
+                state = State.PLAYING;
             }
-            case CLOSE -> state = State.TRAINING;
+            case CLOSE -> state = State.PLAYING;
             case NONE -> {
             }
         }
@@ -596,6 +625,7 @@ public final class Game implements Runnable {
             case MENU -> menu.render(g, device);
             case OPTIONS -> options.render(g, device, window.isFullscreen(), GameOptions.blood());
             case CONTROLS -> controls.render(g, device);
+            case SOUND -> soundScreen.render(g, device);
             case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());
             case PLAYING -> {
                 world.render(g, device);
@@ -603,7 +633,6 @@ public final class Game implements Runnable {
                     transition.render(g); // El fundido desde negro.
                 }
             }
-            case TRAINING -> world.render(g, device);
             case TRAINING_MENU -> {
                 world.render(g, device);
                 trainingScreen.render(g, device);

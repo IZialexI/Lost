@@ -33,6 +33,7 @@ En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 | Curar | F | LB / L1 |
 | Gancho | E | LT / L2 |
 | Lanzar (tras esquiva perfecta) | Q | Y / △ |
+| Menú de enemigos (Entrenamiento) | Tab | View / Create |
 | Pausa / volver | Esc | Menu / Options |
 
 ## Estructura
@@ -56,4 +57,4 @@ src/lost/
     └── Bullet.java      Bala (se puede devolver con parry)
 ```
 
-Los sonidos están en `res/sonido/`, con su origen y licencia en `CREDITOS.md`.
+Los sonidos están en `res/sonido/`, con su origen y licencia en `CREDITOS.md`; la música, en `res/musica/`, con la suya.

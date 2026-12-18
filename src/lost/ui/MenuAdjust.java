@@ -6,8 +6,7 @@ import lost.input.Keyboard;
 import lost.input.PlayerInput;
 
 /**
- * Izquierda/derecha para cambiar un valor (la cantidad de enemigos del menú
- * de entrenamiento). Al marcar la dirección se cambia una vez y, mientras se
+ * Izquierda/derecha para cambiar un valor (cuántos enemigos, un volumen). Al marcar la dirección se cambia una vez y, mientras se
  * mantenga, se repite: primero tras una espera y después cada poco.
  * <p>
  * Sin sonido: lo pone quien lo usa, porque aquí un cambio puede no ser real
@@ -34,19 +33,11 @@ final class MenuAdjust {
      * @return -1, 0 o 1: el cambio de valor pedido en este paso.
      */
     int update(PlayerInput input, Keyboard keyboard, double dt) {
-        // El teclado avisa por pulsación (con su propia repetición del sistema);
-        // el stick y la cruceta se leen como dirección mantenida, con flanco.
-        boolean left = keyboard.wasPressed(KeyEvent.VK_LEFT);
-        boolean right = keyboard.wasPressed(KeyEvent.VK_RIGHT);
-        if (left && !right) {
-            return -1;
-        }
-        if (right && !left) {
-            return 1;
-        }
-
-        boolean holding = Math.abs(input.moveX()) > STICK_THRESHOLD;
-        if (!holding) {
+        // Las flechas no están mapeadas como acción de juego (A/D sí), así que
+        // se leen directas del teclado.
+        int arrows = (keyboard.isDown(KeyEvent.VK_RIGHT) ? 1 : 0) - (keyboard.isDown(KeyEvent.VK_LEFT) ? 1 : 0);
+        double direction = arrows != 0 ? arrows : input.moveX();
+        if (Math.abs(direction) <= STICK_THRESHOLD) {
             held = false;
             repeatTimer = 0;
             return 0;
@@ -56,7 +47,7 @@ final class MenuAdjust {
         repeatTimer -= dt;
         if (first || repeatTimer <= 0) {
             repeatTimer = first ? REPEAT_DELAY : REPEAT_INTERVAL;
-            return input.moveX() > 0 ? 1 : -1;
+            return direction > 0 ? 1 : -1;
         }
         return 0;
     }

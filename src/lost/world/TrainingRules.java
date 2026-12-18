@@ -4,9 +4,9 @@ import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.EnumMap;
 import java.util.Map;
 
+import lost.audio.Sound;
 import lost.input.Action;
 import lost.input.DeviceType;
 import lost.level.Level;
@@ -70,24 +70,16 @@ final class TrainingRules implements GameRules {
      */
     @Override
     public void request(Map<Level.EnemyType, Integer> counts) {
-        Map<Level.EnemyType, Integer> pending = new EnumMap<>(counts);
         int room = MAX_ENEMIES - world.enemies().size() - queue.size();
-        Level.EnemyType[] types = Level.EnemyType.values();
-        while (room > 0) {
-            Level.EnemyType type = null;
-            for (Level.EnemyType candidate : types) { // Ronda por tipos en su orden: pesados, ligeros... entremezclados.
-                Integer count = pending.get(candidate);
-                if (count != null && count > 0) {
-                    type = candidate;
-                    break;
+        int rounds = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        // En cada vuelta, uno de cada tipo al que aún le queden.
+        for (int round = 0; round < rounds; round++) {
+            for (Level.EnemyType type : Level.EnemyType.values()) {
+                if (counts.getOrDefault(type, 0) > round && room > 0) {
+                    queue.add(type);
+                    room--;
                 }
             }
-            if (type == null) {
-                break; // Se han servido todos los que caben.
-            }
-            queue.add(type);
-            pending.computeIfPresent(type, (t, c) -> c - 1);
-            room--;
         }
     }
 
@@ -104,6 +96,7 @@ final class TrainingRules implements GameRules {
             idleTimer = 0;
             if (!elevator.isOpen()) {
                 elevator.open();
+                world.sounds().play(Sound.ELEVATOR);
                 spawnTimer = FIRST_SPAWN_DELAY; // Cuenta desde que se abrió.
                 return;
             }
