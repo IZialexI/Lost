@@ -30,6 +30,11 @@ final class PlayerAnimations {
     static final Animation THROW = load("lanzar");
     static final Animation HURT = load("golpeado");
     static final Animation DOWNED = load("abatido");
+    /** Pirueta con dos tajos: atacar corriendo. */
+    static final Animation RUN_ATTACK = load("ataque_carrera");
+    static final Animation HOOK_THROW = load("gancho_lanzar");
+    static final Animation HOOK_PULL = load("gancho_tiron");
+    static final Animation KICK = load("patada");
 
     private static final Animation DASH_SIDE = load("dash");
     private static final Animation DASH_DIAGONAL_UP = load("dash_diagonal_arriba");

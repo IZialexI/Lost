@@ -11,15 +11,31 @@ La sesión vive en una máquina de estados (menú → opciones → partida → p
 partida sobrevive por rondas hasta que caen todos los jugadores.
 
 ### Jugador (`world/Player`)
+La protagonista es **Eclipse**.
+
+| Acción | Teclado y ratón | Mando (Xbox / PlayStation) |
+|---|---|---|
+| Moverse y apuntar | `W` `A` `S` `D` | stick izquierdo o cruceta |
+| Saltar | `Espacio` | `A` / `✕` |
+| Atacar / parry | clic izquierdo | `X` / `□` |
+| Dash (mantener: correr) | clic derecho | `RT` / `R2` |
+| Agacharse | `Ctrl` | `B` / `○` |
+| Especial | clic de la rueda | `RB` / `R1` |
+| Curar | `F` | `LB` / `L1` |
+| **Gancho** | **`E`** | **`LT` / `L2`** |
+| **Lanzar** | **`Q`** | `Y` / `△` |
+| Pausa | `Esc` | `Start` / `Options` |
+
 - **Andar** (250 px/s) y **correr** (540 px/s): correr = **mantener el botón
   de dash** (clic derecho / mando `RT`); al soltarlo, se anda. Una pulsación
   dispara el dash y, si el botón queda mantenido al acabar (o cancelar) el
   dash, se corre desde ese momento.
 - **Andar hacia atrás y girarse** (como en *Hollow Knight: Silksong*): en el suelo, mirando a un lado
-  y empujando al otro, anda hacia atrás en guardia **0,2 s** (`BACKPEDAL_TIME`) sin girarse y luego se
+  y empujando al otro, anda hacia atrás en guardia **0,1 s** (`BACKPEDAL_TIME`) sin girarse y luego se
   da la vuelta (gesto de 0,12 s). Soltar antes lo deja mirando adonde miraba. Corriendo o en el aire
   gira al instante, como siempre. La velocidad no cambia: solo hacia dónde mira y el dibujo.
-  - **Saltar retrocediendo = voltereta hacia atrás**: el salto es el de siempre; durante 0,45 s
+  - **Saltar retrocediendo = voltereta hacia atrás**: salta **más alto** que un salto normal
+    (velocidad inicial ×1,25: 1025 frente a 820, *propuesta*); durante 0,55 s
     (`BACKFLIP_TIME`, o hasta tocar el suelo si el salto es corto) sigue mirando hacia delante y luego
     gira hacia donde va.
   - **Dash hacia la espalda retrocediendo** (también desde la voltereta, o pulsando a la vez la
@@ -53,7 +69,17 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
       inercia (desde 250 px/s); cayendo a plomo solo se agacha.
 
     Sin agacharse, un dash en diagonal contra el suelo sigue recto por él. Al
-    acabar, si se mantiene el botón, sigue agachado. Se puede saltar desde él: el salto sale **con impulso**
+    acabar, si se mantiene el botón, sigue agachado.
+    - **Al revés, dash + agacharse**: agacharse durante un dash en el suelo (o al tocarlo con él)
+      lo convierte en deslizamiento **con la velocidad que llevaba** (hasta 1400 px/s), que va
+      cayendo hasta los 325 con los que acaban todos. Cubre mucho más en menos tiempo.
+    - **Tumba**: pasa por debajo de todos los enemigos sin chocar. No les quita vida, sí **15 de
+      estamina** (*propuesta*; con la debilidad de cada uno), les corta lo que hicieran y los deja
+      **tumbados 0,8 s** (*propuesta*, `Enemy.KNOCKDOWN_TIME`), incluido levantarse. Tumbados no
+      actúan ni estorban, y se les puede golpear.
+    - **Rebote**: saltar al pasar por debajo o en los **0,25 s** siguientes rebota en el enemigo,
+      como el rebote de la esquiva perfecta: Eclipse sale de encima de él a 1250 px/s con el dash
+      del aire, y lo empuja y **lo vuelve a tumbar** (sin daño ni estamina, *propuesta*). Se puede saltar desde él: el salto sale **con impulso**
     (`vx = dirección × máx(|vx|, 1000)`), sube más que andando y no se queda
     corto hacia delante como el dash.
   - **Inercia en el aire**: en estado normal y en el aire, si se va más rápido
@@ -66,23 +92,28 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
     No quita vida; quita 15 de estamina, y si el enemigo ya está roto solo lo
     empuja más lejos. **Tiene 5 s de recarga** (icono debajo de la barra de
     poder mientras se recupera).
-- **Ataque con katana** (0,3 s) **en cualquier dirección**. La zona de golpe sale pegada al cuerpo:
+- **Ataque con katana** (0,24 s) **en cualquier dirección**. La zona de golpe sale pegada al cuerpo:
   **94 px de largo** hacia donde se golpea (64 antes de la katana; 86 con la primera, más corta) y 64
   de ancho; en diagonal mezcla las dos medidas. Con el impulsillo, de frente llega a unos 120 px del
-  cuerpo. La katana corta (daña) entre los 0,06 y los 0,16 s del ataque. Al dar,
+  cuerpo. La katana corta (daña) entre los 0,05 y los 0,15 s del ataque. Al dar,
   empuja un poco al jugador hacia donde ataca (impulsillo, mucho menor que el
   dash especial).
-  - **Combo de 3 golpes**, más pausado: encadenando atacar (a partir de
-    0,24 s del golpe anterior, y hasta 0,5 s después de acabar) el 2.º golpe
-    hace ×1,25 y el 3.º ×1,5; el 4.º vuelve a ×1. El 1.º dura 0,3 s y los
-    encadenados 0,38 s. **El efecto del 3.º depende del tamaño** del enemigo
+  - **Combo de 3 golpes**, ágil: encadenando atacar (a partir de 0,18 s del golpe anterior, y
+    hasta 0,4 s después de acabar) el 2.º golpe hace ×1,25 y el 3.º ×1,5; el 4.º vuelve a ×1. El
+    1.º dura 0,24 s y los encadenados 0,3 s (*propuestas*). Los tajos son **cerrados y curvos**: el
+    arco del arma y la estela van pegados al cuerpo, con el mismo alcance. **El efecto del 3.º
+    depende del tamaño** del enemigo
     (ver «Tamaños de enemigo»). Recibir un golpe rompe el combo.
   - **Parry encadenable**: tras un parry, el siguiente ataque puede
-    encadenarse al instante, saltándose la espera de los 0,24 s (igual que
+    encadenarse al instante, saltándose la espera de los 0,18 s (igual que
     el dash tras esquiva perfecta). Cada ataque encadenado también puede
     parar, así que se puede parsear en cadena. El extra se
     consume al encadenar y se limpia si se recibe un golpe o el ataque
     acaba de forma normal.
+- **Ataque corriendo**: atacar mientras se corre (sin apuntar arriba ni abajo) es una **pirueta
+  con dos tajos hacia delante** (0,48 s), que avanza frenando desde 540 px/s. Cada tajo hace el
+  daño de los dos primeros golpes del combo (×1 y ×1,25), llena barra y puede parar. Corta de 0,06
+  a 0,18 s y de 0,26 a 0,38 s (*propuestas*). El **dash la cancela**; no sigue el combo.
 - **Parry: la katana toca el arma enemiga.** Si, mientras corta, la zona de golpe de la katana toca
   el **arma de un enemigo cuando es peligrosa** (la porra en el porrazo, la espada en cada tajo y en
   su dash; no en el aviso ni en reposo) o **una bala**, es parry, antes de que el golpe le dé: el golpe
@@ -121,6 +152,27 @@ partida sobrevive por rondas hasta que caen todos los jugadores.
   Recarga de 8 s (icono debajo de la barra de poder). La vida no se recupera
   de ninguna otra forma.
 - 6 de vida; tras recibir daño, 0,8 s invulnerable.
+
+### Gancho (`world/Hook`)
+`E` / `LT` / `L2`. Sirve para llegar antes a un sitio y para alcanzar a un enemigo y patearlo.
+- **Apuntado**: stick o teclas; sin marcar nada, **diagonal hacia delante y arriba** (*propuesta*).
+  No hace falta puntería: vale lo que caiga en una franja de **60 px** (tres plataformas de grosor)
+  a lo largo de la dirección, hasta **480 px**; si hay varios, el más cercano a la línea.
+- **Agarres**: las esquinas de arriba de los sólidos con `World.isGrabbable` (de momento todos) en
+  las que quepa el cuerpo encima, y los enemigos. El cable no atraviesa sólidos.
+- El apuntado no se dibuja: solo un **círculo morado** sobre el agarre, mientras haya uno y el
+  gancho esté listo. Sin agarre, el botón no hace nada ni gasta.
+- **Tirón**: 0,07 s de cable y después 1600 px/s en línea recta. Sale de pie, agachado o desde la
+  pared. **El dash y el ataque lo cancelan**. Se suelta solo al cabo de 1 s si no llega.
+- **A un borde**: llega encaramado y da un saltito hacia dentro (450 arriba, 220 adelante) que lo
+  deja subido y con margen para seguir.
+- **A un enemigo**: **patada** al llegar: −20 de estamina (con su debilidad), le corta el ataque, lo
+  aturde 0,25 s y lo empuja (450 px/s, a escala de su tamaño); sin daño a la vida. Eclipse da un
+  saltito. **Atacar en los 0,3 s siguientes** lanza el golpe fuerte (el 3.º del combo, con su
+  efecto según el tamaño).
+- **Recarga**: 0,8 s desde que se lanza. Llegar recarga el dash del aire.
+- **Sonido**: el corte de katana al lanzar y el golpe en la patada; no hay uno propio.
+- Todos los números de esta sección son *propuestas*.
 
 ### Paredes
 - Las paredes laterales (40 px) están **dentro de la pantalla**, dibujadas
@@ -396,14 +448,14 @@ se sustituyen los PNG. **No hay que tocar código.**
 
 | Personaje | Alto del cuerpo | Lado del fotograma | Animaciones |
 |---|---|---|---|
-| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido` |
-| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado` |
-| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado` |
-| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado` |
+| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
+| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado`, `derribado` |
+| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado`, `derribado` |
+| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado`, `derribado` |
 
 - `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
-  direcciones. Mide 96 px de arte y se pinta centrada en la zona de golpe: su arco sale de cerca del
-  hombro y la punta llega al borde de fuera de los 94 px de alcance.
+  direcciones. Mide 96 px de arte y se pinta centrada en la zona de golpe: su arco es cerrado y curvo
+  alrededor del cuerpo y la punta llega al borde de fuera de los 94 px de alcance.
 - **Katana**: hoja de 19 px de arte y mango de 4,5 (unos 3/4 de la altura del cuerpo; la hoja, 1,4
   veces la pierna). Algo más larga que una real para que se lea en pixel art. El lado de 96 del jugador deja sitio a la katana.
 - **El jugador es un ninja con katana**, siempre en la mano (también corriendo, en la pared, curando
@@ -434,7 +486,7 @@ se sustituyen los PNG. **No hay que tocar código.**
 | `PARRY`: choque de espadas | Cualquier parry: del jugador, del espadachín y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
 | `DASH` | Dash, deslizamiento, dash especial y dash del espadachín. En los menús, cambiar de opción |
 | `SWING`: katana cortando el aire | Cada ataque del jugador, acierte o no (si acierta, suena además el golpe). Corto (0,16 s) y agudo, distinto del dash; más bajo que el golpe |
-| `SHOT`: pistola | Cada bala del tirador. Chasquido seco y agudo (la energía, entre 500 Hz y 4 kHz; casi nada bajo 150), poco cuerpo y una cola corta de eco (~0,12 s); el más fuerte de todos, porque avisa de peligro |
+| `SHOT`: pistola | Cada bala del tirador. Grabación real de un disparo de .357 Magnum (1,1 s con su cola); avisa de peligro |
 | `TIME_SLOWS` / `TIME_RESUMES` | El tiempo se frena / vuelve a la normalidad |
 
 - El salto no suena. El especial suena a dash y, si da a alguien, además a golpe.
@@ -552,3 +604,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 17/12/2026 — Tanda ninja 2, punto 3: katana más larga (hoja de 15 a 19 px de arte, mango de 3,5 a 4,5) en todas las animaciones; el alcance sube lo mismo que la hoja (86 → 94 px) y la estela con él.
 - 17/12/2026 — Tanda ninja 2, punto 4: parry nuevo: ocurre cuando la katana, mientras corta, toca el arma peligrosa de un enemigo (porra, espada, también en el dash del espadachín) o una bala, en vez de por la ventana de 0,10 s al empezar el ataque. El arma de cada golpe sigue a su dibujo (`.arma` junto a la tira, `WeaponTrack`). Chispa y temblor pequeño al chocar; arma y cuerpo a la vez cuentan los dos.
 - 18/12/2026 — Controles reasignables: `input/Bindings` guarda la tecla y el botón actuales de cada acción (intercambio si se repiten) y `Action.getKey()`/`getButton()` leen de ahí; persistencia en `~/.local/share/juego/controles` (`core/BindingsStore`, formato `Properties`, se carga al arrancar; fichero ausente o corrupto cae a predeterminados). Pantalla nueva `ui/ControlsScreen` que abre Opciones → «Controles» (ya no en gris): una fila por acción (todas menos Salir) con glifo de teclado/ratón y de mando, la siguiente pulsación reasigna la tecla (teclado/ratón) o el botón (mando, gatillos incluidos), Esc/Start cancela la espera, la pulsación con la que se confirma no cuenta y hay fila «Restablecer predeterminados». Los cambios valen al instante y se guardan en el acto; estado nuevo `CONTROLS` en `Game`.
+- 18/12/2026 — Jugador: disparo con una grabación real de .357 Magnum (CC0, BigSoundBank); retroceso de 0,2 a 0,1 s; voltereta con salto ×1,25; combo más rápido (0,24 / 0,3 s, encadenado desde 0,18) con tajos cerrados y curvos; ataque corriendo (pirueta de dos tajos); deslizamiento desde el dash conservando velocidad, que ahora tumba a los enemigos y permite rebotar en ellos; gancho (`Hook`) a bordes y enemigos con patada y golpe fuerte; animaciones nuevas (`ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` y `derribado` de cada enemigo).

@@ -63,6 +63,8 @@ abstract class Enemy extends Entity {
     private static final double THROW_LANDING_STUN = 0.6;
 
     private static final double HIT_KNOCKBACK = 200;
+    /** Segundos tumbado tras un derribo, incluido lo que tarda en levantarse. */
+    static final double KNOCKDOWN_TIME = 0.8;
 
     // Último golpe del combo, según el tamaño. Los empujes son velocidades
     // reales, sin escalar por área: así uno grande roto vuela como uno mediano.
@@ -97,6 +99,10 @@ abstract class Enemy extends Entity {
     private final Size size;
     private final Animation stunnedAnimation;
     private final Animation thrownAnimation;
+    /** Caer, quedarse tumbado y levantarse: una sola tira que dura lo que el derribo. */
+    private final Animation knockedAnimation;
+    /** Segundos que le quedan tumbado. */
+    private double knockdown;
     /** Segundos que lleva en juego: marca el ritmo de las animaciones que se repiten. */
     protected double age;
     private double maxHealth;
@@ -119,12 +125,13 @@ abstract class Enemy extends Entity {
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
 
-    /** @param sprites carpeta con sus animaciones; todos tienen «aturdido» y «lanzado». */
+    /** @param sprites carpeta con sus animaciones; todos tienen «aturdido», «lanzado» y «derribado». */
     protected Enemy(double x, double feetY, double width, double height, Size size, double maxHealth,
             double staminaWeakness, String sprites, SoundPlayer sounds) {
         super(x, feetY, width, height, sounds);
         this.stunnedAnimation = Animation.load(sprites + "/aturdido");
         this.thrownAnimation = Animation.load(sprites + "/lanzado");
+        this.knockedAnimation = Animation.load(sprites + "/derribado");
         this.size = size;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
@@ -160,7 +167,7 @@ abstract class Enemy extends Entity {
     /** ¿Está preparando o lanzando un ataque? Mientras tanto no retrocede al recibir golpes. */
     protected abstract boolean isAttacking();
 
-    /** El dibujo que toca según lo que esté haciendo. Aturdido o lanzado no se pregunta: eso es común a todos. */
+    /** El dibujo que toca según lo que esté haciendo. Aturdido, tumbado o lanzado no se pregunta: eso es común a todos. */
     protected abstract BufferedImage currentFrame();
 
     /** Color por encima del dibujo para avisar de un ataque; {@code null} si no hay nada que avisar. */
@@ -253,6 +260,11 @@ abstract class Enemy extends Entity {
                 broken = false;
                 stamina = maxStamina;
             }
+        }
+        if (knockdown > 0) {
+            knockdown -= dt;
+        }
+        if (stun > 0 || knockdown > 0) {
             walkSpeed = 0;
         } else {
             think(world, dt);
@@ -349,7 +361,32 @@ abstract class Enemy extends Entity {
 
     /** ¿Está aturdido, roto o volando? Entonces no puede actuar. */
     boolean isStunned() {
-        return stun > 0 || thrown;
+        return stun > 0 || knockdown > 0 || thrown;
+    }
+
+    /** ¿Está en el suelo o levantándose? Se le puede golpear, pero no estorba ni actúa. */
+    boolean isKnockedDown() {
+        return knockdown > 0;
+    }
+
+    /** Derribo: le corta lo que hacía y lo deja tumbado un momento. No quita vida, solo estamina. */
+    void trip(double staminaLoss) {
+        if (thrown) {
+            return;
+        }
+        cancelAttack();
+        loseStamina(staminaLoss);
+        knockdown = KNOCKDOWN_TIME;
+        struck(Impact.LIGHT);
+    }
+
+    /** Patada al llegar con el gancho: corta su ataque, le quita estamina y lo empuja. */
+    void kicked(int direction, double staminaLoss, double push) {
+        stagger(staminaLoss);
+        knockBack(direction, push);
+        sounds.play(Sound.HIT);
+        struck(Impact.LIGHT);
+        flash();
     }
 
     /** Destello, el mismo de recibir un golpe. */
@@ -393,6 +430,7 @@ abstract class Enemy extends Entity {
         cancelAttack();
         thrown = true;
         stun = 0;
+        knockdown = 0;
         vx = speedX;
         vy = speedY;
     }
@@ -419,6 +457,7 @@ abstract class Enemy extends Entity {
 
     void render(Graphics2D g) {
         BufferedImage frame = thrown ? thrownAnimation.loop(age, 14)
+                : knockdown > 0 ? knockedAnimation.during(1 - knockdown / KNOCKDOWN_TIME)
                 : stun > 0 ? stunnedAnimation.loop(age, 6) : currentFrame();
         Sprite.draw(g, frame, centerX(), y + height, facing, hurtFlash > 0 ? HURT_TINT : warningTint());
 

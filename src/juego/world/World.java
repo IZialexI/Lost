@@ -117,6 +117,9 @@ public final class World {
     private record Spark(double x, double y, double createdAt) {
     }
 
+    /** Estamina que quita el derribo al deslizarse por debajo. */
+    private static final double TRIP_STAMINA_LOSS = 15;
+
     private static final double SPARK_TIME = 0.15;
     private static final Color SPARK = new Color(255, 240, 170);
 
@@ -209,6 +212,7 @@ public final class World {
         resolvePlayerAttack();
         resolvePiercing();
         resolveThrownEnemies();
+        resolveSlideTrips();
         pushPlayerOutOfEnemies();
         resolveImpacts();
         screenShake.update(realDt);
@@ -315,6 +319,15 @@ public final class World {
 
     List<Rectangle2D.Double> getSolids() {
         return solids;
+    }
+
+    List<Enemy> getEnemies() {
+        return enemies;
+    }
+
+    /** ¿Se puede enganchar el gancho a las esquinas de arriba de ese sólido? De momento, a todos. */
+    boolean isGrabbable(Rectangle2D.Double solid) {
+        return true;
     }
 
     boolean collidesWithSolid(Rectangle2D.Double box) {
@@ -644,18 +657,37 @@ public final class World {
         }
     }
 
-    /**
-     * Los enemigos son sólidos para el jugador: si se solapan, se le aparta
-     * hacia su lado. No, mientras atraviesa: el dash normal y todo lo que
-     * perfora (dash especial y su deslizamiento dañino).
-     */
-    private void pushPlayerOutOfEnemies() {
+    /** Quien se desliza pasa por debajo de los enemigos y los tumba. */
+    private void resolveSlideTrips() {
         for (Player player : players) {
-            if (player.isDashing() || player.isPiercing() || !player.isAlive()) {
+            if (!player.isSliding()) {
                 continue;
             }
             for (Enemy enemy : enemies) {
-                if (enemy.isThrown() || !player.bounds().intersects(enemy.bounds())) {
+                if (enemy.isAlive() && !enemy.isThrown() && player.bounds().intersects(enemy.bounds())
+                        && player.passUnder(enemy)) {
+                    boolean wasBroken = enemy.isBroken();
+                    enemy.trip(TRIP_STAMINA_LOSS);
+                    announceBreak(enemy, wasBroken);
+                }
+            }
+        }
+    }
+
+    /**
+     * Los enemigos son sólidos para el jugador: si se solapan, se le aparta
+     * hacia su lado. No, mientras atraviesa: el dash normal y todo lo que
+     * perfora (dash especial), se desliza o va con el gancho. Los tumbados no
+     * estorban.
+     */
+    private void pushPlayerOutOfEnemies() {
+        for (Player player : players) {
+            if (player.isDashing() || player.isPiercing() || player.isSliding() || player.isHooking()
+                    || !player.isAlive()) {
+                continue;
+            }
+            for (Enemy enemy : enemies) {
+                if (enemy.isThrown() || enemy.isKnockedDown() || !player.bounds().intersects(enemy.bounds())) {
                     continue;
                 }
                 double oldX = player.x;
@@ -845,7 +877,7 @@ public final class World {
         int size = 24;
         int x = 24;
         int y = height - 31;
-        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.CROUCH, Action.SPECIAL, Action.HEAL, Action.EXIT };
+        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.CROUCH, Action.SPECIAL, Action.HEAL, Action.HOOK, Action.EXIT };
         for (Action action : shown) {
             x += Glyphs.drawPrompt(g, action, action == Action.EXIT ? "Pausa" : action.getLabel(), device, x, y, size) + 20;
         }
