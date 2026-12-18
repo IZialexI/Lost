@@ -15,6 +15,7 @@ import java.util.List;
  * colocarlos.
  *
  * @param name     nombre que se enseña en el HUD.
+ * @param subtitle texto pequeño del rótulo de entrada a la pantalla (puede estar vacío).
  * @param width    ancho del nivel: la cámara no pasa de aquí.
  * @param height   alto del nivel.
  * @param next     fichero de la pantalla siguiente, o {@code null} si es la última hecha (fin de la demo).
@@ -31,7 +32,7 @@ import java.util.List;
  * @param ambients oscuridad ambiente por tramo horizontal (vacío: el nivel no se oscurece).
  * @param lights   fuentes de luz fijas.
  */
-public record Level(String name, double width, double height, String next, String far, Point2D.Double start,
+public record Level(String name, String subtitle, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
         List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
         List<Ambient> ambients, List<Light> lights) {

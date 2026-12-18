@@ -890,6 +890,13 @@ final class Player extends Entity {
         return counterWindow > 0 && counterTarget.isAlive() && distanceTo(counterTarget) <= COUNTER_REACH;
     }
 
+    /** Pone las barras con lo que traía de la pantalla anterior ({@link World.Carry}). */
+    void restore(double health, double power, double throwPower) {
+        this.health = Math.min(MAX_HEALTH, health);
+        this.power = Math.min(MAX_POWER, power);
+        this.throwPower = Math.min(MAX_THROW_POWER, throwPower);
+    }
+
     double getHealth() {
         return health;
     }

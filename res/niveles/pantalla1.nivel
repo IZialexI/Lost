@@ -8,9 +8,10 @@
 #   3. pasillo       x 6760-8000  un ninja solo, cámara fija
 #   4. sala final    x 8000-9760  plataformas con ligeros, pesados y ninjas; ascensor en el centro
 nombre Pantalla 1
+subtitulo Atrio y oficinas de la torre
 tamano 9800 1500
 lejano ciudad
-siguiente fin
+siguiente pantalla2
 jugador 140 1400
 
 # --- Bordes del nivel ---

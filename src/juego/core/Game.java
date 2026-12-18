@@ -9,14 +9,17 @@ import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Input;
 import juego.input.Keyboard;
+import juego.input.PlayerInput;
 import juego.ui.ControlsScreen;
 import juego.ui.DemoEndScreen;
 import juego.ui.GameOverScreen;
 import juego.ui.InputTestScreen;
+import juego.ui.LevelTransition;
 import juego.ui.MenuScreen;
 import juego.ui.OptionsScreen;
 import juego.ui.PauseScreen;
 import juego.ui.StoryOverScreen;
+import juego.level.LevelParser;
 import juego.world.GameOptions;
 import juego.world.World;
 
@@ -57,7 +60,7 @@ public final class Game implements Runnable {
      * Estados de la sesión completa: el juego empieza en el menú. Cada pantalla
      * es una clase de {@code juego.ui}; aquí solo se decide a cuál se pasa.
      */
-    private enum State { MENU, OPTIONS, CONTROLS, INPUT_TEST, PLAYING, PAUSED, GAMEOVER, STORY_OVER, DEMO_END }
+    private enum State { MENU, OPTIONS, CONTROLS, INPUT_TEST, PLAYING, TRANSITION, PAUSED, GAMEOVER, STORY_OVER, DEMO_END }
 
     /** Primera pantalla de Historia; las demás se encadenan con «siguiente» en cada fichero. */
     private static final String FIRST_STORY_LEVEL = "pantalla1";
@@ -83,6 +86,13 @@ public final class Game implements Runnable {
     private DemoEndScreen demoEnd;
     /** Pantalla de Historia en juego, para reintentarla desde su punto de control. */
     private String storyLevel;
+    /** Con qué estado se entró a esa pantalla ({@code null}: de cero): al reintentar se vuelve a él. */
+    private World.Carry storyEntry;
+    /** El paso entre pantallas en curso (fundido, rótulo, fundido), o {@code null}. */
+    private LevelTransition transition;
+    /** Pantalla siguiente y estado que lleva, mientras el fundido a negro la tapa. */
+    private String transitionTo;
+    private World.Carry transitionCarry;
     /** Pantallas que se crean al abrirlas, para que empiecen sin selección ni cuentas a medias. */
     private PauseScreen pause;
     private OptionsScreen options;
@@ -164,6 +174,7 @@ public final class Game implements Runnable {
             case CONTROLS -> updateControls();
             case INPUT_TEST -> updateInputTest();
             case PLAYING -> updatePlaying();
+            case TRANSITION -> updateTransition();
             case PAUSED -> updatePaused();
             case GAMEOVER -> updateGameOver();
             case STORY_OVER -> updateStoryOver();
@@ -176,7 +187,7 @@ public final class Game implements Runnable {
     /** El menú decide: «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
     private void updateMenu() {
         switch (menu.update(input, keyboard, SECONDS_PER_UPDATE)) {
-            case STORY -> startStory(FIRST_STORY_LEVEL, 0);
+            case STORY -> startStory(FIRST_STORY_LEVEL, 0, null);
             case SURVIVAL -> startSurvival();
             case OPTIONS -> openOptions(State.MENU);
             case QUIT -> stop();
@@ -234,6 +245,7 @@ public final class Game implements Runnable {
             state = State.PAUSED;
             return;
         }
+        advanceTransition();
         tryJoinSecondPlayer();
         // En coop, el mando del jugador 2 deja de contar para el 1.
         world.update(world.hasSecondPlayer() ? input.firstPlayerInput() : input, SECONDS_PER_UPDATE);
@@ -245,17 +257,58 @@ public final class Game implements Runnable {
         }
     }
 
-    /** Pantalla de Historia terminada: la siguiente o, si era la última hecha, el fin de la demo. */
+    /**
+     * Pantalla de Historia terminada: la siguiente (con fundido y rótulo) o, si era la última hecha o
+     * su fichero no existe todavía, el fin de la demo.
+     */
     private void finishStoryLevel() {
         String next = world.nextLevel();
-        if (next != null) {
-            startStory(next, 0);
+        if (next != null && LevelParser.exists(next)) {
+            transitionTo = next;
+            transitionCarry = world.carry();
+            transition = new LevelTransition(WIDTH, HEIGHT);
+            state = State.TRANSITION;
             return;
         }
         mixer.cut();
         world = null;
         demoEnd = new DemoEndScreen(WIDTH, HEIGHT, mixer);
         state = State.DEMO_END;
+    }
+
+    /**
+     * Fundido a negro con el mundo congelado; al empezar el rótulo, con todo tapado, se carga la pantalla
+     * siguiente (con lo que traían los jugadores) y se pone su nombre. Cuando el rótulo acaba, se juega
+     * ya mientras se funde desde negro ({@link #advanceTransition}).
+     */
+    private void updateTransition() {
+        transition.update(SECONDS_PER_UPDATE);
+        LevelTransition.Phase phase = transition.phase();
+        if (phase == LevelTransition.Phase.FADE_OUT) {
+            return;
+        }
+        if (transitionTo != null) {
+            mixer.cut();
+            LevelTransition running = transition;
+            startStory(transitionTo, 0, transitionCarry);
+            transition = running; // startStory limpia el fundido; este sigue.
+            transition.setTitle(world.level().name(), world.level().subtitle());
+            transitionTo = null;
+            transitionCarry = null;
+        }
+        // startStory deja el estado en PLAYING: durante el rótulo el mundo aún no corre.
+        state = phase == LevelTransition.Phase.TITLE ? State.TRANSITION : State.PLAYING;
+    }
+
+    /** Ya jugando, deja acabar el fundido desde negro. */
+    private void advanceTransition() {
+        if (transition == null) {
+            return;
+        }
+        transition.update(SECONDS_PER_UPDATE);
+        if (transition.phase() == LevelTransition.Phase.DONE) {
+            transition = null;
+        }
     }
 
     /**
@@ -295,7 +348,9 @@ public final class Game implements Runnable {
     private void updateStoryOver() {
         StoryOverScreen.Result result = storyOver.update(input, keyboard, SECONDS_PER_UPDATE);
         if (result == StoryOverScreen.Result.RETRY) {
-            startStory(storyLevel, world.checkpoint());
+            // Se vuelve con lo que se traía al entrar a la pantalla; si el compañero entró después, sigue en juego.
+            World.Carry carry = storyEntry != null && world.hasSecondPlayer() ? storyEntry.withSecondPlayer() : storyEntry;
+            startStory(storyLevel, world.checkpoint(), carry);
         } else if (result == StoryOverScreen.Result.MENU) {
             world = null;
             state = State.MENU;
@@ -312,10 +367,18 @@ public final class Game implements Runnable {
         startGame(new World(WIDTH, HEIGHT, mixer), this::showSurvivalEnd);
     }
 
-    /** Empieza una pantalla de Historia desde un tramo (0, o el punto de control al reintentar). */
-    private void startStory(String level, int checkpoint) {
+    /**
+     * Empieza una pantalla de Historia desde un tramo (0, o el punto de control al reintentar).
+     *
+     * @param carry lo que traen los jugadores de la pantalla anterior, o {@code null} si se empieza de cero.
+     */
+    private void startStory(String level, int checkpoint, World.Carry carry) {
         storyLevel = level;
-        startGame(World.story(WIDTH, HEIGHT, level, checkpoint, mixer), this::showStoryEnd);
+        storyEntry = carry;
+        transition = null; // Un reintento o una pantalla nueva no heredan un fundido a medias.
+        // El compañero sigue si estaba y su mando está conectado; si no, entra luego como siempre.
+        PlayerInput second = carry != null && input.hasSecondGamepad() ? input.secondPlayerInput() : null;
+        startGame(World.story(WIDTH, HEIGHT, level, checkpoint, mixer, carry, second), this::showStoryEnd);
     }
 
     /** Fin en Historia: reintentar desde el último punto de control o volver al menú. */
@@ -356,7 +419,16 @@ public final class Game implements Runnable {
             case OPTIONS -> options.render(g, device, window.isFullscreen(), GameOptions.blood());
             case CONTROLS -> controls.render(g, device);
             case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());
-            case PLAYING -> world.render(g, device);
+            case PLAYING -> {
+                world.render(g, device);
+                if (transition != null) {
+                    transition.render(g); // El fundido desde negro.
+                }
+            }
+            case TRANSITION -> {
+                world.render(g, device);
+                transition.render(g);
+            }
             case PAUSED -> {
                 world.render(g, device);
                 pause.render(g, device);

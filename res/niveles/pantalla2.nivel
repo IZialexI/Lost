@@ -1,0 +1,208 @@
+# Pantalla 2: las plantas de I+D de la torre. Sin boss; solo guardias ligeros, pesados y ninjas.
+# Formato: docs/DISENO.md, «Formato de los niveles». Posiciones de enemigos y
+# decorados = centro de los pies.
+#
+# Recorrido (se sube en el ascensor desde la Pantalla 1):
+#   1. laboratorios        x 40-4200     tres salas de cámara fija (suelo a y 1600), sigilo con ronda y pasarelas
+#   2. hueco de servicio   x 4200-5040   un pozo de 1000 px: plataformas en zigzag (120 px de salto) o pared
+#   3. sala de servidores  x 5040-7600   planta alta (suelo a y 760), a oscuras, racks de 120 px para esconderse
+#   4. patio de servicio   x 7600-10860  se baja de un salto a y 1000; plataformas a 120, 240 y 360 px; ascensor al centro
+nombre Pantalla 2
+subtitulo Plantas de I+D
+tamano 10900 1800
+lejano ciudad
+siguiente pantalla3
+jugador 140 1600
+
+# --- Bordes del nivel ---
+solido 0 0 40 1600 pared
+solido 10860 0 40 1000 pared
+solido 0 -40 10900 40 invisible noagarre
+
+# --- 1. Laboratorios (suelo común a y 1600 hasta el pie del pozo) ---
+solido 0 1600 5040 200 suelo
+solido 40 1000 4160 40 techo
+# Tabiques entre salas, con la puerta abajo (140 px de hueco).
+solido 1400 1040 40 420 pared
+solido 2800 1040 40 420 pared
+# Sala 1: mesas de laboratorio (120 px: se suben de un salto).
+solido 420 1480 220 20 plataforma
+solido 900 1480 240 20 plataforma
+# Sala 2: mesa y pasarela por encima (otros 120 px).
+solido 2000 1480 220 20 plataforma
+solido 2300 1360 260 20 plataforma
+# Sala 3: mesa y pasarela.
+solido 3000 1480 200 20 plataforma
+solido 3420 1480 200 20 plataforma
+solido 3700 1360 240 20 plataforma
+
+# --- 2. Hueco de servicio: pared izquierda (su cara de 1260 px se puede correr), pared derecha y plataformas en zigzag ---
+solido 4200 200 40 1260 pared
+solido 4240 160 520 40 techo
+solido 5040 1000 2560 800 suelo
+solido 4260 1480 180 20 plataforma
+solido 4530 1360 180 20 plataforma
+solido 4800 1240 180 20 plataforma
+solido 4530 1120 180 20 plataforma
+solido 4260 1000 180 20 plataforma
+solido 4530 880 180 20 plataforma
+
+# --- 3. Sala de servidores (suelo a y 760; la losa avanza sobre el pozo desde x 4760) ---
+solido 4760 760 2840 240 suelo
+solido 4760 360 2840 40 techo
+# Racks de 120 px: cobertura contra el cono de visión y plataforma para los ligeros.
+solido 5300 640 140 120 pared
+solido 5700 640 140 120 pared
+solido 6100 640 140 120 pared
+solido 6500 640 140 120 pared
+solido 6900 640 140 120 pared
+solido 7300 640 140 120 pared
+
+# --- 4. Patio de servicio (suelo a y 1000; se baja de la sala de servidores) ---
+solido 7600 1000 3260 800 suelo
+# Lucernario: no se agarra.
+solido 7600 0 3260 100 techo noagarre
+solido 7880 880 240 20 plataforma
+solido 8500 880 240 20 plataforma
+solido 9660 880 240 20 plataforma
+solido 10280 880 240 20 plataforma
+solido 8200 760 240 20 plataforma
+solido 9400 760 240 20 plataforma
+solido 8520 640 240 20 plataforma
+solido 9760 640 240 20 plataforma
+
+# --- Tramos, salas, enemigos y cámara ---
+# enemigo <tipo> <x> <pies> [mira] [patrulla <x1> <x2>]: sin activar ven en cono hacia donde miran.
+seccion laboratorios
+control 40 1440 300 160
+sala 40 1040 1360 560
+camara 40 1040 1360 560 720 1320
+# Sala 1: un ligero en su mesa, de espaldas a la entrada, y un pesado de ronda por debajo.
+enemigo ligero 1020 1480 1
+enemigo pesado 800 1600 1 patrulla 560 860
+sala 1440 1040 1360 560
+camara 1440 1040 1360 560 2120 1320
+# Sala 2: un ligero en la pasarela vigilando la puerta de entrada, otro de espaldas y un pesado de ronda.
+enemigo ligero 2440 1360 -1
+enemigo ligero 1640 1600 1
+enemigo pesado 2100 1600 -1 patrulla 1900 2300
+sala 2840 1040 1360 560
+camara 2840 1040 1360 560 3520 1320
+# Sala 3: un ninja de ronda, un ligero en la mesa y otro al fondo mirando a la puerta.
+enemigo ninja 3500 1600 -1 patrulla 3250 3700
+enemigo ligero 3100 1480 1
+enemigo ligero 4080 1600 -1
+
+seccion hueco_de_servicio
+control 4260 1440 180 160
+# Un ninja vigila el zigzag desde la plataforma de la izquierda y un ligero cubre el borde de arriba.
+enemigo ninja 4350 1000 1
+sala 4240 160 800 1440
+enemigo ligero 5100 760 -1
+
+seccion sala_de_servidores
+control 4770 600 160 160
+sala 5040 400 2560 360
+# Los racks esconden del cono de visión: pesado de ronda en el primer pasillo, ligeros sobre los racks y otro pesado de ronda.
+enemigo pesado 5570 760 -1 patrulla 5480 5660
+enemigo ligero 6170 640 -1
+enemigo pesado 6770 760 1 patrulla 6680 6860
+enemigo ninja 7170 760 -1
+enemigo ligero 7370 640 -1
+
+seccion patio_de_servicio
+control 7620 840 160 160
+sala 7600 100 3260 900
+# Combate abierto en tres alturas; el ascensor se abre al limpiarlo.
+enemigo ligero 8320 760 -1
+enemigo ligero 9880 640 -1
+enemigo ligero 10400 880 -1
+enemigo pesado 8280 1000 1 patrulla 8130 8450
+enemigo pesado 10100 1000 -1 patrulla 9950 10250
+enemigo ninja 8900 1000 1
+enemigo ninja 9560 1000 -1 patrulla 9420 9600
+ascensor 9140 840 120 160
+
+# --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
+fondo 0 4200 laboratorio 1600
+fondo 4200 5040 hueco 1600
+fondo 5040 7600 servidores 760
+fondo 7600 10900 patio 1000
+
+# --- Decorado sin colisión (tipo, x, pies) ---
+decorado mesalab 250 1600
+decorado tanque 1250 1600
+decorado terminal 740 1600
+decorado brazo 1150 1600
+decorado planta 90 1600
+decorado cartel 700 1240
+decorado tanque 1620 1600
+decorado mesalab 1950 1600
+decorado brazo 2700 1600
+decorado terminal 2200 1600
+decorado cartel 2060 1240
+decorado mesalab 3300 1600
+decorado tanque 3860 1600
+decorado terminal 3050 1600
+decorado puerta 3300 1600
+decorado planta 4150 1600
+decorado cajas 4600 1600
+decorado puerta 4900 1600
+decorado cartel 4640 1020
+decorado rackled 5160 760
+decorado terminal 5560 760
+decorado rackled 5900 760
+decorado rackled 5960 760
+decorado rackled 6300 760
+decorado terminal 6360 760
+decorado rackled 6700 760
+decorado rackled 7100 760
+decorado terminal 7220 760
+decorado rackled 7500 760
+decorado cajas 7700 1000
+decorado maquina 7800 1000
+decorado brazo 8000 1000
+decorado cartel 8350 560
+decorado tanque 8700 1000
+decorado terminal 9000 1000
+decorado planta 9330 1000
+decorado maquina 9500 1000
+decorado cajas 9900 1000
+decorado caja 10200 1000
+decorado puerta 10650 1000
+decorado cartel 9800 520
+
+# --- Iluminación ---
+# ambiente <desde x> <hasta x> <oscuridad 0-1> [rrggbb]: entre zonas se funde en 240 px.
+# luz radial|techo <x> <y> <radio> <rrggbb> <intensidad 0-1> [neon|averia]
+# Laboratorios: fríos y bien iluminados, dos lámparas de techo por sala.
+ambiente 0 4200 0.16 0a1426
+luz techo 560 1042 560 d8f0ff 0.95
+luz techo 1100 1042 560 d8f0ff 0.95 neon
+luz techo 1800 1042 560 d8f0ff 0.95
+luz techo 2440 1042 560 d8f0ff 0.95
+luz techo 3200 1042 560 d8f0ff 0.95 neon
+luz techo 3820 1042 560 d8f0ff 0.95
+luz radial 1420 1500 200 40f0ff 0.6 neon
+luz radial 2820 1500 200 40f0ff 0.6 neon
+# Hueco de servicio: penumbra, con un neón cian abajo y una lámpara roja con avería.
+ambiente 4200 5040 0.80 060612
+luz radial 4350 1450 280 40d0ff 0.65 neon
+luz radial 4900 1180 260 ff3060 0.55 averia
+luz techo 4500 202 360 ff2850 0.5 averia
+# Sala de servidores: casi negra; solo los LED de los racks.
+ambiente 5040 7600 0.92 04050f
+luz radial 5370 700 110 40ff90 0.6 neon
+luz radial 5770 690 110 ff3050 0.55
+luz radial 6170 700 110 40f0ff 0.6 neon
+luz radial 6570 690 110 40ff90 0.6
+luz radial 6970 700 110 ff3050 0.55 neon
+luz radial 7370 700 110 40f0ff 0.6
+luz radial 5570 730 90 ff9030 0.3
+luz techo 6000 402 380 fff0d0 0.35 averia
+# Patio de servicio: más abierto, con focos en el lucernario.
+ambiente 7600 10900 0.42 0a0614
+luz techo 8000 102 760 b8d8ff 0.6
+luz techo 9200 102 760 b8d8ff 0.6
+luz techo 10400 102 760 b8d8ff 0.6 neon
+luz radial 7700 900 260 a050ff 0.5 neon

@@ -25,6 +25,7 @@ public final class LevelParser {
     private static final String FOLDER = "/niveles/";
 
     private String name = "";
+    private String subtitle = "";
     private double width;
     private double height;
     private String next;
@@ -44,6 +45,11 @@ public final class LevelParser {
     private int room = -1;
 
     private LevelParser() {
+    }
+
+    /** ¿Existe el fichero de ese nivel? El encadenado lo mira antes de cargar la pantalla siguiente. */
+    public static boolean exists(String file) {
+        return LevelParser.class.getResource(FOLDER + file + ".nivel") != null;
     }
 
     /** Carga el nivel {@code res/niveles/<file>.nivel}. */
@@ -81,6 +87,7 @@ public final class LevelParser {
     private void command(String[] words) {
         switch (words[0].toLowerCase(Locale.ROOT)) {
             case "nombre" -> name = String.join(" ", List.of(words).subList(1, words.length));
+            case "subtitulo", "subtítulo" -> subtitle = String.join(" ", List.of(words).subList(1, words.length));
             case "tamano", "tamaño" -> {
                 width = number(words, 1);
                 height = number(words, 2);
@@ -236,7 +243,7 @@ public final class LevelParser {
         }
         // Un fondo sin suelo dicho se alinea con el de la salida del jugador.
         backdrops.replaceAll(b -> Double.isNaN(b.floorY()) ? new Level.Backdrop(b.fromX(), b.toX(), b.theme(), start.y) : b);
-        return new Level(name, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
+        return new Level(name, subtitle, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
                 List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights));
     }

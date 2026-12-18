@@ -201,8 +201,68 @@ public final class World {
      * @param checkpoint tramo desde el que se empieza: 0, o el último punto de control al reintentar.
      */
     public static World story(int width, int height, String levelFile, int checkpoint, SoundPlayer sounds) {
+        return story(width, height, levelFile, checkpoint, sounds, null, null);
+    }
+
+    /**
+     * Una pantalla de Historia que sigue a otra: los jugadores llegan con lo que traían ({@code carry}).
+     *
+     * @param carry  estado de la pantalla anterior, o {@code null} si se empieza de cero.
+     * @param second entrada del jugador 2 si el compañero estaba en juego y su mando sigue conectado; si no, {@code null}.
+     */
+    public static World story(int width, int height, String levelFile, int checkpoint, SoundPlayer sounds, Carry carry,
+            PlayerInput second) {
         Level level = LevelParser.load(levelFile);
-        return new World(width, height, level, new StoryRules(level, checkpoint), sounds);
+        World world = new World(width, height, level, new StoryRules(level, checkpoint), sounds);
+        if (carry != null) {
+            if (carry.players().size() > 1 && second != null) {
+                world.addSecondPlayer(second);
+            }
+            for (int i = 0; i < world.players.size() && i < carry.players().size(); i++) {
+                Carry.Stats stats = carry.players().get(i);
+                world.players.get(i).restore(stats.health(), stats.power(), stats.throwPower());
+            }
+        }
+        return world;
+    }
+
+    /**
+     * Lo que pasa de una pantalla de Historia a la siguiente, por jugador: vida, poder y barra de
+     * lanzamiento. Lo demás (recargas, combo, gancho, estados) empieza de cero.
+     */
+    public record Carry(List<Stats> players) {
+
+        /** Barras de un jugador. */
+        public record Stats(double health, double power, double throwPower) {
+        }
+
+        /** El mismo estado, con el jugador 2 dentro si no lo estaba (al reintentar tras haber entrado en coop). */
+        public Carry withSecondPlayer() {
+            if (players.size() > 1) {
+                return this;
+            }
+            List<Stats> both = new ArrayList<>(players);
+            both.add(new Stats(Player.MAX_HEALTH, 0, 0));
+            return new Carry(List.copyOf(both));
+        }
+    }
+
+    /** Fracción mínima de vida con la que se entra a una pantalla: un respiro, no una cura completa. */
+    static final double CARRY_MIN_HEALTH = 0.5;
+
+    /**
+     * El estado con el que se pasa a la pantalla siguiente. Se conserva la vida (con un mínimo de la mitad,
+     * también para quien estaba abatido) y las barras de poder y lanzamiento (a cero si estaba abatido).
+     */
+    public Carry carry() {
+        List<Carry.Stats> stats = new ArrayList<>();
+        for (Player player : players) {
+            double min = Player.MAX_HEALTH * CARRY_MIN_HEALTH;
+            stats.add(player.isAlive()
+                    ? new Carry.Stats(Math.max(min, player.getHealth()), player.getPower(), player.getThrowPower())
+                    : new Carry.Stats(min, 0, 0));
+        }
+        return new Carry(List.copyOf(stats));
     }
 
     World(int width, int height, Level level, GameRules rules, SoundPlayer sounds) {
@@ -564,7 +624,7 @@ public final class World {
     }
 
     /** Los datos del nivel: límites, salas, tramos... Para la IA y las reglas del modo. */
-    Level level() {
+    public Level level() {
         return level;
     }
 
