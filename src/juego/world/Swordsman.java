@@ -294,6 +294,9 @@ final class Swordsman extends Enemy {
      */
     @Override
     boolean blocksPlayerAttack(Player attacker) {
+        if (!isAlert()) {
+            return false; // Sin activar no se defiende (sigilo): muere de un golpe.
+        }
         if (isClimbing()) {
             // Colgado no se le pilla: para el golpe y aparta al jugador de un empujón.
             attacker.pushedBack(attacker.centerX() >= centerX() ? 1 : -1, CLIMB_PARRY_PUSH);

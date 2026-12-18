@@ -37,13 +37,32 @@ abstract class Enemy extends Entity {
     enum Size { SMALL, MEDIUM, LARGE }
 
     /**
-     * Si sabe que hay jugadores. Sin activar ({@code DORMANT}) se queda en su
-     * sitio sin pensar: así los enemigos de Historia no cruzan el nivel
-     * entero a por el jugador. Lo despierta quien lleva el modo de juego (al
-     * entrar en su sala o acercarse) o recibir un golpe. El sigilo podrá
-     * añadir aquí estados intermedios (sospecha, buscando...).
+     * Si sabe que hay jugadores (sigilo). Sin activar ({@code DORMANT}) no
+     * pelea: se queda en su sitio o patrulla, con su campo de visión a la
+     * vista. Si ve a un jugador pasa a {@code NOTICING} (el «!» de aviso) y a
+     * los {@link #NOTICE_TIME} entra en combate ({@code ALERT}). Un golpe que
+     * no lo mata (derribo, onda, patada) lo pone en combate al momento.
+     * Mientras no está en combate no tiene barras y <b>muere de un golpe</b>.
      */
-    enum Awareness { DORMANT, ALERT }
+    enum Awareness { DORMANT, NOTICING, ALERT }
+
+    /** Lo que tarda en entrar en combate desde que ve al jugador. */
+    static final double NOTICE_TIME = 0.35;
+    /** El «!» se queda un momento al entrar en combate. */
+    private static final double EXCLAIM_TIME = 0.5;
+    // Campo de visión sin activar: un cono hacia donde mira, que tapan los sólidos.
+    static final double VISION_RANGE = 520;
+    static final double VISION_HALF_ANGLE = Math.toRadians(32);
+    /** Los ojos, a esta parte del alto desde arriba. */
+    private static final double EYE_HEIGHT = 0.15;
+    /** Rayos con los que se dibuja el cono (cada uno se corta en el primer sólido). */
+    private static final int VISION_RAYS = 28;
+    private static final Color VISION_LIGHT = new Color(255, 236, 170, 34);
+    private static final Color VISION_NOTICING = new Color(255, 120, 60, 60);
+    private static final Color EXCLAIM_COLOR = new Color(255, 70, 50);
+    /** Patrulla sin activar: despacio, y se para un momento en cada punta antes de girarse. */
+    private static final double PATROL_SPEED = 70;
+    private static final double PATROL_PAUSE = 1.2;
 
     private static final double MAX_STAMINA = 100;
     /**
@@ -156,6 +175,14 @@ abstract class Enemy extends Entity {
     /** Reforzado por el coop: más daño, vida y estamina (ver {@link #applyCoopBuff}). */
     private boolean buffed;
     private Awareness awareness = Awareness.ALERT;
+    /** Segundos que lleva viendo al jugador (en {@code NOTICING}). */
+    private double noticeTime;
+    /** Cuenta atrás del «!» tras entrar en combate. */
+    private double exclaim;
+    /** Patrulla sin activar: entre estas dos x (centro); {@code NaN} si se queda quieto. */
+    private double patrolLeft = Double.NaN;
+    private double patrolRight = Double.NaN;
+    private double patrolPause;
     /** No anda más allá del borde de lo que pisa (el guardia ligero de una plataforma no se tira). */
     private boolean keepsToLedges;
 
@@ -213,18 +240,67 @@ abstract class Enemy extends Entity {
         return buffed;
     }
 
-    /** Lo deja sin activar: quieto hasta que algo lo despierte (ver {@link Awareness}). */
+    /** Lo deja sin activar: quieto (o patrullando) hasta que vea a alguien (ver {@link Awareness}). */
     void sleep() {
         awareness = Awareness.DORMANT;
     }
 
-    /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
-    void alert() {
-        awareness = Awareness.ALERT;
+    /** Sin activar, va y viene entre esas dos x (centro de los pies). */
+    void patrol(double left, double right) {
+        patrolLeft = left;
+        patrolRight = right;
     }
 
+    /** Ha visto a un jugador: en {@link #NOTICE_TIME} entra en combate. */
+    void notice() {
+        if (awareness == Awareness.DORMANT) {
+            awareness = Awareness.NOTICING;
+            noticeTime = 0;
+        }
+    }
+
+    /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
+    void alert() {
+        if (awareness != Awareness.ALERT) {
+            awareness = Awareness.ALERT;
+            exclaim = EXCLAIM_TIME;
+        }
+    }
+
+    /** ¿En combate? */
     boolean isAlert() {
         return awareness == Awareness.ALERT;
+    }
+
+    /** ¿Ha visto a alguien y está a punto de entrar en combate? */
+    boolean isNoticing() {
+        return awareness == Awareness.NOTICING;
+    }
+
+    /**
+     * ¿Ve a ese jugador? Dentro de su cono de visión (hacia donde mira, hasta
+     * {@link #VISION_RANGE}) y sin sólidos en medio: basta con verle la
+     * cabeza, el centro o los pies.
+     */
+    boolean sees(World world, Player player) {
+        double eyeX = centerX();
+        double eyeY = eyeY();
+        double dx = player.centerX() - eyeX;
+        if (dx * facing <= 0) {
+            return false; // Detrás no ve.
+        }
+        for (double ty : new double[] { player.y + 6, player.centerY(), player.y + player.height - 6 }) {
+            double dy = ty - eyeY;
+            if (Math.hypot(dx, dy) <= VISION_RANGE && Math.abs(Math.atan2(dy, Math.abs(dx))) <= VISION_HALF_ANGLE
+                    && world.lineOfSight(eyeX, eyeY, player.centerX(), ty)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private double eyeY() {
+        return y + height * EYE_HEIGHT;
     }
 
     /** Desde ahora no se baja de lo que pisa andando (empujado o lanzado, sí). */
@@ -396,6 +472,7 @@ abstract class Enemy extends Entity {
         if (knockdown > 0) {
             knockdown -= dt;
         }
+        exclaim -= dt;
         if (traversal != null) {
             traverse(dt);
             return; // Subiendo o saltando: va por su camino, sin pensar ni chocar.
@@ -403,7 +480,13 @@ abstract class Enemy extends Entity {
         if (stun > 0 || knockdown > 0) {
             walkSpeed = 0;
         } else if (awareness == Awareness.DORMANT) {
-            walkSpeed = 0; // Sin activar: ni se mueve ni ataca.
+            patrol(dt); // Sin activar: ni persigue ni ataca; como mucho, hace su ronda.
+        } else if (awareness == Awareness.NOTICING) {
+            walkSpeed = 0; // Se queda mirando: el «!» avisa de que va a entrar en combate.
+            noticeTime += dt;
+            if (noticeTime >= NOTICE_TIME) {
+                alert();
+            }
         } else {
             think(world, dt);
         }
@@ -424,6 +507,26 @@ abstract class Enemy extends Entity {
             fallingFromClimb = false;
             loseStamina(CLIMB_FALL_STAMINA);
         }
+    }
+
+    /** La ronda sin activar: anda hasta una punta, se para un momento, se gira y vuelve. */
+    private void patrol(double dt) {
+        walkSpeed = 0;
+        if (Double.isNaN(patrolLeft)) {
+            return;
+        }
+        if (patrolPause > 0) {
+            patrolPause -= dt;
+            if (patrolPause <= 0) {
+                facing = -facing;
+            }
+            return;
+        }
+        if (facing > 0 ? centerX() >= patrolRight : centerX() <= patrolLeft) {
+            patrolPause = PATROL_PAUSE;
+            return;
+        }
+        walkSpeed = facing * PATROL_SPEED;
     }
 
     /** Avanza el movimiento de subir o saltar y, al acabar, lo deja de pie en la cara de llegada. */
@@ -603,7 +706,9 @@ abstract class Enemy extends Entity {
      * @param heavy es el último golpe del combo o se ha estrellado: la pantalla tiembla más.
      */
     private void absorb(double damage, double staminaLoss, boolean heavy) {
-        if (broken) {
+        if (!isAlert()) {
+            health = 0; // Sin estar en combate no se defiende: muere de un golpe (sigilo).
+        } else if (broken) {
             health -= damage * BROKEN_DAMAGE_MULTIPLIER;
         } else if (isClimbing() && vulnerableWhileClimbing()) {
             // Escalando no está en guardia: el golpe va entero a la vida, como sin estamina, y lo tira.
@@ -754,7 +859,53 @@ abstract class Enemy extends Entity {
                 g.fillOval(sx - 4, sy - 4, 8, 8);
             }
         }
-        renderBars(g);
+        if (isAlert()) {
+            renderBars(g); // Sin activar no hay barras: muere de un golpe.
+        }
+        renderExclaim(g);
+    }
+
+    /** El «!» sobre la cabeza: crece mientras se da cuenta y se queda un momento al entrar en combate. */
+    private void renderExclaim(Graphics2D g) {
+        double grow = awareness == Awareness.NOTICING ? 0.6 + 0.4 * noticeTime / NOTICE_TIME : exclaim > 0 ? 1 : 0;
+        if (grow <= 0) {
+            return;
+        }
+        g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, (float) (30 * grow)));
+        int w = g.getFontMetrics().stringWidth("!");
+        int baseline = (int) y - 12;
+        g.setColor(Color.BLACK);
+        g.drawString("!", (int) centerX() - w / 2 + 2, baseline + 2);
+        g.setColor(EXCLAIM_COLOR);
+        g.drawString("!", (int) centerX() - w / 2, baseline);
+    }
+
+    /**
+     * El campo de visión sin activar: una luz tenue en cono hacia donde mira,
+     * cortada por los sólidos (lo que tapa la vista también tapa la luz).
+     * Se pinta antes que los personajes.
+     */
+    void renderVision(Graphics2D g, World world) {
+        if (isAlert() || !isAlive()) {
+            return;
+        }
+        double eyeX = centerX();
+        double eyeY = eyeY();
+        java.awt.geom.Path2D.Double cone = new java.awt.geom.Path2D.Double();
+        cone.moveTo(eyeX, eyeY);
+        for (int i = 0; i <= VISION_RAYS; i++) {
+            double angle = -VISION_HALF_ANGLE + 2 * VISION_HALF_ANGLE * i / VISION_RAYS;
+            double dx = Math.cos(angle) * facing;
+            double dy = Math.sin(angle);
+            double reach = world.rayLength(eyeX, eyeY, dx, dy, VISION_RANGE);
+            cone.lineTo(eyeX + dx * reach, eyeY + dy * reach);
+        }
+        cone.closePath();
+        Color light = awareness == Awareness.NOTICING ? VISION_NOTICING : VISION_LIGHT;
+        // Más intensa cerca de los ojos y apagándose hacia el final del alcance.
+        g.setPaint(new java.awt.RadialGradientPaint((float) eyeX, (float) eyeY, (float) VISION_RANGE,
+                new float[] { 0, 1 }, new Color[] { light, new Color(light.getRed(), light.getGreen(), light.getBlue(), 0) }));
+        g.fill(cone);
     }
 
     /** El dibujo de subir (o correr por la pared) y de saltar. */

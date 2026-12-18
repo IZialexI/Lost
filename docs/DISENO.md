@@ -532,7 +532,7 @@ pies**.
 | `seccion <nombre>` | Empieza un tramo (los `_` se leen como espacios) |
 | `control <x> <y> <ancho> <alto>` | Punto de control del tramo: se guarda al entrar; se reaparece en el centro de su borde de abajo |
 | `sala <x> <y> <ancho> <alto>` | Habitación del tramo; los enemigos que siguen son de ella |
-| `enemigo ligero\|pesado\|ninja <x> <pies> [mira]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1) |
+| `enemigo ligero\|pesado\|ninja <x> <pies> [mira] [patrulla <x1> <x2>]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x |
 | `ascensor <x> <y> <ancho> <alto>` | Ascensor que termina la pantalla; se abre al limpiar su tramo |
 | `fondo <desde x> <hasta x> <tema> [suelo]` | Fondo medio de ese tramo horizontal; se alinea con su suelo (por defecto, el de la salida) |
 | `decorado <tipo> <x> <pies>` | Decorado sin colisión (`res/escenarios/deco_<tipo>.png`) |
@@ -543,17 +543,28 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - **Agarre**: `World.isGrabbable(sólido)` dice si sus bordes se pueden agarrar (por defecto sí). Los
   agarrables llevan neón en los bordes; los que no, acero apagado.
 - **Datos para la IA**: `World.level()` da límites, salas, tramos y enemigos; `World.getSolids()`, todo
-  lo sólido.
+  lo sólido; `World.navGraph()`, por dónde se puede ir; `World.lineOfSight` y `World.rayLength`, la vista.
 
-### Enemigos sin activar (`Enemy.Awareness`)
-- En Historia los enemigos nacen **dormidos** (`DORMANT`): quietos, sin pensar ni atacar. Despiertan
-  (`ALERT`) cuando un jugador **entra en su sala**, o, si no tienen sala, cuando se le acerca a menos de
-  **560 px en horizontal y 320 en vertical** (algo menos de media pantalla). **Recibir un golpe** (o un
-  parry, una onda, la patada del gancho o un derribo al deslizarse) también los despierta. Si despierta uno de una sala, despierta toda la sala.
-- Despiertos ya no se vuelven a dormir. El sigilo podrá añadir estados intermedios al enum.
-- El **guardia ligero de Historia no se baja andando de su plataforma** (`keepToLedges`: se para en el
-  borde y, si no puede colocarse, dispara igual a los 1,2 s). Empujado o lanzado, sí cae.
-- En Supervivencia nacen despiertos, como siempre.
+### Sigilo: enemigos sin activar (`Enemy.Awareness`)
+- En Historia los enemigos nacen **sin activar** (`DORMANT`): quietos o **de ronda** (`patrulla` en el
+  nivel: van y vienen a 70 px/s y se paran 1,2 s en cada punta antes de girarse), sin perseguir ni
+  atacar. En Supervivencia nacen ya en combate, como siempre.
+- **Campo de visión**: un cono hacia donde miran de **520 px** de alcance y **±32°**, desde los ojos.
+  **Los sólidos lo tapan**: no ven a través de paredes ni plataformas, ni detrás de ellos. Se ve como
+  una **luz tenue** (crema, más intensa cerca de los ojos) recortada por los mismos sólidos (rayos
+  contra los sólidos, `World.rayLength`); se tiñe de naranja mientras se dan cuenta.
+- **Al ver a un jugador** pasan a `NOTICING`: se quedan mirando con un **«!»** rojo que crece encima
+  de la cabeza y a los **0,35 s** (`Enemy.NOTICE_TIME`) entran en combate (`ALERT`; el «!» se queda
+  0,5 s). Un golpe que no los mata (derribo, onda, patada del gancho) los mete en combate al momento.
+- **Avisan a los de muy cerca**: el que entra en combate, por lo que sea, avisa a los que están a
+  **300 px** o menos (entre centros, `StoryRules.ALARM_RANGE`) **en su misma sala** (o, sin sala, a
+  los que tampoco tienen), que entran a la vez. Los avisados no avisan a su vez. Ya no despierta toda
+  la sala al entrar en ella ni por distancia: hace falta que te vean (*propuesta*).
+- **Sin estar en combate no tienen barras de vida ni estamina y mueren de un golpe** (cualquier golpe
+  que quite vida: katana, especial, bala devuelta...). El ninja sin activar tampoco hace parry.
+- Ya en combate no vuelven a desactivarse.
+- El **guardia ligero de Historia no se baja andando de su plataforma** (`keepToLedges`), salvo para
+  seguir su ruta cuando no tiene línea de tiro. Empujado o lanzado, sí cae.
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
 - **Pantalla 1**: una planta de la torre corporativa, **9800 × 1500 px** (casi 8 pantallas de ancho),
@@ -563,7 +574,8 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
      del suelo (y 1400) a la planta de oficinas (y 820).
   2. **Oficinas** (x 3000–6760): tres salas de 1200 × 560 separadas por tabiques con la puerta abajo
      (140 px de hueco), cada una con **cámara fija**: ligero + pesado, ligero + pesado, pesado + dos
-     ligeros, separados entre sí (para el sigilo). Una plataforma por sala, a 120 px.
+     ligeros, separados entre sí (para el sigilo): los ligeros de espaldas a la puerta y los pesados
+     de ronda, así que se puede entrar sin que te vean. Una plataforma por sala, a 120 px.
   3. **Pasillo** (x 6760–8000): **un ninja solo**, con cámara fija para el duelo.
   4. **Sala final** (x 8000–9760): se baja de un salto; plataformas a 130 y 260 px con 3 ligeros,
      2 pesados y 2 ninjas en el suelo, y el **ascensor en el centro**. La pared de la izquierda (480 px)
@@ -781,3 +793,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 18/12/2026 — Fusión de las ramas de la noche (controles, jugador, nivel): el gancho usa el `World.isGrabbable` del nivel (respeta `noagarre`) y `World.enemies()` (fuera el `getEnemies()` duplicado); derribar a un enemigo dormido deslizándose lo despierta, a él y a su sala, como cualquier golpe.
 - 18/12/2026 — Tanda enemigos, fase 1: balance nuevo (tabla en «Enemigos → Balance»): pesado con 16 de vida, menos estamina (×0,9), porrazos de 3, más lento (120), giro de 0,3 s y combo que no sigue si el primer porrazo da; ninja con 10 de vida, estamina ×0,9, tajos de 1,5, 330 px/s, avisos algo más largos y menos pausa; balas de 3 (devueltas, 1); en coop el daño pasa de ×1,5 a ×1,25.
 - 18/12/2026 — Tanda enemigos, fase 2: grafo de navegación (`NavGraph`) sobre los sólidos del nivel; los enemigos suben bordes (`Traversal`, animaciones `trepar` y `saltar`, cada tipo a su ritmo), saltan huecos, se dejan caer y buscan siempre el camino hasta el jugador (ruta recalculada cada 0,4 s); el ninja escala paredes corriendo por ellas; el ligero sin línea de tiro va a buscarla; un golpe al escalar va entero a la vida y los tira (al caer, −30 de estamina), salvo al ninja, que hace parry y aparta al jugador.
+- 18/12/2026 — Tanda enemigos, fase 3: sigilo. Sin activar ven en un cono (520 px, ±32°) que tapan los sólidos y que se pinta como una luz tenue recortada; al ver a alguien, «!» y a los 0,35 s entran en combate avisando a los de su sala a 300 px; sin activar no tienen barras y mueren de un golpe; rondas (`patrulla` en el nivel); entrar en una sala ya no despierta a nadie. Pantalla 1: ligeros de espaldas a la puerta y pesados de ronda en las oficinas.

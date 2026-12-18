@@ -331,6 +331,12 @@ public final class World {
         scenery.renderSolids(g, solids, materials, this, camera);
         scenery.renderDecor(g, camera);
         rules.renderScene(g, clock);
+        for (Enemy enemy : enemies) {
+            // Los conos de visión, detrás de todos los personajes.
+            Graphics2D copy = (Graphics2D) g.create();
+            enemy.renderVision(copy, this);
+            copy.dispose();
+        }
 
         // Cada uno dibuja sobre su propia copia del contexto: así el grosor
         // de línea o el color que deje uno no le llegan al siguiente.
@@ -389,6 +395,38 @@ public final class World {
             }
         }
         return true;
+    }
+
+    /**
+     * Hasta dónde llega un rayo desde ({@code x}, {@code y}) en la dirección
+     * ({@code dx}, {@code dy}) (unitaria) antes de chocar con un sólido, como
+     * mucho {@code max}. Para el cono de visión de los enemigos.
+     */
+    double rayLength(double x, double y, double dx, double dy, double max) {
+        double best = max;
+        for (Rectangle2D.Double s : solids) {
+            // Método de las franjas: entrada y salida del rayo en cada eje.
+            double tMin = 0;
+            double tMax = best;
+            double[][] axes = { { x, dx, s.x, s.getMaxX() }, { y, dy, s.y, s.getMaxY() } };
+            boolean misses = false;
+            for (double[] a : axes) {
+                if (Math.abs(a[1]) < 1e-9) {
+                    if (a[0] < a[2] || a[0] > a[3]) {
+                        misses = true;
+                    }
+                    continue;
+                }
+                double t1 = (a[2] - a[0]) / a[1];
+                double t2 = (a[3] - a[0]) / a[1];
+                tMin = Math.max(tMin, Math.min(t1, t2));
+                tMax = Math.min(tMax, Math.max(t1, t2));
+            }
+            if (!misses && tMin <= tMax) {
+                best = tMin;
+            }
+        }
+        return best;
     }
 
     /** Todo lo sólido del nivel actual. */

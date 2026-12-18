@@ -2,8 +2,10 @@ package juego.world;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import juego.input.PlayerInput;
 import juego.level.Level;
@@ -12,9 +14,10 @@ import juego.level.Level;
  * Historia: una pantalla con sus enemigos colocados a mano, que se juega de
  * un extremo al otro.
  * <ul>
- *   <li><b>Enemigos sin activar</b>: nacen dormidos y despiertan cuando un
- *       jugador entra en su sala o se les acerca (o si les dan). Despierta
- *       uno de una sala y despiertan todos los de ella.</li>
+ *   <li><b>Sigilo</b>: los enemigos nacen sin activar (quietos o de ronda) y
+ *       entran en combate si ven a un jugador (con un aviso de 0,35 s) o si
+ *       les dan sin matarlos; el que entra avisa a los que tiene muy cerca.
+ *       Sin activar mueren de un golpe.</li>
  *   <li><b>Puntos de control</b>: al entrar en el área de control de un
  *       tramo, se guarda. Reintentando se empieza en él, con los enemigos de
  *       ese tramo y los siguientes; los de antes ya no vuelven.</li>
@@ -26,9 +29,8 @@ import juego.level.Level;
  */
 final class StoryRules implements GameRules {
 
-    /** Distancia a la que un enemigo sin sala se da cuenta del jugador: algo menos de media pantalla. */
-    static final double WAKE_RANGE_X = 560;
-    static final double WAKE_RANGE_Y = 320;
+    /** «Muy cerca»: a esta distancia (entre centros) el que entra en combate avisa a los demás. */
+    static final double ALARM_RANGE = 300;
     /** Parte de la vida con la que vuelve un abatido. */
     private static final double REVIVE_HEALTH = 0.5;
     /** El jugador 2 entra o vuelve a este lado del 1. */
@@ -40,6 +42,8 @@ final class StoryRules implements GameRules {
     private int checkpoint;
     /** De dónde salió cada enemigo: su tramo y su sala. */
     private final Map<Enemy, Level.EnemySpawn> spawns = new IdentityHashMap<>();
+    /** Los que ya están en combate y han tenido su ocasión de avisar. */
+    private final Set<Enemy> fighting = Collections.newSetFromMap(new IdentityHashMap<>());
     private Elevator elevator;
     private boolean complete;
 
@@ -63,6 +67,9 @@ final class StoryRules implements GameRules {
             enemy.x -= enemy.width / 2; // En el fichero va el centro de los pies.
             enemy.facing = spawn.facing();
             enemy.sleep();
+            if (spawn.patrols()) {
+                enemy.patrol(spawn.patrolLeft(), spawn.patrolRight());
+            }
             if (spawn.type() == Level.EnemyType.LIGHT_GUARD) {
                 enemy.keepToLedges(); // El tirador defiende su plataforma: no se tira de ella.
             }
@@ -95,42 +102,37 @@ final class StoryRules implements GameRules {
     }
 
     /**
-     * Despierta a los enemigos que se enteran: un jugador en su sala o cerca
-     * (los que no tienen sala). Si uno de una sala está despierto (también
-     * porque le han dado), despiertan todos los de esa sala.
+     * Sigilo: el enemigo sin activar que ve a un jugador empieza a darse cuenta
+     * (en {@link Enemy#NOTICE_TIME} entra en combate) y el que entra en combate,
+     * por lo que sea, avisa a los que tiene muy cerca en su misma sala (o, sin
+     * sala, a los que tampoco la tienen), que entran a la vez. Los avisados no
+     * avisan a su vez: el aviso no recorre la planta entera.
      */
     private void wakeEnemies(World world) {
         for (Enemy enemy : world.enemies()) {
-            if (enemy.isAlert()) {
+            if (enemy.isAlert() || enemy.isNoticing()) {
                 continue;
             }
-            Level.EnemySpawn spawn = spawns.get(enemy);
             for (Player player : world.players()) {
-                if (player.isAlive() && notices(enemy, spawn, player)) {
-                    enemy.alert();
+                if (player.isAlive() && enemy.sees(world, player)) {
+                    enemy.notice();
                 }
             }
         }
         for (Enemy enemy : world.enemies()) {
-            Level.EnemySpawn spawn = spawns.get(enemy);
-            if (!enemy.isAlert() || spawn == null || spawn.room() < 0) {
-                continue;
+            if (!enemy.isAlert() || !fighting.add(enemy)) {
+                continue; // Sin activar, o ya avisó (o le avisaron) antes.
             }
+            Level.EnemySpawn spawn = spawns.get(enemy);
             for (Enemy mate : world.enemies()) {
                 Level.EnemySpawn other = spawns.get(mate);
-                if (other != null && other.room() == spawn.room()) {
+                if (!mate.isAlert() && spawn != null && other != null && other.room() == spawn.room()
+                        && mate.distanceTo(enemy) <= ALARM_RANGE) {
                     mate.alert();
+                    fighting.add(mate);
                 }
             }
         }
-    }
-
-    private boolean notices(Enemy enemy, Level.EnemySpawn spawn, Player player) {
-        if (spawn != null && spawn.room() >= 0) {
-            return level.rooms().get(spawn.room()).area().intersects(player.bounds());
-        }
-        return Math.abs(player.centerX() - enemy.centerX()) < WAKE_RANGE_X
-                && Math.abs(player.centerY() - enemy.centerY()) < WAKE_RANGE_Y;
     }
 
     /** Un abatido vuelve, con media vida, junto al compañero cuando nadie despierto queda en pie. */
