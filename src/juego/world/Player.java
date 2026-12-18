@@ -86,6 +86,8 @@ final class Player extends Entity {
      */
     private static final double AIR_DRAG = 700;
     private static final double JUMP_SPEED = 820;
+    /** La voltereta hacia atrás salta más que un salto normal (×1,25). */
+    private static final double BACKFLIP_JUMP_SPEED = JUMP_SPEED * 1.25;
     /** Al soltar el salto mientras se sube, la velocidad se multiplica por esto: salto corto. */
     private static final double JUMP_CUT = 0.45;
     /** Margen para saltar justo después de salirse de un borde. */
@@ -113,20 +115,20 @@ final class Player extends Entity {
     static final double DIAGONAL_THRESHOLD = 0.38;
 
     // Ataque normal y parry.
-    private static final double ATTACK_TIME = 0.3;
+    private static final double ATTACK_TIME = 0.24;
     /**
      * Mientras dura este tramo, la katana corta: daña a quien toque y, si
      * toca un arma enemiga peligrosa o una bala, es parry (ver {@link #parryWith}).
      */
-    private static final double HIT_START = 0.06;
-    private static final double HIT_END = 0.16;
+    private static final double HIT_START = 0.05;
+    private static final double HIT_END = 0.15;
     /**
-     * Combo más pausado: el 2.º y el 3.er golpe solo se encadenan cuando han
-     * pasado estos segundos del golpe anterior (antes bastaba con HIT_END)...
+     * Combo ágil, pero no de aporrear: el 2.º y el 3.er golpe solo se encadenan
+     * cuando han pasado estos segundos del golpe anterior...
      */
-    private static final double COMBO_CHAIN_MIN = 0.24;
+    private static final double COMBO_CHAIN_MIN = 0.18;
     /** ...y duran más que el primero, que sigue en {@link #ATTACK_TIME}. */
-    private static final double COMBO_ATTACK_TIME = 0.38;
+    private static final double COMBO_ATTACK_TIME = 0.3;
     /**
      * Zona de golpe de la katana, pegada al cuerpo hacia donde se ataca: tan
      * larga como esto en la dirección del golpe (64 px antes de la katana;
@@ -143,7 +145,7 @@ final class Player extends Entity {
      */
     private static final double[] COMBO_MULTIPLIERS = { 1, 1.25, 1.5 };
     /** Segundos extra, además del ataque en curso, para encadenar el siguiente golpe. */
-    private static final double COMBO_CHAIN_WINDOW = 0.5;
+    private static final double COMBO_CHAIN_WINDOW = 0.4;
     /**
      * El ataque normal empuja al jugador hacia donde se ataca, como el dash
      * especial pero mucho menor: un pequeño impulso que le da peso al golpe.
@@ -257,15 +259,15 @@ final class Player extends Entity {
      * este tiempo sin girarse (en guardia, de cara a lo que tenía delante) y
      * luego se da la vuelta. Soltar antes lo deja mirando adonde miraba.
      */
-    private static final double BACKPEDAL_TIME = 0.2;
+    private static final double BACKPEDAL_TIME = 0.1;
     /** Segundos que se ve el gesto de darse la vuelta. */
     private static final double TURN_POSE_TIME = 0.12;
     /**
      * Saltar mientras retrocede es una voltereta hacia atrás: dura esto (algo
-     * más que la subida de un salto completo, 0,37 s) y, mientras, sigue
+     * más que su subida completa, 0,47 s) y, mientras, sigue
      * mirando hacia delante. Si toca el suelo antes, acaba ahí.
      */
-    private static final double BACKFLIP_TIME = 0.45;
+    private static final double BACKFLIP_TIME = 0.55;
 
     // Colores que se echan por encima del dibujo; el último número es cuánto tapan (de 0 a 255).
     private static final Color DASH_TINT = new Color(120, 205, 255, 150);
@@ -1011,6 +1013,7 @@ final class Player extends Entity {
             boolean flip = backpedal > 0; // Saltar retrocediendo: voltereta hacia atrás.
             jump();
             if (flip) {
+                vy = -BACKFLIP_JUMP_SPEED;
                 backflip = BACKFLIP_TIME;
                 backpedal = 0;
             }
