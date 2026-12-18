@@ -2,172 +2,331 @@
 # Formato: docs/DISENO.md, «Formato de los niveles». Posiciones de enemigos y
 # decorados = centro de los pies.
 #
-# Recorrido, de izquierda a derecha:
-#   1. plataformas   x 40-3000    atrio con plataformas y guardias ligeros (sube de y 1400 a 820)
-#   2. oficinas      x 3000-6760  tres salas de cámara fija con ligeros y pesados
-#   3. pasillo       x 6760-8000  un ninja solo, cámara fija
-#   4. sala final    x 8000-9760  plataformas con ligeros, pesados y ninjas; ascensor en el centro
+# Recorrido, de izquierda a derecha (las zonas marcadas * se añadieron el 18/12/2026):
+#   1. inicio *       x 40-2400     vestíbulo bien iluminado, sin enemigos: saltar, deslizarse y correr por la pared
+#   2. plataformas    x 2400-5400   atrio con plataformas y guardias ligeros (sube de y 1400 a 820)
+#   3. mantenimiento *x 5400-6800   hueco vertical: escalera de plataformas, muro alto (pared y gancho) y pasarela
+#   4. oficinas       x 6800-10560  tres salas de cámara fija con ligeros y pesados
+#   5. almacén *      x 10560-12400 sigilo con dos caminos: por el suelo entre los guardias o por la pasarela
+#   6. galería *      x 12400-14800 carrera con ligeros (deslizarse, devolver balas) y combate antes del pasillo
+#   7. pasillo        x 14800-16040 un ninja solo, cámara fija
+#   8. sala final     x 16040-17840 plataformas con ligeros, pesados y ninjas; ascensor en el centro
 nombre Pantalla 1
-tamano 9800 1500
+tamano 17840 1500
 lejano ciudad
 siguiente fin
 jugador 140 1400
 
 # --- Bordes del nivel ---
 solido 0 0 40 1400 pared
-solido 9760 0 40 1300 pared
-solido 0 -40 9800 40 invisible noagarre
+solido 17800 0 40 1300 pared
+solido 0 -40 17840 40 invisible noagarre
 
-# --- 1. Atrio de plataformas ---
-solido 0 1400 1700 100 suelo
-solido 320 1280 200 20 plataforma
-solido 620 1170 200 20 plataforma
-solido 920 1060 220 20 plataforma
+# --- 1. Inicio (nuevo): suelo llano con lo justo para probar el movimiento ---
+# Suelo común del inicio y del atrio (y 1400).
+solido 0 1400 4800 100 suelo
+# Dos cajas para saltar (60 y 110 px).
+solido 520 1340 120 60 suelo
+solido 860 1290 120 110 suelo
+# Túnel bajo (60 px de hueco): agachado o deslizándose (con el cuerpo de pie no cabe).
+solido 1250 1100 420 240 pared
+# Muro de 340 px: por las plataformas (110 px de escalón) o corriendo por su pared.
+solido 1700 1290 130 20 plataforma
+solido 1850 1180 90 20 plataforma
+solido 2000 1060 60 340 pared
+
+# --- 2. Atrio de plataformas ---
+solido 2720 1280 200 20 plataforma
+solido 3020 1170 200 20 plataforma
+solido 3320 1060 220 20 plataforma
 # Entreplanta: su cara izquierda es una pared para correr por ella.
-solido 1180 1060 520 440 pared
-solido 1700 1400 700 100 suelo
-solido 1800 960 180 20 plataforma
-solido 2080 1280 180 20 plataforma
-solido 2190 900 150 20 plataforma
+solido 3580 1060 520 440 pared
+solido 4200 960 180 20 plataforma
+solido 4480 1280 180 20 plataforma
+solido 4590 900 150 20 plataforma
+# Dos plataformas más en el foso (antes solo se salía corriendo por la pared): escalones de 110 px hasta el borde.
+solido 4290 1170 140 20 plataforma
+solido 4500 1060 150 20 plataforma
 # Bloque de la planta de oficinas: su cara izquierda (580 px) también se corre.
-solido 2400 820 600 680 pared
+solido 4800 820 600 680 pared
 
-# --- 2-3. Planta de oficinas y pasillo (suelo común a y 820) ---
-solido 3000 820 5000 680 suelo
-solido 3000 0 3760 260 techo
+# --- 3. Mantenimiento (nuevo): suelo de la planta de oficinas hasta el pasillo (y 820) ---
+solido 5400 820 10640 680 suelo
+# Escalera de 110 px hasta lo alto del muro; el muro (330 px) se corre o se alcanza con el gancho.
+solido 5440 710 100 20 plataforma
+solido 5560 600 100 20 plataforma
+solido 5720 490 200 330 pared
+# Pasarela que sube y baja por encima del hueco.
+solido 6020 380 140 20 plataforma
+solido 6260 270 140 20 plataforma
+solido 6500 380 140 20 plataforma
+
+# --- 2-3. Planta de oficinas ---
+solido 6800 0 3760 260 techo
 # Tabiques entre salas, con la puerta abajo (140 px de hueco).
-solido 3000 260 40 420 pared
-solido 4240 260 40 420 pared
-solido 5480 260 40 420 pared
-solido 6720 260 40 420 pared
+solido 6800 260 40 420 pared
+solido 8040 260 40 420 pared
+solido 9280 260 40 420 pared
+solido 10520 260 40 420 pared
 # Mobiliario alto en las salas: plataformas para pelear en dos alturas (120 px: se suben de un salto).
-solido 3260 700 220 20 plataforma
-solido 4560 700 240 20 plataforma
-solido 5120 700 200 20 plataforma
-solido 6200 700 240 20 plataforma
-# Techo del pasillo: una losa (por encima se ve el interior de la torre).
-solido 6760 380 1240 40 techo
+solido 7060 700 220 20 plataforma
+solido 8360 700 240 20 plataforma
+solido 8920 700 200 20 plataforma
+solido 10000 700 240 20 plataforma
 
-# --- 4. Sala final (escalones de 130 px: suelo, plataformas bajas, plataformas altas) ---
-solido 8000 1300 1760 200 suelo
-solido 8150 1170 240 20 plataforma
-solido 9370 1170 240 20 plataforma
-solido 8560 1040 220 20 plataforma
-solido 9000 1040 220 20 plataforma
+# --- 5. Almacén (nuevo): sigilo con dos caminos ---
+solido 10560 0 1840 160 techo
+# Camino alto: por encima de los guardias (la pasarela les tapa la vista).
+solido 10700 700 140 20 plataforma
+solido 10880 580 140 20 plataforma
+solido 11060 560 800 20 plataforma
+solido 11900 680 140 20 plataforma
+# Caja de cobertura en el camino de abajo.
+solido 10870 760 90 60 suelo
+
+# --- 6. Galería (nueva): carrera con techo bajo y combate ---
+solido 12400 480 1300 60 techo
+solido 13360 700 160 20 plataforma
+solido 12730 760 90 60 suelo
+solido 13190 760 90 60 suelo
+solido 13700 0 1060 200 techo
+solido 13900 700 180 20 plataforma
+solido 14120 580 180 20 plataforma
+solido 14380 700 180 20 plataforma
+
+# --- 3. Pasillo ---
+# Techo del pasillo: una losa (por encima se ve el interior de la torre).
+solido 14800 380 1240 40 techo
+
+# --- 4. Sala final (escalones de 110 px: suelo, plataformas bajas, plataformas altas) ---
+solido 16040 1300 1760 200 suelo
+solido 16190 1190 240 20 plataforma
+solido 17410 1190 240 20 plataforma
+solido 16600 1080 220 20 plataforma
+solido 17040 1080 220 20 plataforma
 # Lucernario de cristal: no se agarra.
-solido 8000 0 1760 120 techo noagarre
+solido 16040 0 1760 120 techo noagarre
+
+# Tabique entre la galería y el pasillo.
+solido 14760 260 40 420 pared
 
 # --- Tramos, salas, enemigos y cámara ---
 # enemigo <tipo> <x> <pies> [mira] [patrulla <x1> <x2>]: sin activar ven en cono hacia donde miran.
-seccion plataformas
+seccion inicio
 control 40 1200 300 200
-enemigo ligero 720 1170
-enemigo ligero 1600 1060
-enemigo ligero 1890 960
-enemigo ligero 2620 820
+
+seccion plataformas
+control 2440 1200 300 200
+enemigo ligero 3120 1170
+
+seccion entreplanta
+control 3680 860 140 200
+enemigo ligero 4000 1060
+enemigo ligero 4290 960
+enemigo ligero 5020 820
+
+seccion mantenimiento
+control 5360 620 140 200
+enemigo ligero 6330 270
 
 seccion oficinas
-control 2880 660 120 160
-sala 3040 260 1200 560
-camara 3040 260 1200 560 3640 520
+control 6680 660 120 160
+sala 6840 260 1200 560
+camara 6840 260 1200 560 7440 520
 # Salas de sigilo: de espaldas a la puerta o de ronda; cada uno lejos del otro (el aviso llega a 300 px).
-enemigo ligero 3370 700 1
-enemigo pesado 3980 820 -1 patrulla 3700 4150
-sala 4280 260 1200 560
-camara 4280 260 1200 560 4880 520
-enemigo ligero 4680 700 1
-enemigo pesado 5300 820 -1 patrulla 4950 5400
-sala 5520 260 1200 560
-camara 5520 260 1200 560 6120 520
-enemigo pesado 5800 820 1 patrulla 5650 6050
-enemigo ligero 6320 700 1
-enemigo ligero 6600 820
+enemigo ligero 7170 700 1
+enemigo pesado 7780 820 -1 patrulla 7500 7950
+
+seccion oficinas_2
+control 8090 660 100 160
+sala 8080 260 1200 560
+camara 8080 260 1200 560 8680 520
+enemigo ligero 8480 700 1
+enemigo pesado 9100 820 -1 patrulla 8750 9200
+
+seccion oficinas_3
+control 9330 660 100 160
+sala 9320 260 1200 560
+camara 9320 260 1200 560 9920 520
+enemigo pesado 9600 820 1 patrulla 9450 9850
+enemigo ligero 10120 700 1
+enemigo ligero 10400 820
+
+seccion almacen
+control 10570 600 130 220
+sala 10560 160 1840 660
+# Sigilo con dos caminos: abajo, entre un ligero de espaldas y un pesado de ronda; arriba, por la pasarela.
+enemigo ligero 11000 820 1
+enemigo pesado 11550 820 -1 patrulla 11300 11800
+
+seccion almacen_2
+control 12060 600 100 220
+sala 12060 160 340 660
+enemigo ligero 12250 820 1
+
+seccion galeria
+control 12420 600 140 220
+sala 12400 540 1300 280
+# Carrera: dos ligeros que ven el pasillo entero; hay que deslizarse, cubrirse en las cajas o devolver las balas.
+enemigo ligero 12950 820
+enemigo ligero 13440 700
+
+seccion galeria_2
+control 13700 600 120 220
+sala 13700 200 1060 620
+# Combate antes del pasillo del ninja, a tres alturas.
+enemigo ligero 14040 700 1
+enemigo ligero 14470 700
+enemigo pesado 14200 820 -1 patrulla 14000 14350
+enemigo pesado 14640 820
 
 seccion pasillo
-control 6760 600 160 220
+control 14800 600 160 220
 # Duelo con el ninja en un plano fijo.
-camara 6760 420 1240 400 7380 520
-enemigo ninja 7560 820
+camara 14800 420 1240 400 15420 520
+enemigo ninja 15600 820
 
 seccion sala_final
-control 7860 600 140 220
-sala 8000 120 1760 1180
-enemigo ligero 8270 1170 1
-enemigo ligero 9490 1170
-enemigo ligero 8670 1040 1
-enemigo pesado 8500 1300 1
-enemigo pesado 9300 1300
-enemigo ninja 9100 1300
-enemigo ninja 8700 1300 1
-ascensor 8820 1140 120 160
+control 15900 600 140 220
+sala 16040 120 1760 1180
+
+enemigo ligero 16310 1190 1
+enemigo ligero 17530 1190
+enemigo ligero 16710 1080 1
+enemigo pesado 16540 1300 1
+enemigo pesado 17340 1300
+enemigo ninja 17140 1300
+enemigo ninja 16740 1300 1
+ascensor 16860 1140 120 160
 
 # --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
-fondo 0 3000 atrio 1400
-fondo 3000 4240 oficinas 820
-fondo 4240 6760 servidores 820
-fondo 6760 8000 pasillo 820
-fondo 8000 9800 sala_final 1300
+fondo 0 2400 vestibulo 1400
+fondo 2400 5400 atrio 1400
+fondo 5400 6800 mantenimiento 820
+fondo 6800 8040 oficinas 820
+fondo 8040 10560 servidores 820
+fondo 10560 12400 almacen 820
+fondo 12400 14800 galeria 820
+fondo 14800 16040 pasillo 820
+fondo 16040 17840 sala_final 1300
 
 # --- Decorado sin colisión (tipo, x, pies) ---
 decorado planta 90 1400
-decorado cajas 560 1400
-decorado terminal 1010 1400
-decorado maquina 1120 1400
-decorado caja 1760 1400
-decorado cajas 2340 1400
-decorado cartel 2700 700
-decorado planta 3080 820
-decorado escritorio 3620 820
-decorado escritorio 3820 820
-decorado cartel 3640 560
-decorado maquina 4190 820
-decorado servidor 4360 820
-decorado servidor 4400 820
-decorado cajas 4900 820
-decorado servidor 5020 820
-decorado servidor 5060 820
-decorado terminal 5430 820
-decorado servidor 5590 820
-decorado caja 5900 820
-decorado escritorio 6020 820
-decorado terminal 6460 820
-decorado planta 6690 820
-decorado puerta 7000 820
-decorado cajas 7300 820
-decorado terminal 7680 820
-decorado puerta 7820 820
-decorado cajas 8080 1300
-decorado cartel 8300 820
-decorado terminal 8770 1300
-decorado planta 9200 1300
-decorado cartel 9500 820
-decorado maquina 9700 1300
+decorado cartel 400 1100
+decorado cajas 740 1400
+decorado terminal 1150 1400
+decorado cartel 1450 1000
+decorado terminal 1740 1400
+decorado planta 2200 1400
+decorado cartel 2300 1100
+
+decorado cajas 2960 1400
+decorado terminal 3410 1400
+decorado maquina 3520 1400
+decorado caja 4160 1400
+decorado cajas 4740 1400
+decorado cartel 5100 700
+decorado valla 5480 820
+decorado tuberia 6100 820
+decorado valla 6450 820
+decorado tuberia 6640 820
+
+decorado planta 6880 820
+decorado escritorio 7420 820
+decorado escritorio 7620 820
+decorado cartel 7440 560
+decorado maquina 7990 820
+decorado servidor 8160 820
+decorado servidor 8200 820
+decorado cajas 8700 820
+decorado servidor 8820 820
+decorado servidor 8860 820
+decorado terminal 9230 820
+decorado servidor 9390 820
+decorado caja 9700 820
+decorado escritorio 9820 820
+decorado terminal 10260 820
+decorado planta 10490 820
+decorado estanteria 10700 820
+decorado estanteria 10780 820
+decorado barriles 11200 820
+decorado estanteria 11650 820
+decorado barriles 12000 820
+decorado estanteria 12100 820
+decorado valla 12480 820
+decorado servidor 12800 820
+decorado servidor 13340 820
+decorado cajas 13600 820
+decorado estanteria 13800 820
+decorado barriles 14100 820
+decorado estanteria 14680 820
+
+decorado puerta 15040 820
+decorado cajas 15340 820
+decorado terminal 15720 820
+decorado puerta 15860 820
+decorado cajas 16120 1300
+decorado cartel 16340 820
+decorado terminal 16810 1300
+decorado planta 17240 1300
+decorado cartel 17540 820
+decorado maquina 17740 1300
 
 # --- Iluminación ---
 # ambiente <desde x> <hasta x> <oscuridad 0-1> [rrggbb]: entre zonas se funde en 240 px.
 # luz radial|techo <x> <y> <radio> <rrggbb> <intensidad 0-1> [neon|averia]
+# Inicio: el más claro, con focos blancos.
+ambiente 0 2400 0.04 101830
+luz radial 300 1150 480 e0f0ff 0.9
+luz radial 900 1100 480 e0f0ff 0.9
+luz radial 1450 1200 440 e0f0ff 0.85
+luz radial 1950 1000 480 e0f0ff 0.9
+luz radial 2250 1150 400 80f0ff 0.5 neon
 # Atrio: bien iluminado, con focos blancos y fríos en el techo alto.
-ambiente 0 3000 0.10 0c1226
-luz radial 420 1000 440 c8e6ff 0.85
-luz radial 1250 900 440 c8e6ff 0.85
-luz radial 2000 780 440 c8e6ff 0.85
-luz radial 2700 640 400 bfe0ff 0.8
-luz radial 3000 1380 300 ff60d0 0.45 neon
+ambiente 2400 5400 0.10 0c1226
+luz radial 2820 1000 440 c8e6ff 0.85
+luz radial 3650 900 440 c8e6ff 0.85
+luz radial 4400 780 440 c8e6ff 0.85
+luz radial 5100 640 400 bfe0ff 0.8
+luz radial 5400 1380 300 ff60d0 0.45 neon
+# Mantenimiento: penumbra azulada con lámparas de obra ámbar y una que falla.
+ambiente 5400 6800 0.55 0a1220
+luz radial 5560 560 360 ffa040 0.85
+luz radial 5820 340 340 ffb060 0.8 averia
+luz radial 6200 230 320 ff9030 0.8
+luz radial 6560 340 300 40f0ff 0.6 neon
+
 # Oficinas: cerradas, a oscuras salvo las luces del techo (dos por sala).
-ambiente 3000 6760 0.88 04050f
-luz techo 3340 262 560 fff0d0 0.95
-luz techo 3940 262 560 fff0d0 0.95
-luz techo 4580 262 560 d8f0ff 0.95 neon
-luz techo 5180 262 560 d8f0ff 0.95
-luz techo 5820 262 560 fff0d0 0.9 averia
-luz techo 6400 262 560 fff0d0 0.95
+ambiente 6800 10560 0.88 04050f
+luz techo 7140 262 560 fff0d0 0.95
+luz techo 7740 262 560 fff0d0 0.95
+luz techo 8380 262 560 d8f0ff 0.95 neon
+luz techo 8980 262 560 d8f0ff 0.95
+luz techo 9620 262 560 fff0d0 0.9 averia
+luz techo 10200 262 560 fff0d0 0.95
+# Almacén: nave alta con lámparas colgadas; entre ellas queda sombra para colarse.
+ambiente 10560 12400 0.74 070812
+luz techo 10850 162 480 ffd890 0.9
+luz techo 11300 162 480 ffd890 0.8 averia
+luz techo 11750 162 480 ffd890 0.9
+luz techo 12200 162 420 d8f0ff 0.85 neon
+# Galería: la carrera, fría y roja; el combate, algo más clara.
+ambiente 12400 13700 0.82 0a0510
+luz techo 12650 542 400 ff3050 0.7 averia
+luz techo 13050 542 420 ff6080 0.7
+luz techo 13450 542 420 ff3050 0.7 neon
+ambiente 13700 14800 0.58 100a1a
+luz techo 13950 202 520 fff0d0 0.9
+luz techo 14400 202 520 fff0d0 0.9 neon
+luz radial 14700 700 260 ff40c0 0.6 neon
+
 # Pasillo del ninja: penumbra con algún neón.
-ambiente 6760 8000 0.78 060612
-luz radial 7000 600 280 ff40c0 0.8 neon
-luz radial 7620 540 280 40f0ff 0.75
-luz techo 7300 422 420 ff2850 0.6 averia
+ambiente 14800 16040 0.78 060612
+luz radial 15040 600 280 ff40c0 0.8 neon
+luz radial 15660 540 280 40f0ff 0.75
+luz techo 15340 422 420 ff2850 0.6 averia
 # Sala final: el ascensor (luz roja o verde, desde el propio ascensor) la ilumina.
-ambiente 8000 9800 0.64 0a0614
-luz techo 8400 122 700 8ab8ff 0.4
-luz techo 9300 122 700 8ab8ff 0.4
-luz radial 8200 1100 300 a050ff 0.4 neon
+ambiente 16040 17840 0.64 0a0614
+luz techo 16440 122 700 8ab8ff 0.4
+luz techo 17340 122 700 8ab8ff 0.4
+luz radial 16240 1100 300 a050ff 0.4 neon
