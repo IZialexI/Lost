@@ -430,6 +430,38 @@ aviso de cada ataque es igual o más largo que antes. Todo son *propuestas* para
     dirección contraria solo se le esquiva.
   - Aparece desde la **ronda 2**, uno de cada tres enemigos de la oleada; el
     buff del coop le aplica igual.
+#### Moverse por el nivel: subir bordes y buscar al jugador (`world/NavGraph`, `world/Traversal`)
+- **Grafo de navegación** sobre los sólidos del nivel, hecho una vez por nivel (`World.navGraph()`).
+  Nodos: las **caras de arriba** de los sólidos con sitio encima (60 px), unidas si se tocan a la misma
+  altura y cortadas por lo que tienen apoyado. Aristas, según lo que sabe hacer cada tipo
+  (`NavGraph.Mobility`): **dejarse caer** por un borde, **saltar un hueco** (arco de 40 px por encima),
+  **subir un borde** (salta, se cuelga, se aúpa y pasa por encima) y, el ninja, **escalar una pared**
+  (corre pared arriba a 700 px/s y pasa por encima).
+- **Ruta**: Dijkstra de la cara donde está a la del jugador (la que tiene debajo si salta). Si no se
+  puede llegar, va a la cara alcanzable más cercana: **nunca se queda quieto a su altura**. Se
+  recalcula cada **0,4 s** (a destiempo entre enemigos), no en cada fotograma. Subir y saltar van por
+  un camino fijo (sin física), con sus animaciones `trepar` y `saltar` (y `pared_subir` el ninja).
+- Pesado y ninja siguen la ruta mientras el jugador está en otra cara; en la misma, pelean como
+  siempre. El **ligero** la sigue cuando lleva **0,5 s sin línea de tiro** (un sólido en medio), y ya no
+  empieza a apuntar sin verle (antes vaciaba la ráfaga contra la pared).
+
+| (*propuestas*) | Sube bordes de hasta | Tarda en subir | Salta huecos de | Paredes |
+|---|---|---|---|---|
+| Pesado | 175 px | 0,75 s (algo despacio) | 120 px | no |
+| Ligero | 175 px | 0,5 s | 180 px | no |
+| Ninja | 200 px | 0,28 s (rápido) | 280 px | sí, de cualquier altura |
+
+  Subir 175 px: salta y se agarra con los brazos por encima de la cabeza (la arena tiene las
+  plataformas a 170 px del suelo). Saltando un hueco sube como mucho el 95 % de eso. En la arena el
+  pesado llega a las plataformas laterales y el ligero y el ninja también a la alta; en la Pantalla 1
+  el ninja recorre todo (y vuelve a subir de la sala final por su pared de 480 px).
+- **Vulnerables al escalar**: un golpe mientras suben un borde o escalan va **entero a la vida, como
+  sin estamina** (sin el 25 % del escudo, sin quitar estamina) y los **tira**; al tocar el suelo
+  pierden **30 de estamina** (`Enemy.CLIMB_FALL_STAMINA`, con su debilidad). Cualquier empujón,
+  aturdimiento o derribo también los descuelga. **El ninja no**: colgado **para todos los golpes**
+  (aunque tenga el parry en recarga) y **aparta al jugador** de un empujón (600 px/s).
+- Saltando un hueco no se le pilla sin guardia: solo al subir.
+
 - Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
   velocidad de golpe, se acercan a la que quieren andar. El empujón se
   multiplica por un factor que sale de su área (`pushScale`): cuanto más
@@ -586,9 +618,9 @@ se sustituyen los PNG. **No hay que tocar código.**
 | Personaje | Alto del cuerpo | Lado del fotograma | Animaciones |
 |---|---|---|---|
 | `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
-| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado`, `derribado` |
-| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado`, `derribado` |
-| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado`, `derribado` |
+| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
+| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar`, `pared_subir` |
+| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
 
 - `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
   direcciones. Mide 96 px de arte y se pinta centrada en la zona de golpe: su arco es cerrado y curvo
@@ -748,3 +780,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 18/12/2026 — Tanda nivel, fase 4: escenarios en tres capas con parallax (ciudad con el eclipse, interior de la torre por tramos, sólidos con textura y neón en los bordes agarrables) y decorado, generados en `.sim/escenarios/make.py`; la cámara mira 110 px por encima del jugador; plataformas ajustadas para subirse de un salto (el salto llega a 146 px).
 - 18/12/2026 — Fusión de las ramas de la noche (controles, jugador, nivel): el gancho usa el `World.isGrabbable` del nivel (respeta `noagarre`) y `World.enemies()` (fuera el `getEnemies()` duplicado); derribar a un enemigo dormido deslizándose lo despierta, a él y a su sala, como cualquier golpe.
 - 18/12/2026 — Tanda enemigos, fase 1: balance nuevo (tabla en «Enemigos → Balance»): pesado con 16 de vida, menos estamina (×0,9), porrazos de 3, más lento (120), giro de 0,3 s y combo que no sigue si el primer porrazo da; ninja con 10 de vida, estamina ×0,9, tajos de 1,5, 330 px/s, avisos algo más largos y menos pausa; balas de 3 (devueltas, 1); en coop el daño pasa de ×1,5 a ×1,25.
+- 18/12/2026 — Tanda enemigos, fase 2: grafo de navegación (`NavGraph`) sobre los sólidos del nivel; los enemigos suben bordes (`Traversal`, animaciones `trepar` y `saltar`, cada tipo a su ritmo), saltan huecos, se dejan caer y buscan siempre el camino hasta el jugador (ruta recalculada cada 0,4 s); el ninja escala paredes corriendo por ellas; el ligero sin línea de tiro va a buscarla; un golpe al escalar va entero a la vida y los tira (al caer, −30 de estamina), salvo al ninja, que hace parry y aparta al jugador.

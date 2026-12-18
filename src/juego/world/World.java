@@ -134,6 +134,9 @@ public final class World {
     /** Cómo se ve cada sólido del nivel (por identidad, como el agarre). */
     private final Map<Rectangle2D.Double, Level.Material> materials = new IdentityHashMap<>();
     private final Scenery scenery;
+    private NavGraph navGraph;
+    /** Cuántos sólidos había al hacer el grafo. */
+    private int navSolids;
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
@@ -364,6 +367,28 @@ public final class World {
             }
         }
         g.setStroke(new BasicStroke());
+    }
+
+    /**
+     * El grafo de navegación de los enemigos. Se hace la primera vez que se
+     * pide y se rehace si cambian los sólidos (solo pasa en las pruebas).
+     */
+    NavGraph navGraph() {
+        if (navGraph == null || navSolids != solids.size()) {
+            navGraph = new NavGraph(solids);
+            navSolids = solids.size();
+        }
+        return navGraph;
+    }
+
+    /** ¿Se ve de un punto a otro sin que lo tape ningún sólido? */
+    boolean lineOfSight(double x1, double y1, double x2, double y2) {
+        for (Rectangle2D.Double solid : solids) {
+            if (solid.intersectsLine(x1, y1, x2, y2)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Todo lo sólido del nivel actual. */

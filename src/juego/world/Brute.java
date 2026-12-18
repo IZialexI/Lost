@@ -33,6 +33,12 @@ final class Brute extends Enemy {
     private static final double SPEED = 120;
     /** Se da la vuelta despacio (no lentísimo): pasarle por detrás es una ventaja. */
     private static final double TURN_TIME = 0.3;
+    /**
+     * Sube bordes de hasta 175 px (salta y se agarra con los brazos por encima
+     * de la cabeza), algo despacio; salta huecos cortos y no escala paredes.
+     */
+    private static final NavGraph.Mobility MOBILITY = new NavGraph.Mobility(175, 120, false, WIDTH, HEIGHT);
+    private static final double CLIMB_TIME = 0.75;
 
     /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
     private static final double ATTACK_DISTANCE = 60;
@@ -100,6 +106,9 @@ final class Brute extends Enemy {
 
         switch (phase) {
             case CHASE -> {
+                if (followRoute(world, player, SPEED, dt)) {
+                    return; // Está en otra cara del nivel: va por la ruta hacia el jugador.
+                }
                 double dx = player.centerX() - centerX();
                 int side = dx >= 0 ? 1 : -1;
                 turnToward(side, dt);
@@ -201,6 +210,16 @@ final class Brute extends Enemy {
     void attackLanded() {
         swingResolved = true;
         comboLanded = true;
+    }
+
+    @Override
+    protected NavGraph.Mobility mobility() {
+        return MOBILITY;
+    }
+
+    @Override
+    protected double climbTime() {
+        return CLIMB_TIME;
     }
 
     @Override

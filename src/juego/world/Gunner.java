@@ -25,6 +25,14 @@ final class Gunner extends Enemy {
     /** Frágil: pierde la estamina más rápido que el resto. */
     private static final double STAMINA_WEAKNESS = 1.5;
     private static final double SPEED = 120;
+    /** Sube bordes de hasta 175 px a ritmo normal y salta huecos medianos; no escala paredes. */
+    private static final NavGraph.Mobility MOBILITY = new NavGraph.Mobility(175, 180, false, WIDTH, HEIGHT);
+    private static final double CLIMB_TIME = 0.5;
+    /**
+     * Sin ver al jugador (un sólido en medio) tanto tiempo, va a buscarlo por
+     * la ruta en vez de quedarse esperando en su sitio.
+     */
+    private static final double LOST_SIGHT_TIME = 0.5;
 
     /** Distancia que intenta mantener con el jugador. */
     private static final double MIN_DISTANCE = 280;
@@ -63,6 +71,8 @@ final class Gunner extends Enemy {
     private double aimY;
     /** Disparos que quedan por soltar en la ráfaga en curso. */
     private int shotsLeft;
+    /** Segundos seguidos sin línea de tiro hasta el jugador. */
+    private double unseenTime;
 
     Gunner(double x, double feetY, SoundPlayer sounds) {
         super(x, feetY, WIDTH, HEIGHT, Size.SMALL, MAX_HEALTH, STAMINA_WEAKNESS, "tirador", sounds);
@@ -80,6 +90,16 @@ final class Gunner extends Enemy {
 
         switch (phase) {
             case REPOSITION -> {
+                unseenTime = canShoot(world, player) ? 0 : unseenTime + dt;
+                if (unseenTime >= LOST_SIGHT_TIME) {
+                    // Sin línea de tiro: lo busca por el nivel; si ya no puede acercarse más, espera.
+                    if (!followRoute(world, player, SPEED, dt)) {
+                        walkSpeed = 0;
+                        facing = player.centerX() >= centerX() ? 1 : -1;
+                    }
+                    phaseTime = 0;
+                    return;
+                }
                 double dx = player.centerX() - centerX();
                 facing = dx >= 0 ? 1 : -1;
                 double distance = Math.abs(dx);
@@ -92,7 +112,9 @@ final class Gunner extends Enemy {
                     walkSpeed = facing * SPEED; // Se acerca.
                 } else {
                     walkSpeed = 0;
-                    setPhase(Phase.AIM);
+                    if (unseenTime == 0) {
+                        setPhase(Phase.AIM); // Solo apunta si lo ve: no gasta la ráfaga contra una pared.
+                    }
                 }
             }
             case AIM -> {
@@ -157,6 +179,21 @@ final class Gunner extends Enemy {
             g.setStroke(new BasicStroke(locked ? 3 : 1));
             g.drawLine((int) muzzleX(), (int) muzzleY(), (int) aimX, (int) aimY);
         }
+    }
+
+    /** ¿Hay línea de tiro limpia desde la boca del arma hasta el pecho del jugador? */
+    private boolean canShoot(World world, Player player) {
+        return world.lineOfSight(centerX(), muzzleY(), player.centerX(), player.chestY());
+    }
+
+    @Override
+    protected NavGraph.Mobility mobility() {
+        return MOBILITY;
+    }
+
+    @Override
+    protected double climbTime() {
+        return CLIMB_TIME;
     }
 
     private void fire(World world) {

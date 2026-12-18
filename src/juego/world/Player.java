@@ -734,6 +734,18 @@ final class Player extends Entity {
         }
     }
 
+    /**
+     * Le apartan de un empujón sin hacerle daño (el ninja que hace parry
+     * colgado de un borde): sale despedido hacia {@code direction}.
+     */
+    void pushedBack(int direction, double speed) {
+        if (state == State.DEAD) {
+            return;
+        }
+        vx = direction * speed;
+        vy = Math.min(vy, -KNOCKBACK_Y * 0.5);
+    }
+
     /** ¿Tiene el ataque bloqueado por un parry enemigo? */
     boolean isAttackLocked() {
         return attackLock > 0;

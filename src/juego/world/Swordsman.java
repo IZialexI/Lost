@@ -37,6 +37,12 @@ final class Swordsman extends Enemy {
     private static final double STAMINA_WEAKNESS = 0.9;
     /** Más rápido que antes (280): casi corre como el jugador (540) a ratos, nunca le gana. */
     private static final double SPEED = 330;
+    /**
+     * Sube bordes rápido, de hasta 200 px (salta tan alto como el jugador y se
+     * agarra), salta huecos largos y escala paredes de cualquier altura.
+     */
+    private static final NavGraph.Mobility MOBILITY = new NavGraph.Mobility(200, 280, true, WIDTH, HEIGHT);
+    private static final double CLIMB_TIME = 0.28;
 
     /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
     private static final double ATTACK_DISTANCE = 90;
@@ -68,6 +74,9 @@ final class Swordsman extends Enemy {
     // Parry al jugador.
     private static final double PARRY_COOLDOWN = 1.5;
 
+    /** Empujón que se lleva el jugador si le hace parry mientras escala. */
+    private static final double CLIMB_PARRY_PUSH = 600;
+
     /** Fracción de su estamina máxima que pierde si el dash del jugador es una esquiva perfecta contra el suyo. */
     private static final double PERFECT_CLASH_STAMINA = 0.25;
 
@@ -80,6 +89,7 @@ final class Swordsman extends Enemy {
     private static final Animation DASH_READY = load("aviso_dash");
     private static final Animation DASHING = load("dash");
     private static final Animation PARRY = load("parry");
+    private static final Animation WALL_RUN = load("pared_subir");
     /** Dónde va la espada en cada tajo y en el dash: la katana puede pararla. */
     private static final WeaponTrack[] SLASH_SWORD = { track("tajo1"), track("tajo2"), track("tajo3") };
     private static final WeaponTrack DASH_SWORD = track("dash");
@@ -122,6 +132,9 @@ final class Swordsman extends Enemy {
         switch (phase) {
             case CHASE -> {
                 double dx = player.centerX() - centerX();
+                if (followRoute(world, player, SPEED, dt)) {
+                    return; // En otra cara del nivel: sube, salta o escala hacia el jugador.
+                }
                 facing = dx >= 0 ? 1 : -1;
                 if (isInReach(player)) {
                     walkSpeed = 0;
@@ -276,10 +289,17 @@ final class Swordsman extends Enemy {
 
     /**
      * Parry al ataque normal del jugador: solo si le mira, no está ocupado
-     * (atacando, dashando, aturdido o roto) y el parry está recargado.
+     * (atacando, dashando, aturdido o roto) y el parry está recargado. Escalando,
+     * siempre, y además aparta al jugador.
      */
     @Override
     boolean blocksPlayerAttack(Player attacker) {
+        if (isClimbing()) {
+            // Colgado no se le pilla: para el golpe y aparta al jugador de un empujón.
+            attacker.pushedBack(attacker.centerX() >= centerX() ? 1 : -1, CLIMB_PARRY_PUSH);
+            flash();
+            return true;
+        }
         boolean facingPlayer = facing == (attacker.centerX() >= centerX() ? 1 : -1);
         if (parryCooldown > 0 || !facingPlayer || isAttacking() || isStunned() || isBroken()) {
             return false;
@@ -331,6 +351,27 @@ final class Swordsman extends Enemy {
             return DASH_WARNING_TINT;
         }
         return phase == Phase.WINDUP && (int) (phaseTime * 14) % 2 == 0 ? WINDUP_TINT : null;
+    }
+
+    @Override
+    protected NavGraph.Mobility mobility() {
+        return MOBILITY;
+    }
+
+    @Override
+    protected double climbTime() {
+        return CLIMB_TIME;
+    }
+
+    @Override
+    protected Animation wallRunAnimation() {
+        return WALL_RUN;
+    }
+
+    /** Escalando también para los golpes: no se le pilla sin guardia (ver {@link #blocksPlayerAttack}). */
+    @Override
+    protected boolean vulnerableWhileClimbing() {
+        return false;
     }
 
     private static WeaponTrack track(String name) {
