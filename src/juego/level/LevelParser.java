@@ -111,7 +111,8 @@ public final class LevelParser {
                 currentSection(words[0]);
                 elevator = new Level.Elevator(rect(words, 1), sections.size() - 1);
             }
-            case "fondo" -> backdrops.add(new Level.Backdrop(number(words, 1), number(words, 2), words[3]));
+            case "fondo" -> backdrops.add(new Level.Backdrop(number(words, 1), number(words, 2), words[3],
+                    words.length > 4 ? number(words, 4) : Double.NaN));
             case "decorado" -> decor.add(new Level.Decor(words[1], number(words, 2), number(words, 3)));
             default -> throw new IllegalArgumentException("orden desconocida «" + words[0] + "»");
         }
@@ -178,6 +179,8 @@ public final class LevelParser {
                 throw new IllegalArgumentException(source + ": la sección «" + section.name() + "» no tiene «control»");
             }
         }
+        // Un fondo sin suelo dicho se alinea con el de la salida del jugador.
+        backdrops.replaceAll(b -> Double.isNaN(b.floorY()) ? new Level.Backdrop(b.fromX(), b.toX(), b.theme(), start.y) : b);
         return new Level(name, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
                 List.copyOf(backdrops), List.copyOf(decor));

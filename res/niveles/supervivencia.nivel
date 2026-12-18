@@ -18,3 +18,8 @@ solido 530 330 220 20 plataforma
 
 camara 0 0 1280 720 640 360
 fondo 0 1280 arena
+
+# Decorado sin colisión (tipo, x, pies): lejos de donde sale el jugador.
+decorado maquina 1200 660
+decorado cajas 1110 660
+decorado cartel 640 250

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import juego.audio.Sound;
@@ -93,7 +94,6 @@ public final class World {
 
     private static final Color BACKGROUND = new Color(20, 20, 30);
     private static final Color COUNTER_TINT = new Color(60, 120, 255, 45);
-    private static final Color SOLID = new Color(70, 70, 90);
     private static final Color TEXT = new Color(235, 235, 235);
     private static final Color HEART = new Color(230, 60, 80);
     private static final Color HEART_EMPTY = new Color(80, 80, 90);
@@ -128,6 +128,9 @@ public final class World {
     private final List<Rectangle2D.Double> solids = new ArrayList<>();
     /** Sólidos cuyos bordes no se pueden agarrar con el gancho (por identidad: dos iguales pueden ser distintos). */
     private final Set<Rectangle2D.Double> notGrabbable = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Cómo se ve cada sólido del nivel (por identidad, como el agarre). */
+    private final Map<Rectangle2D.Double, Level.Material> materials = new IdentityHashMap<>();
+    private final Scenery scenery;
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
@@ -189,6 +192,7 @@ public final class World {
             // Copias: la partida puede cambiarlos sin tocar los datos del nivel.
             Rectangle2D.Double solid = (Rectangle2D.Double) block.box().clone();
             solids.add(solid);
+            materials.put(solid, block.material());
             if (!block.grabbable()) {
                 notGrabbable.add(solid);
             }
@@ -198,6 +202,7 @@ public final class World {
             zones.add(new Camera.FixedZone(zone.area(), zone.center()));
         }
         camera = new Camera(width, height, level.width(), level.height(), zones);
+        scenery = new Scenery(level, width, height);
 
         players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
@@ -296,8 +301,8 @@ public final class World {
     }
 
     public void render(Graphics2D g, DeviceType device) {
-        g.setColor(BACKGROUND);
-        g.fillRect(0, 0, width, height);
+        // Los fondos van en coordenadas de pantalla (cada uno con su parallax), temblando con el mundo.
+        scenery.renderBackground(g, camera.viewX(), camera.viewY(), screenShake.offsetX(), screenShake.offsetY(), clock);
 
         // El mundo se pinta desde la cámara y desplazado por el temblor; el HUD, más abajo, no.
         Graphics2D scene = (Graphics2D) g.create();
@@ -316,20 +321,8 @@ public final class World {
 
     /** Todo lo que está en el mundo: escenario, personajes, balas, ondas y textos flotantes. */
     private void renderScene(Graphics2D g) {
-        g.setColor(SOLID);
-        int margin = (int) Math.ceil(ScreenShake.MAX_OFFSET);
-        for (Rectangle2D.Double solid : solids) {
-            if (!camera.sees(solid, margin) || solid.y + solid.height <= 0) {
-                continue; // Fuera de la vista, o el techo invisible: al temblar asomaría por arriba.
-            }
-            // Lo que toca el borde del nivel se alarga por fuera: al temblar no se ve el hueco.
-            int left = solid.x <= 0 ? -margin : (int) solid.x;
-            int top = solid.y <= 0 ? -margin : (int) solid.y;
-            int right = solid.x + solid.width >= level.width() ? (int) level.width() + margin : (int) (solid.x + solid.width);
-            int bottom = solid.y + solid.height >= level.height() ? (int) level.height() + margin : (int) (solid.y + solid.height);
-            g.fillRect(left, top, right - left, bottom - top);
-        }
-
+        scenery.renderSolids(g, solids, materials, this, camera);
+        scenery.renderDecor(g, camera);
         rules.renderScene(g, clock);
 
         // Cada uno dibuja sobre su propia copia del contexto: así el grosor

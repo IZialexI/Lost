@@ -73,8 +73,12 @@ public record Level(String name, double width, double height, String next, Strin
     public record Elevator(Rectangle2D.Double area, int section) {
     }
 
-    /** Un tramo horizontal del fondo medio, entre {@code fromX} y {@code toX} del nivel. */
-    public record Backdrop(double fromX, double toX, String theme) {
+    /**
+     * Un tramo horizontal del fondo medio, entre {@code fromX} y {@code toX}
+     * del nivel. {@code floorY}: el suelo del tramo; las plantas del fondo se
+     * alinean con él para que no parezcan flotar.
+     */
+    public record Backdrop(double fromX, double toX, String theme, double floorY) {
     }
 
     /** Decorado sin colisión: {@code type} es el dibujo; (x, feetY), sus pies. */

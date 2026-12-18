@@ -6,8 +6,8 @@ import java.util.List;
 
 /**
  * Qué trozo del nivel se ve. Sigue a un punto (el jugador, o el punto medio
- * de los jugadores vivos en coop) manteniéndolo centrado y sin salirse nunca
- * de los bordes del nivel.
+ * de los jugadores vivos en coop) manteniéndolo centrado (un poco por debajo
+ * del centro, {@link #LOOK_UP}) y sin salirse nunca de los bordes del nivel.
  * <p>
  * Tres formas de decidir adónde va, por orden de prioridad:
  * <ol>
@@ -38,6 +38,11 @@ final class Camera {
     private static final double TRANSITION_RATE = 4.5;
     /** Lo que tarda la rapidez en volver de la de transición a la de seguir (1/s por segundo). */
     private static final double RATE_RECOVERY = 12;
+    /**
+     * Siguiendo, el centro de la vista va esto por encima del jugador: se ve
+     * más de lo que hay delante y arriba (plataformas, enemigos) y menos suelo.
+     */
+    static final double LOOK_UP = 110;
     /** Rapidez por defecto de una cinemática que mueve la cámara. */
     static final double CINEMATIC_RATE = 3;
 
@@ -103,7 +108,7 @@ final class Camera {
     /** Adónde debería estar la esquina de la vista, ya limitada a los bordes del nivel. */
     private Point2D.Double target(double focusX, double focusY) {
         double centerX = focusX;
-        double centerY = focusY;
+        double centerY = focusY - LOOK_UP;
         FixedZone zone = null;
         if (cinematicTarget != null) {
             centerX = cinematicTarget.x;

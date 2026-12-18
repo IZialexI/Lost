@@ -5,7 +5,7 @@
 # Recorrido, de izquierda a derecha:
 #   1. plataformas   x 40-3000    atrio con plataformas y guardias ligeros (sube de y 1400 a 820)
 #   2. oficinas      x 3000-6760  tres salas de cámara fija con ligeros y pesados
-#   3. pasillo       x 6760-8000  un ninja solo
+#   3. pasillo       x 6760-8000  un ninja solo, cámara fija
 #   4. sala final    x 8000-9760  plataformas con ligeros, pesados y ninjas; ascensor en el centro
 nombre Pantalla 1
 tamano 9800 1500
@@ -45,8 +45,8 @@ solido 3260 680 220 20 plataforma
 solido 4560 660 240 20 plataforma
 solido 5120 680 200 20 plataforma
 solido 6200 660 240 20 plataforma
-# Techo bajo del pasillo (un bloque macizo hasta el techo de las salas).
-solido 6760 0 1240 600 techo
+# Techo del pasillo: una losa (por encima se ve el interior de la torre).
+solido 6760 380 1240 40 techo
 
 # --- 4. Sala final ---
 solido 8000 1300 1760 200 suelo
@@ -83,6 +83,8 @@ enemigo ligero 6600 820
 
 seccion pasillo
 control 6760 600 160 220
+# Duelo con el ninja en un plano fijo.
+camara 6760 420 1240 400 7380 520
 enemigo ninja 7560 820
 
 seccion sala_final
@@ -97,9 +99,44 @@ enemigo ninja 9100 1300
 enemigo ninja 8700 1300 1
 ascensor 8820 1140 120 160
 
-# --- Fondo medio por tramos ---
-fondo 0 3000 atrio
-fondo 3000 4240 oficinas
-fondo 4240 6760 servidores
-fondo 6760 8000 pasillo
-fondo 8000 9800 sala_final
+# --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
+fondo 0 3000 atrio 1400
+fondo 3000 4240 oficinas 820
+fondo 4240 6760 servidores 820
+fondo 6760 8000 pasillo 820
+fondo 8000 9800 sala_final 1300
+
+# --- Decorado sin colisión (tipo, x, pies) ---
+decorado planta 90 1400
+decorado cajas 560 1400
+decorado terminal 1010 1400
+decorado maquina 1120 1400
+decorado caja 1760 1400
+decorado cajas 2340 1400
+decorado cartel 2700 700
+decorado planta 3080 820
+decorado escritorio 3620 820
+decorado escritorio 3820 820
+decorado cartel 3640 560
+decorado maquina 4190 820
+decorado servidor 4360 820
+decorado servidor 4400 820
+decorado cajas 4900 820
+decorado servidor 5020 820
+decorado servidor 5060 820
+decorado terminal 5430 820
+decorado servidor 5590 820
+decorado caja 5900 820
+decorado escritorio 6020 820
+decorado terminal 6460 820
+decorado planta 6690 820
+decorado puerta 7000 820
+decorado cajas 7300 820
+decorado terminal 7680 820
+decorado puerta 7820 820
+decorado cajas 8080 1300
+decorado cartel 8300 820
+decorado terminal 8770 1300
+decorado planta 9200 1300
+decorado cartel 9500 820
+decorado maquina 9700 1300
