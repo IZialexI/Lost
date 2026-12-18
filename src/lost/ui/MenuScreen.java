@@ -20,7 +20,7 @@ public final class MenuScreen {
     public enum Result { STORY, SURVIVAL, OPTIONS, QUIT, NONE }
 
     private static final String TITLE = "LOST";
-    private static final String[] LABELS = { "Historia", "Supervivencia", "Entrenamiento", "Opciones", "Salir" };
+    private static final String[] LABELS = { "Modo Historia", "Supervivencia", "Entrenamiento", "Opciones", "Salir" };
     private static final boolean[] ENABLED = { true, true, false, true, true };
     private static final Result[] RESULTS = { Result.STORY, Result.SURVIVAL, Result.NONE, Result.OPTIONS, Result.QUIT };
 

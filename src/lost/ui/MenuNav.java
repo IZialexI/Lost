@@ -42,6 +42,15 @@ final class MenuNav {
     }
 
     /**
+     * Marca esa opción sin sonido, para fijar la selección inicial de un menú
+     * (cambiar de opción suena; decidir dónde empezar, no). Se limita al
+     * rango de la lista.
+     */
+    void select(int index) {
+        selected = Math.clamp(index, 0, optionCount - 1);
+    }
+
+    /**
      * Avanza la navegación un paso.
      *
      * @return si se ha pulsado confirmar en este paso.
