@@ -49,7 +49,7 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
   rápido** (gravedad ×2,5), pero solo tras **0,20 s** seguidos en el aire con
   abajo pulsado: margen para apuntar hacia abajo un momento sin caer a plomo.
 - **Agacharse** (mantener `Ctrl` / `B`, en el suelo): el cuerpo baja de 64 a 34 px y
-  se anda despacio (110 px/s). Cualquier acción levanta. Al tirador se le esquiva
+  se anda despacio (110 px/s). Cualquier acción levanta. Al guardia ligero se le esquiva
   agachándose **cuando ya ha fijado el disparo** (últimos 0,25 s); si uno está
   agachado desde antes, apunta más abajo y le da.
 - **Dash** en cualquier dirección (8 con teclas, analógico con el stick):
@@ -121,7 +121,7 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
   el **arma de un enemigo cuando es peligrosa** (la porra en el porrazo, la espada en cada tajo y en
   su dash; no en el aviso ni en reposo) o **una bala**, es parry, antes de que el golpe le dé: el golpe
   no le hace nada y pasa todo lo de siempre (el enemigo queda aturdido y pierde estamina, la bala
-  sale devuelta hacia su tirador, +10 de poder, sonido de parry y parry encadenable), con una chispa
+  sale devuelta hacia quien la disparó, +10 de poder, sonido de parry y parry encadenable), con una chispa
   en el punto del choque y un temblor pequeño (3 px, 0,1 s). Sustituye a la ventana de 0,10 s al
   principio del ataque.
   - **Hay que cortar hacia el arma**: un tajo hacia arriba no para un porrazo que viene de frente,
@@ -135,7 +135,7 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
   - Dónde está el arma en cada fotograma sale del mismo programa que dibuja las tiras:
     `res/sprites/<enemigo>/<golpe>.arma` (`sprite/WeaponTrack`), un segmento con grosor por
     fotograma. Con los diseños finales hay que rehacerlo junto a los PNG.
-  - El **parry del espadachín al jugador** no cambia: solo lo hace sin estar atacando, y el del
+  - El **parry del ninja al jugador** no cambia: solo lo hace sin estar atacando, y el del
     jugador solo existe contra un arma que está atacando, así que no se cruzan.
 - **Dash especial** (mantener el botón de especial y soltar): gasta 40 de
   poder y sale un dash al doble de recorrido (~420 px) que **atraviesa
@@ -204,7 +204,7 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
   se sigue empujando. Mientras está pegado solo se puede saltar, dashar y
   atacar (ni especial ni curar).
 - **Enemigos**: solo chocan con las paredes como con cualquier sólido; el
-  tirador que tiene la pared a la espalda al alejarse reposiciona hacia el
+  guardia ligero que tiene la pared a la espalda al alejarse reposiciona hacia el
   otro lado en vez de quedarse empujando.
 
 ### Barra de poder
@@ -227,13 +227,12 @@ lleva el segundos que faltan.
 - Mientras al enemigo le queda estamina, **a su vida solo llega el 25 % del
   daño**; el golpe se lleva sobre todo estamina: 10 un ataque normal, 20 uno
   fuerte (más si está cargado), 35 un parry.
-- Cada enemigo aguanta distinto: el **tirador** pierde ×1,5 y el **bruto**
-  ×0,65 (cuesta más, pero se puede).
+- Cada enemigo aguanta distinto: el **ligero** pierde ×1,5, el **pesado** y el **ninja** ×0,9.
 - La estamina se recupera sola (25/s) tras 1,5 s sin perderla; la vida no.
 - A 0 de estamina el enemigo queda **roto**: 1,6 s aturdido y recibiendo el
   doble de daño. Al salir vuelve con la estamina llena.
 - Parry a un porrazo: aturdido 0,25 s. Parry a una bala: sale devuelta hacia
-  el tirador, más rápida, y al darle le hace el mismo efecto.
+  el guardia ligero, más rápida, y al darle le hace el mismo efecto.
 - Los golpes normales no interrumpen los ataques enemigos: para cortarlos hay que
   hacer parry. La excepción es el último golpe del combo contra un mediano (o
   contra un pequeño, porque lo rompe).
@@ -244,16 +243,16 @@ golpe del combo** del jugador (`takeFinisher`):
 
 | Tamaño | Enemigo | Último golpe del combo |
 |---|---|---|
-| Pequeño | Tirador | Le **rompe la estamina de golpe** y lo empuja **lejos** (1100 px/s) |
-| Mediano | Espadachín | Le **corta el ataque** en curso, le quita ×2,5 de estamina (25) y lo empuja normal (480 px/s) |
-| Grande | Bruto | Solo **más daño** (×1,5 a vida y estamina): ni le corta el ataque ni lo mueve. **Sin estamina**, sale empujado como un mediano |
+| Pequeño | Guardia ligero | Le **rompe la estamina de golpe** y lo empuja **lejos** (1100 px/s) |
+| Mediano | Ninja | Le **corta el ataque** en curso, le quita ×2,5 de estamina (25) y lo empuja normal (480 px/s) |
+| Grande | Guardia pesado | Solo **más daño** (×1,5 a vida y estamina): ni le corta el ataque ni lo mueve. **Sin estamina**, sale empujado como un mediano |
 
 - Al mediano no lo rompe de golpe, pero si ya le quedaba poca estamina puede
   agotarla como cualquier otro golpe. Lo mismo el grande: si este golpe lo deja
   sin estamina, ya cuenta como roto y lo empuja.
 - Estos empujes no se escalan por área (los demás sí), para que un grande roto
   vuele igual que un mediano. El ×2 de la esquiva perfecta sí se aplica.
-- El espadachín puede hacerle parry también a este golpe.
+- El ninja puede hacerle parry también a este golpe.
 
 ### Esquiva perfecta
 Si un ataque llega en los primeros 0,1 s del dash (también en el sitio), el
@@ -271,7 +270,7 @@ no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
   otro enemigo, los dos se llevan el golpe.
 - Tras una esquiva perfecta, **cualquier ataque empuja más** al enemigo
   (×2 durante 1 s real). Los empujes escalan con el tamaño del enemigo: el
-  bruto, casi la mitad que el tirador.
+  guardia pesado, casi la mitad que el guardia ligero.
 
 ### Menús, pausa y máquina de estados
 `core/Game` es una máquina de estados: `MENU → OPTIONS → INPUT_TEST`, `PLAYING ⇄
@@ -331,8 +330,8 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   (saltar) del dispositivo activo.
 
 ### Supervivencia por rondas y récord
-- Ronda 1: 1 bruto + 1 tirador. Cada ronda siguiente añade un enemigo más
-  (mezcla de tipos; desde la ronda 2, uno de cada tres es espadachín) hasta
+- Ronda 1: 1 guardia pesado + 1 guardia ligero. Cada ronda siguiente añade un enemigo más
+  (mezcla de tipos; desde la ronda 2, uno de cada tres es ninja) hasta
   un tope de 8 por oleada.
 - Oleada caída → pasada corta de 1,5 s → siguiente ronda. El HUD muestra
   «Ronda N».
@@ -349,7 +348,8 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   (si el mando se desconecta, ese jugador deja de responder: no revienta).
   Mientras está dentro, su mando no cuenta para el jugador 1
   (`FirstPlayerInput`); en los menús y la pausa sirven todos.
-- Al entrar, TODOS los enemigos pasan a ×1,5 de daño, vida y estamina como
+- Al entrar, TODOS los enemigos pasan a ×1,5 de vida y estamina y **×1,25 de daño** (antes ×1,5;
+  *propuesta*: con el daño nuevo, a ×1,5 un combo del guardia pesado mataba de una vez) como
   estado del enemigo (`buffed` en `Enemy`): retroactivo a los existentes
   (escalando lo que tienen, sin curar de más) y a los que nazcan después.
 - Los enemigos apuntan y atacan al jugador vivo más cercano; `World` lleva
@@ -369,26 +369,55 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   jugador 2 entra junto al 1 y la cámara sigue el punto medio de los vivos.
 
 ### Enemigos
-- **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
-  (0,5 s de aviso parpadeando en naranja) y golpea (2 de daño). Si el jugador
-  sigue cerca, **encadena un segundo porrazo** con más pausa (0,7 s de aviso)
-  que hace **3 de daño y empuja al jugador ×2,5**; luego se queda 0,55 s
-  expuesto. La pausa supera los 0,8 s de invulnerabilidad del jugador, así que
-  pueden dar los dos. Un parry corta el combo entero.
-- **Tirador** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
+En los textos, el bruto es el **guardia pesado**, el tirador el **guardia ligero** y el espadachín el
+**ninja** (las clases conservan su nombre).
+
+#### Balance (18/12/2026)
+Que salud, daño, estamina, velocidad y agresividad pesen más sin que sea injusto: cada enemigo pega
+fuerte, pero cada combo quita como mucho un golpe (la invulnerabilidad de 0,8 s tapa el resto) y el
+aviso de cada ataque es igual o más largo que antes. Todo son *propuestas* para probar.
+
+| | Antes | Ahora |
+|---|---|---|
+| **Pesado**: vida | 12 | **16** |
+| estamina (debilidad; efectiva = 100 / debilidad) | ×0,65 (154) | **×0,9 (111)**: se rompe antes; roto es cuando se le quita la vida |
+| daño (porrazo / último del combo) | 2 / 3 | **3 / 3** |
+| combo | los dos porrazos podían dar (5 de 6; en coop, 7,5: mataba) | **si el 1.º da, no sigue**: el 2.º solo llega al que esquivó el 1.º |
+| velocidad | 150 | **120** |
+| aviso / recuperación tras el combo | 0,5 (0,7 el 2.º) / 0,55 s | **0,55** (0,7) / **0,8 s** |
+| giro | al instante | **0,3 s** (mientras, ni anda ni ataca) |
+| **Ninja**: vida | 7 | **10** |
+| estamina | ×1,0 (100) | **×0,9 (111)**, como el pesado |
+| daño (tajo, dash) | 1 | **1,5** |
+| velocidad | 280 | **330** |
+| aviso 1.er tajo / entre tajos | 0,35 / 0,16 s | **0,42 / 0,2 s** (ataca algo más lento) |
+| recuperación / espera entre dashes | 0,4 s / 3–4 s | **0,3 s / 2–3 s** (más agresivo) |
+| **Ligero**: daño por bala | 1 | **3** (como el pesado; de la ráfaga solo puede dar una) |
+| vida, estamina, velocidad, agresividad | 4, ×1,5, 120, apunta 0,8 s | igual |
+| bala devuelta al guardia ligero | 1 | 1 (`Bullet.REFLECTED_DAMAGE`: con 3 moriría de una) |
+| **Coop**: daño | ×1,5 | **×1,25** (vida y estamina siguen a ×1,5) |
+
+- **Guardia pesado** (`world/Brute`, 16 de vida): va a por el jugador, levanta la porra
+  (0,55 s de aviso parpadeando en naranja) y golpea (3 de daño). Si el porrazo **no** ha dado y el
+  jugador sigue cerca, **encadena un segundo porrazo** con más pausa (0,7 s de aviso)
+  que hace **3 de daño y empuja al jugador ×2,5**; luego se queda 0,8 s
+  expuesto. Un parry corta el combo entero.
+- **Guardia ligero** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
   0,8 s con una línea que sigue al jugador y que se fija en los últimos 0,25 s,
   y suelta una **ráfaga de 3 balas** (una cada 0,18 s, todas hacia el mismo
-  punto fijado; 1 de daño cada una, 1150 px/s). Apunta a la altura del pecho,
+  punto fijado; 3 de daño cada una, 1150 px/s). Apunta a la altura del pecho,
   por eso el deslizamiento la esquiva.
-- **Espadachín** (`world/Swordsman`, 7 de vida, 44×70, estamina ×1,0): más
-  vida que el tirador y menos que el bruto, y más alcance que el bruto
-  (**120 px**). **Combo de 3 tajos** rápidos: preparación de 0,35 s el primero
-  y 0,16 s entre tajos (parpadeo naranja como el bruto), tajo de 0,08 s y
-  0,4 s de recuperación; **1 de daño** por tajo (bruto 2). Un parry corta el
-  combo. Se acerca a 280 px/s: más rápido que un jugador andando, menos que uno corriendo.
-  - **Dash**: cada 3–4 s, si el jugador está a 200–600 px, **se ilumina 0,4 s**
-    (cian, distinto del aviso naranja de los tajos) y se
-    lanza hacia él a 1100 px/s durante 0,3 s; hace 1 de daño al tocarle.
+- **Ninja** (`world/Swordsman`, 10 de vida, 44×70, estamina ×0,9): más
+  vida que el ligero y menos que el pesado, y más alcance que el pesado
+  (**120 px**). **Combo de 3 tajos** rápidos: preparación de 0,42 s el primero
+  y 0,2 s entre tajos (parpadeo naranja como el pesado), tajo de 0,08 s y
+  0,3 s de recuperación; **1,5 de daño** por tajo. Un parry corta el
+  combo. Se acerca a 330 px/s: más rápido que un jugador andando, menos que uno corriendo.
+  - **Dash en cualquier dirección**: cada 2–3 s, si el jugador está a 200–600 px (en línea recta, sin
+    sólidos en medio), **se ilumina 0,4 s** (cian, distinto del aviso naranja de los tajos) y se
+    lanza hacia él a 1100 px/s durante 0,3 s, sin gravedad; hace 1,5 de daño al tocarle. Con menos de
+    40 px de desnivel va recto por el suelo; hacia abajo desde una plataforma, recto hasta pasar el
+    borde y luego en diagonal.
   - **Parry al jugador**: si un ataque normal del jugador le va a dar de
     frente y no está atacando, dashando, aturdido ni roto, y su parry (1,5 s
     de recarga) está listo, el golpe no le hace nada (destello blanco) y el
@@ -397,12 +426,72 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
     curso se cortan. Un golpe que ya le ha dado no se puede parryar a mitad.
   - **Durante su dash**: el parry del jugador le hace inmune a ese dash, pero
     no le afecta a él (ni aturdido ni estamina) ni da poder al jugador. Si el
-    jugador dasha en la **misma dirección** y se solapan, el espadachín se
+    jugador dasha en la **misma dirección** y se solapan, el ninja se
     queda **aturdido 0,25 s** y su dash termina; si ese dash del jugador es
     una **esquiva perfecta**, pierde además un 25 % de su estamina máxima. En
     dirección contraria solo se le esquiva.
   - Aparece desde la **ronda 2**, uno de cada tres enemigos de la oleada; el
     buff del coop le aplica igual.
+#### Ataques variados (18/12/2026)
+Cada tipo alterna sus ataques en orden fijo (se aprende). Todos tienen su aviso y **todos se pueden
+parar** con el choque de armas (la Sim prueba cada uno de verdad: entre 3 y 8 pasos de margen). Los
+números son *propuestas*.
+
+| Enemigo | Ataque | Aviso | Daño | Cómo se esquiva |
+|---|---|---|---|---|
+| Pesado | Porrazo (y el segundo, si el primero no da) | 0,55 s (0,7), naranja | 3 | apartarse, dash |
+| | **Estocada eléctrica**: desde más lejos (70 px), alcance 80 | 0,6 s, **azul** | 3 | **agachándose** (va al pecho) |
+| | **Barrido** a ras de suelo, alcance 64 | 0,6 s, naranja, agachado con la porra atrás | 3 | **saltando** |
+| Ligero | Ráfaga de pie, al pecho | línea 0,8 s | 3 | deslizándose por debajo |
+| | **Ráfaga con la rodilla en tierra**, a 20–25 px del suelo (solo a un nivel parecido, 40 px) | línea 0,8 s, más baja | 3 | **saltando** |
+| | **Culatazo** si se le pegan (30 px), cada 3 s como mucho; empuja ×2 | 0,45 s, naranja | 1,5 | apartarse |
+| Ninja | Combo de 3 tajos, en **dos órdenes** que se alternan (siempre acaba en estocada) | 0,42 / 0,2 s, naranja | 1,5 | apartarse, dash |
+| | **Tajo en salto**: cada 2,5–4 s, con el jugador a 130–320 px; cae justo delante y corta al bajar | 0,3 s agachado, naranja | 1,5 | pasar por debajo, apartarse |
+| | **Estocada tras el dash**, si acaba con el jugador al alcance | 0,3 s, naranja | 1,5 | apartarse (es un solo golpe) |
+
+- El pesado pasa al siguiente ataque de la rueda al acabar uno o si se lo cortan.
+- **Salto del ninja**: como el del jugador (820 px/s, 146 px). **Rebota en la pared** (600 px/s hacia
+  fuera y otra vez el salto entero, una vez por salto) si salta o hace el dash por el aire contra ella,
+  y cae dando el tajo.
+- En el tajo en salto, la zona que hace daño acaba 30 px por encima de los pies, para que la espada
+  llegue antes que el golpe y dé tiempo al parry.
+- La pistola es corta: para el parry del culatazo cuenta también el brazo.
+- El cuerpo del ligero no se encoge al disparar agachado: es solo el dibujo y la altura del disparo.
+- **Eclipse** alterna dos versiones de los dos primeros golpes del combo (`ataque1b`, `ataque2b`) cada vez
+  que empieza otro tras haber encadenado. Solo cambia el dibujo: mismos tiempos, alcance y daño.
+
+#### Moverse por el nivel: subir bordes y buscar al jugador (`world/NavGraph`, `world/Traversal`)
+- **Grafo de navegación** sobre los sólidos del nivel, hecho una vez por nivel (`World.navGraph()`).
+  Nodos: las **caras de arriba** de los sólidos con sitio encima (60 px), unidas si se tocan a la misma
+  altura y cortadas por lo que tienen apoyado. Aristas, según lo que sabe hacer cada tipo
+  (`NavGraph.Mobility`): **dejarse caer** por un borde, **saltar un hueco** (arco de 40 px por encima),
+  **subir un borde** (salta, se cuelga, se aúpa y pasa por encima) y, el ninja, **escalar una pared**
+  (corre pared arriba a 700 px/s y pasa por encima).
+- **Ruta**: Dijkstra de la cara donde está a la del jugador (la que tiene debajo si salta). Si no se
+  puede llegar, va a la cara alcanzable más cercana: **nunca se queda quieto a su altura**. Se
+  recalcula cada **0,4 s** (a destiempo entre enemigos), no en cada fotograma. Subir y saltar van por
+  un camino fijo (sin física), con sus animaciones `trepar` y `saltar` (y `pared_subir` el ninja).
+- Pesado y ninja siguen la ruta mientras el jugador está en otra cara; en la misma, pelean como
+  siempre. El **ligero** la sigue cuando lleva **0,5 s sin línea de tiro** (un sólido en medio), y ya no
+  empieza a apuntar sin verle (antes vaciaba la ráfaga contra la pared).
+
+| (*propuestas*) | Sube bordes de hasta | Tarda en subir | Salta huecos de | Paredes |
+|---|---|---|---|---|
+| Pesado | 175 px | 0,75 s (algo despacio) | 120 px | no |
+| Ligero | 175 px | 0,5 s | 180 px | no |
+| Ninja | 200 px | 0,28 s (rápido) | 280 px | sí, de cualquier altura |
+
+  Subir 175 px: salta y se agarra con los brazos por encima de la cabeza (la arena tiene las
+  plataformas a 170 px del suelo). Saltando un hueco sube como mucho el 95 % de eso. En la arena el
+  pesado llega a las plataformas laterales y el ligero y el ninja también a la alta; en la Pantalla 1
+  el ninja recorre todo (y vuelve a subir de la sala final por su pared de 480 px).
+- **Vulnerables al escalar**: un golpe mientras suben un borde o escalan va **entero a la vida, como
+  sin estamina** (sin el 25 % del escudo, sin quitar estamina) y los **tira**; al tocar el suelo
+  pierden **30 de estamina** (`Enemy.CLIMB_FALL_STAMINA`, con su debilidad). Cualquier empujón,
+  aturdimiento o derribo también los descuelga. **El ninja no**: colgado **para todos los golpes**
+  (aunque tenga el parry en recarga) y **aparta al jugador** de un empujón (600 px/s).
+- Saltando un hueco no se le pilla sin guardia: solo al subir.
+
 - Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
   velocidad de golpe, se acercan a la que quieren andar. El empujón se
   multiplica por un factor que sale de su área (`pushScale`): cuanto más
@@ -448,7 +537,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 - **Cinemáticas**: `lockTo(x, y)` fija la vista en un punto al instante, `moveTo(x, y, rapidez)` la lleva
   suave (por defecto 3/s) y `release()` la devuelve a seguir o a su zona.
 - `World.isOnScreen` (lo usan las balas para desaparecer) mira la vista de la cámara con **200 px de
-  margen**: la bala de un tirador que dispara desde justo fuera de la vista sigue viva.
+  margen**: la bala de un guardia ligero que dispara desde justo fuera de la vista sigue viva.
 - El HUD, los avisos y los menús se pintan sin cámara ni temblor.
 
 ### Niveles (`juego.level`, `res/niveles/*.nivel`)
@@ -473,7 +562,7 @@ pies**.
 | `seccion <nombre>` | Empieza un tramo (los `_` se leen como espacios) |
 | `control <x> <y> <ancho> <alto>` | Punto de control del tramo: se guarda al entrar; se reaparece en el centro de su borde de abajo |
 | `sala <x> <y> <ancho> <alto>` | Habitación del tramo; los enemigos que siguen son de ella |
-| `enemigo ligero\|pesado\|ninja <x> <pies> [mira]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1) |
+| `enemigo ligero\|pesado\|ninja <x> <pies> [mira] [patrulla <x1> <x2>]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x |
 | `ascensor <x> <y> <ancho> <alto>` | Ascensor que termina la pantalla; se abre al limpiar su tramo |
 | `fondo <desde x> <hasta x> <tema> [suelo]` | Fondo medio de ese tramo horizontal; se alinea con su suelo (por defecto, el de la salida) |
 | `decorado <tipo> <x> <pies>` | Decorado sin colisión (`res/escenarios/deco_<tipo>.png`) |
@@ -484,17 +573,28 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - **Agarre**: `World.isGrabbable(sólido)` dice si sus bordes se pueden agarrar (por defecto sí). Los
   agarrables llevan neón en los bordes; los que no, acero apagado.
 - **Datos para la IA**: `World.level()` da límites, salas, tramos y enemigos; `World.getSolids()`, todo
-  lo sólido.
+  lo sólido; `World.navGraph()`, por dónde se puede ir; `World.lineOfSight` y `World.rayLength`, la vista.
 
-### Enemigos sin activar (`Enemy.Awareness`)
-- En Historia los enemigos nacen **dormidos** (`DORMANT`): quietos, sin pensar ni atacar. Despiertan
-  (`ALERT`) cuando un jugador **entra en su sala**, o, si no tienen sala, cuando se le acerca a menos de
-  **560 px en horizontal y 320 en vertical** (algo menos de media pantalla). **Recibir un golpe** (o un
-  parry, una onda, la patada del gancho o un derribo al deslizarse) también los despierta. Si despierta uno de una sala, despierta toda la sala.
-- Despiertos ya no se vuelven a dormir. El sigilo podrá añadir estados intermedios al enum.
-- El **guardia ligero de Historia no se baja andando de su plataforma** (`keepToLedges`: se para en el
-  borde y, si no puede colocarse, dispara igual a los 1,2 s). Empujado o lanzado, sí cae.
-- En Supervivencia nacen despiertos, como siempre.
+### Sigilo: enemigos sin activar (`Enemy.Awareness`)
+- En Historia los enemigos nacen **sin activar** (`DORMANT`): quietos o **de ronda** (`patrulla` en el
+  nivel: van y vienen a 70 px/s y se paran 1,2 s en cada punta antes de girarse), sin perseguir ni
+  atacar. En Supervivencia nacen ya en combate, como siempre.
+- **Campo de visión**: un cono hacia donde miran de **520 px** de alcance y **±32°**, desde los ojos.
+  **Los sólidos lo tapan**: no ven a través de paredes ni plataformas, ni detrás de ellos. Se ve como
+  una **luz tenue** (crema, más intensa cerca de los ojos) recortada por los mismos sólidos (rayos
+  contra los sólidos, `World.rayLength`); se tiñe de naranja mientras se dan cuenta.
+- **Al ver a un jugador** pasan a `NOTICING`: se quedan mirando con un **«!»** rojo que crece encima
+  de la cabeza y a los **0,35 s** (`Enemy.NOTICE_TIME`) entran en combate (`ALERT`; el «!» se queda
+  0,5 s). Un golpe que no los mata (derribo, onda, patada del gancho) los mete en combate al momento.
+- **Avisan a los de muy cerca**: el que entra en combate, por lo que sea, avisa a los que están a
+  **300 px** o menos (entre centros, `StoryRules.ALARM_RANGE`) **en su misma sala** (o, sin sala, a
+  los que tampoco tienen), que entran a la vez. Los avisados no avisan a su vez. Ya no despierta toda
+  la sala al entrar en ella ni por distancia: hace falta que te vean (*propuesta*).
+- **Sin estar en combate no tienen barras de vida ni estamina y mueren de un golpe** (cualquier golpe
+  que quite vida: katana, especial, bala devuelta...). El ninja sin activar tampoco hace parry.
+- Ya en combate no vuelven a desactivarse.
+- El **guardia ligero de Historia no se baja andando de su plataforma** (`keepToLedges`), salvo para
+  seguir su ruta cuando no tiene línea de tiro. Empujado o lanzado, sí cae.
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
 - **Pantalla 1**: una planta de la torre corporativa, **9800 × 1500 px** (casi 8 pantallas de ancho),
@@ -504,7 +604,8 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
      del suelo (y 1400) a la planta de oficinas (y 820).
   2. **Oficinas** (x 3000–6760): tres salas de 1200 × 560 separadas por tabiques con la puerta abajo
      (140 px de hueco), cada una con **cámara fija**: ligero + pesado, ligero + pesado, pesado + dos
-     ligeros, separados entre sí (para el sigilo). Una plataforma por sala, a 120 px.
+     ligeros, separados entre sí (para el sigilo): los ligeros de espaldas a la puerta y los pesados
+     de ronda, así que se puede entrar sin que te vean. Una plataforma por sala, a 120 px.
   3. **Pasillo** (x 6760–8000): **un ninja solo**, con cámara fija para el duelo.
   4. **Sala final** (x 8000–9760): se baja de un salto; plataformas a 130 y 260 px con 3 ligeros,
      2 pesados y 2 ninjas en el suelo, y el **ascensor en el centro**. La pared de la izquierda (480 px)
@@ -567,7 +668,8 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
   ligero, gorra con placa y pistola.
 - **Porra más corta → ajustes (propuesta)**: el `.arma` del porrazo se regenera solo con el dibujo (grosor
   2,0, antes 2,5) y `Brute.CLUB_REACH` baja de 80 a **64** px para que el golpe no llegue más lejos de lo que
-  se ve. A ajustar al probar.
+  se ve. Al fusionar, los ataques nuevos bajan igual: estocada de 95 a **80** (empieza a 70 px, antes 80) y
+  barrido de 80 a **64**, con sus estelas y `.arma` a juego. A ajustar al probar.
 
 - Los golpes enemigos que se pueden parar llevan al lado un `.arma` con dónde está el arma en cada
   fotograma (ver «Parry»).
@@ -580,20 +682,20 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 
 | Personaje | Alto del cuerpo | Lado del fotograma | Animaciones |
 |---|---|---|---|
-| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
-| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado`, `derribado` |
-| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado`, `derribado` |
-| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado`, `derribado` |
+| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque1b`, `ataque2b`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
+| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `apuntar_agachado`, `disparar_agachado`, `aviso_culatazo`, `culatazo`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
+| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `dash_arriba`, `dash_abajo`, `dash_diagonal_arriba`, `dash_diagonal_abajo`, `aviso_salto`, `salto_ataque`, `tajo_salto`, `parry`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar`, `pared_subir` |
+| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `aviso_estocada`, `estocada`, `aviso_barrido`, `barrido`, `recuperar`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
 
 - `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
   direcciones. Mide 96 px de arte y se pinta centrada en la zona de golpe: su arco es cerrado y curvo
   alrededor del cuerpo y la punta llega al borde de fuera de los 94 px de alcance.
 - **Katana**: hoja de 19 px de arte y mango de 4,5 (unos 3/4 de la altura del cuerpo; la hoja, 1,4
   veces la pierna). Algo más larga que una real para que se lea en pixel art. El lado de 96 del jugador deja sitio a la katana.
-- **El jugador es un ninja con katana**, siempre en la mano (también corriendo, en la pared, curando
-  o abatido), con dos cintas en la nuca que se quedan atrás con el movimiento. Las animaciones
-  buscan ser dinámicas: anticipación antes de cada acción, seguimiento después (la katana y las
-  cintas llegan tarde), la cadera que sube y baja y posturas inclinadas hacia el movimiento.
+- **Eclipse lleva la katana** siempre en la mano (también corriendo, en la pared, curando
+  o abatido), y la capa se queda atrás con el movimiento. Las animaciones
+  buscan ser dinámicas: anticipación antes de cada acción, seguimiento después (la katana y la
+  capa llegan tarde), la cadera que sube y baja y posturas inclinadas hacia el movimiento.
   - **Correr**: tronco muy echado, brazos estirados atrás y la katana horizontal atrás.
   - **Pared**: quieto, agazapado como una araña (los dos pies contra la pared por debajo de la cadera,
     las dos rodillas dobladas hacia delante, una mano en la pared; listo para saltar); **subiendo, corre por ella** con el cuerpo casi perpendicular a la pared e inclinado
@@ -601,24 +703,24 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
     un pie y una mano y la katana arriba por la velocidad.
   - **Combo**: 7 fotogramas por golpe; el 0 es la preparación, el 1-3 el corte (cuando da) y el
     resto, seguimiento y vuelta a la guardia.
-  - Enemigos: más preparación en los avisos (bruto y espadachín se cargan antes de levantar el arma),
+  - Enemigos: más preparación en los avisos (guardia pesado y ninja se cargan antes de levantar el arma),
     un fotograma de impacto tras cada golpe y el retroceso del disparo más marcado. Sus tiempos no cambian.
 - Las animaciones de acciones se reparten en lo que dura cada una (`during`), así que nunca se cortan
   ni se congelan; la Sim lo comprueba en el combo, el dash, la pirueta, la voltereta y el deslizamiento.
 - **Tintes**: el estado se avisa echando un color por encima del dibujo: azul en el dash, dorado
   en la carga y el especial, verde al curarse, gris con el ataque bloqueado o abatido, rojo en el
-  enemigo que recibe un golpe y naranja (o cian, en el dash del espadachín) en los avisos.
-  El jugador 2 lleva un tinte naranja fijo.
+  enemigo que recibe un golpe y naranja (o cian, en el dash del ninja) en los avisos.
+  El jugador 2 no lleva tinte: se distingue por el acento naranja (ver arriba).
 
 ### Sonido
 | Efecto (`audio/Sound`) | Cuándo suena |
 |---|---|
 | `HIT`: espada contra un cuerpo | Cualquier golpe que quita vida, a jugadores y a enemigos (también balas, rebote y choques al lanzar) |
 | `KILL`: golpe más fuerte y sangriento | El golpe que mata a un enemigo, en lugar del normal |
-| `PARRY`: choque de espadas | Cualquier parry: del jugador, del espadachín y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
-| `DASH` | Dash, deslizamiento, dash especial y dash del espadachín. En los menús, cambiar de opción |
+| `PARRY`: choque de espadas | Cualquier parry: del jugador, del ninja y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
+| `DASH` | Dash, deslizamiento, dash especial y dash del ninja. En los menús, cambiar de opción |
 | `SWING`: katana cortando el aire | Cada ataque del jugador, acierte o no (si acierta, suena además el golpe). Corto (0,16 s) y agudo, distinto del dash; más bajo que el golpe |
-| `SHOT`: pistola | Cada bala del tirador. Grabación real de un disparo de .357 Magnum (1,1 s con su cola); avisa de peligro |
+| `SHOT`: pistola | Cada bala del guardia ligero. Grabación real de un disparo de .357 Magnum (1,1 s con su cola); avisa de peligro |
 | `TIME_SLOWS` / `TIME_RESUMES` | El tiempo se frena / vuelve a la normalidad |
 
 - El salto no suena. El especial suena a dash y, si da a alguien, además a golpe.
@@ -726,7 +828,6 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 16/12/2026 — Teclado y ratón: dash en el clic derecho, especial en la rueda, curar en `F` y lanzar en `E`.
 - 16/12/2026 — Agacharse pasa de la `C` a `Ctrl`.
 - 16/12/2026 — El jugador abatido revive con media vida.
-- 18/12/2026 — Diseños provisionales de los cuatro personajes en el generador de sprites (Eclipse con capucha, capa y luz de borde; ninja cibernético; guardias pesado y ligero con porra eléctrica corta, `CLUB_REACH` 80→64); el jugador 2 pasa de tinte naranja a cambio de acento (`Sprite.secondPlayer`).
 - 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`juego.sprite`, `res/sprites`).
 - 16/12/2026 — Pantalla completa (`F11` o Opciones), y más rápidos al correr el jugador (420 → 540 px/s) y el espadachín (200 → 280 px/s).
 - 17/12/2026 — Fase 1 (tanda ninja): temblor de pantalla reutilizable (`ScreenShake.shake(fuerza, duración)`, se suman con tope de 12 px, decae suave, en tiempo real); tiembla al acertar cualquier golpe (más si es el último del combo, mata o da al jugador) y con la onda expansiva. El HUD no tiembla.
@@ -743,3 +844,9 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Tanda nivel, fase 3: modo Historia en el menú y Pantalla 1 (atrio, tres oficinas de cámara fija, pasillo con un ninja y sala final), puntos de control con reintento, pantalla de fin propia de Historia, ascensor que se abre al limpiar la sala final y fin de la demo con el glifo de confirmar; coop en Historia con revivir cuando nadie persigue.
 - 18/12/2026 — Tanda nivel, fase 4: escenarios en tres capas con parallax (ciudad con el eclipse, interior de la torre por tramos, sólidos con textura y neón en los bordes agarrables) y decorado, generados en `.sim/escenarios/make.py`; la cámara mira 110 px por encima del jugador; plataformas ajustadas para subirse de un salto (el salto llega a 146 px).
 - 18/12/2026 — Fusión de las ramas de la noche (controles, jugador, nivel): el gancho usa el `World.isGrabbable` del nivel (respeta `noagarre`) y `World.enemies()` (fuera el `getEnemies()` duplicado); derribar a un enemigo dormido deslizándose lo despierta, a él y a su sala, como cualquier golpe.
+- 18/12/2026 — Diseños provisionales de los cuatro personajes en el generador de sprites (Eclipse con capucha, capa y luz de borde; ninja cibernético; guardias pesado y ligero con porra eléctrica corta, `CLUB_REACH` 80→64); el jugador 2 pasa de tinte naranja a cambio de acento (`Sprite.secondPlayer`).
+- 18/12/2026 — Tanda enemigos, fase 1: balance nuevo (tabla en «Enemigos → Balance»): pesado con 16 de vida, menos estamina (×0,9), porrazos de 3, más lento (120), giro de 0,3 s y combo que no sigue si el primer porrazo da; ninja con 10 de vida, estamina ×0,9, tajos de 1,5, 330 px/s, avisos algo más largos y menos pausa; balas de 3 (devueltas, 1); en coop el daño pasa de ×1,5 a ×1,25.
+- 18/12/2026 — Tanda enemigos, fase 2: grafo de navegación (`NavGraph`) sobre los sólidos del nivel; los enemigos suben bordes (`Traversal`, animaciones `trepar` y `saltar`, cada tipo a su ritmo), saltan huecos, se dejan caer y buscan siempre el camino hasta el jugador (ruta recalculada cada 0,4 s); el ninja escala paredes corriendo por ellas; el ligero sin línea de tiro va a buscarla; un golpe al escalar va entero a la vida y los tira (al caer, −30 de estamina), salvo al ninja, que hace parry y aparta al jugador.
+- 18/12/2026 — Tanda enemigos, fase 3: sigilo. Sin activar ven en un cono (520 px, ±32°) que tapan los sólidos y que se pinta como una luz tenue recortada; al ver a alguien, «!» y a los 0,35 s entran en combate avisando a los de su sala a 300 px; sin activar no tienen barras y mueren de un golpe; rondas (`patrulla` en el nivel); entrar en una sala ya no despierta a nadie. Pantalla 1: ligeros de espaldas a la puerta y pesados de ronda en las oficinas.
+- 18/12/2026 — Tanda enemigos, fase 4: ataques variados que se alternan y se pueden parar todos: pesado (porrazo, estocada eléctrica, barrido), ligero (ráfaga de pie, de rodilla en tierra y culatazo), ninja (dos órdenes de combo, tajo en salto, estocada tras el dash); el ninja salta como el jugador, rebota en las paredes y hace el dash en cualquier dirección; Eclipse alterna dos versiones de su combo.
+- 18/12/2026 — Fusión de las ramas sprites y enemigos: las posturas nuevas (trepar, saltar, ataques variados, combo alternativo) salen ya con los diseños; con la porra corta, la estocada del pesado baja a 80 px de alcance (empieza a 70) y el barrido a 64; todas las armas del pesado con grosor 2,0 para el parry.

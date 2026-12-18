@@ -58,6 +58,7 @@ solido 9000 1040 220 20 plataforma
 solido 8000 0 1760 120 techo noagarre
 
 # --- Tramos, salas, enemigos y cámara ---
+# enemigo <tipo> <x> <pies> [mira] [patrulla <x1> <x2>]: sin activar ven en cono hacia donde miran.
 seccion plataformas
 control 40 1200 300 200
 enemigo ligero 720 1170
@@ -69,16 +70,17 @@ seccion oficinas
 control 2880 660 120 160
 sala 3040 260 1200 560
 camara 3040 260 1200 560 3640 520
+# Salas de sigilo: de espaldas a la puerta o de ronda; cada uno lejos del otro (el aviso llega a 300 px).
 enemigo ligero 3370 700 1
-enemigo pesado 3980 820
+enemigo pesado 3980 820 -1 patrulla 3700 4150
 sala 4280 260 1200 560
 camara 4280 260 1200 560 4880 520
-enemigo ligero 4680 700
-enemigo pesado 5300 820
+enemigo ligero 4680 700 1
+enemigo pesado 5300 820 -1 patrulla 4950 5400
 sala 5520 260 1200 560
 camara 5520 260 1200 560 6120 520
-enemigo pesado 5800 820
-enemigo ligero 6320 700
+enemigo pesado 5800 820 1 patrulla 5650 6050
+enemigo ligero 6320 700 1
 enemigo ligero 6600 820
 
 seccion pasillo

@@ -15,7 +15,10 @@ final class Bullet {
 
     private static final double RADIUS = 6;
     private static final double REFLECT_SPEED_MULTIPLIER = 1.5;
-    static final int DAMAGE = 1;
+    /** Daño a un jugador: como un porrazo del guardia pesado (antes 1). */
+    static final double DAMAGE = 3;
+    /** Daño al tirador cuando el parry se la devuelve: con 3 lo mataría de una bala. */
+    static final double REFLECTED_DAMAGE = 1;
 
     private static final Color ENEMY_COLOR = new Color(255, 90, 70);
     private static final Color REFLECTED_COLOR = new Color(120, 220, 255);
@@ -82,9 +85,9 @@ final class Bullet {
         return reflected;
     }
 
-    /** Daño contra los jugadores: ×1,5 si la disparó un enemigo reforzado por el coop. */
+    /** Daño contra los jugadores, con el buff coop de quien la disparó. */
     double getDamage() {
-        return shooter.isBuffed() ? DAMAGE * Enemy.COOP_BUFF_SCALE : DAMAGE;
+        return shooter.scaledDamage(DAMAGE);
     }
 
     boolean isAlive() {

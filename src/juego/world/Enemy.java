@@ -37,20 +37,45 @@ abstract class Enemy extends Entity {
     enum Size { SMALL, MEDIUM, LARGE }
 
     /**
-     * Si sabe que hay jugadores. Sin activar ({@code DORMANT}) se queda en su
-     * sitio sin pensar: así los enemigos de Historia no cruzan el nivel
-     * entero a por el jugador. Lo despierta quien lleva el modo de juego (al
-     * entrar en su sala o acercarse) o recibir un golpe. El sigilo podrá
-     * añadir aquí estados intermedios (sospecha, buscando...).
+     * Si sabe que hay jugadores (sigilo). Sin activar ({@code DORMANT}) no
+     * pelea: se queda en su sitio o patrulla, con su campo de visión a la
+     * vista. Si ve a un jugador pasa a {@code NOTICING} (el «!» de aviso) y a
+     * los {@link #NOTICE_TIME} entra en combate ({@code ALERT}). Un golpe que
+     * no lo mata (derribo, onda, patada) lo pone en combate al momento.
+     * Mientras no está en combate no tiene barras y <b>muere de un golpe</b>.
      */
-    enum Awareness { DORMANT, ALERT }
+    enum Awareness { DORMANT, NOTICING, ALERT }
+
+    /** Lo que tarda en entrar en combate desde que ve al jugador. */
+    static final double NOTICE_TIME = 0.35;
+    /** El «!» se queda un momento al entrar en combate. */
+    private static final double EXCLAIM_TIME = 0.5;
+    // Campo de visión sin activar: un cono hacia donde mira, que tapan los sólidos.
+    static final double VISION_RANGE = 520;
+    static final double VISION_HALF_ANGLE = Math.toRadians(32);
+    /** Los ojos, a esta parte del alto desde arriba. */
+    private static final double EYE_HEIGHT = 0.15;
+    /** Rayos con los que se dibuja el cono (cada uno se corta en el primer sólido). */
+    private static final int VISION_RAYS = 28;
+    private static final Color VISION_LIGHT = new Color(255, 236, 170, 34);
+    private static final Color VISION_NOTICING = new Color(255, 120, 60, 60);
+    private static final Color EXCLAIM_COLOR = new Color(255, 70, 50);
+    /** Patrulla sin activar: despacio, y se para un momento en cada punta antes de girarse. */
+    private static final double PATROL_SPEED = 70;
+    private static final double PATROL_PAUSE = 1.2;
 
     private static final double MAX_STAMINA = 100;
     /**
-     * El buff coop (entra el jugador 2) multiplica daño, vida y estamina.
+     * El buff coop (entra el jugador 2) multiplica vida y estamina por esto...
      * Se aplica como estado ({@code buffed}), no copiando valores sueltos.
      */
     static final double COOP_BUFF_SCALE = 1.5;
+    /**
+     * ...y el daño solo por esto: con el daño nuevo (3 el porrazo y la bala),
+     * a ×1,5 un solo combo del guardia pesado mataba de una vez a un jugador
+     * con la vida llena. Dos jugadores ya reparten la atención de los enemigos.
+     */
+    static final double COOP_DAMAGE_SCALE = 1.25;
     private static final double PARRY_STAMINA_LOSS = 35;
     /** Parte del daño que llega a la vida mientras queda estamina. */
     private static final double SHIELDED_DAMAGE = 0.25;
@@ -72,6 +97,23 @@ abstract class Enemy extends Entity {
     private static final double THROW_LANDING_STUN = 0.6;
 
     private static final double HIT_KNOCKBACK = 200;
+
+    // Navegación (ver NavGraph y Traversal).
+    /** Cada cuánto recalcula la ruta hacia el jugador: no hace falta en cada fotograma. */
+    private static final double REPLAN_TIME = 0.4;
+    /** Ya ha llegado al sitio donde empieza un movimiento si está a menos de esto. */
+    private static final double ARRIVE_DISTANCE = 8;
+    /** Saltar un hueco: lo que tarda, más un poco por cada píxel de hueco. */
+    private static final double JUMP_TIME = 0.35;
+    private static final double JUMP_TIME_PER_PIXEL = 1 / 1400.0;
+    /** Velocidad corriendo pared arriba (el ninja), y lo que tarda luego en pasar por encima. */
+    private static final double WALL_RUN_SPEED = 700;
+    private static final double WALL_PULL_TIME = 0.2;
+    /**
+     * Estamina que pierde al caer al suelo si le han tirado mientras escalaba
+     * (con su debilidad): se ha llevado el golpe sin guardia y además el porrazo contra el suelo.
+     */
+    static final double CLIMB_FALL_STAMINA = 30;
     /** Segundos tumbado tras un derribo, incluido lo que tarda en levantarse. */
     static final double KNOCKDOWN_TIME = 0.8;
     /** Cuánto mira por delante de los pies para no bajarse de un borde. */
@@ -133,19 +175,45 @@ abstract class Enemy extends Entity {
     /** Reforzado por el coop: más daño, vida y estamina (ver {@link #applyCoopBuff}). */
     private boolean buffed;
     private Awareness awareness = Awareness.ALERT;
+    /** Segundos que lleva viendo al jugador (en {@code NOTICING}). */
+    private double noticeTime;
+    /** Cuenta atrás del «!» tras entrar en combate. */
+    private double exclaim;
+    /** Patrulla sin activar: entre estas dos x (centro); {@code NaN} si se queda quieto. */
+    private double patrolLeft = Double.NaN;
+    private double patrolRight = Double.NaN;
+    private double patrolPause;
     /** No anda más allá del borde de lo que pisa (el guardia ligero de una plataforma no se tira). */
     private boolean keepsToLedges;
+
+    /** Segundos que lleva queriendo darse la vuelta (ver {@link #turnToward}). */
+    private double turnTimer;
+
+    /** Movimiento en curso para subir un borde o saltar un hueco; {@code null} si anda normal. */
+    private Traversal traversal;
+    /** El siguiente paso de la ruta hacia el jugador; {@code null} si no hace falta (o no hay). */
+    private NavGraph.Link route;
+    /** Cuenta atrás para recalcular la ruta; empieza a destiempo para que no la calculen todos a la vez. */
+    private double replanTimer = Math.random() * REPLAN_TIME;
+    /** Se está dejando caer de un borde a propósito: el que no se baja de su plataforma esta vez sí. */
+    private boolean droppingOnPurpose;
+    /** Le han tirado mientras escalaba: al tocar el suelo pierde estamina. */
+    private boolean fallingFromClimb;
+    private final Animation climbAnimation;
+    private final Animation jumpAnimation;
 
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
 
-    /** @param sprites carpeta con sus animaciones; todos tienen «aturdido», «lanzado» y «derribado». */
+    /** @param sprites carpeta con sus animaciones; todos tienen «aturdido», «lanzado», «derribado», «trepar» y «saltar». */
     protected Enemy(double x, double feetY, double width, double height, Size size, double maxHealth,
             double staminaWeakness, String sprites, SoundPlayer sounds) {
         super(x, feetY, width, height, sounds);
         this.stunnedAnimation = Animation.load(sprites + "/aturdido");
         this.thrownAnimation = Animation.load(sprites + "/lanzado");
         this.knockedAnimation = Animation.load(sprites + "/derribado");
+        this.climbAnimation = Animation.load(sprites + "/trepar");
+        this.jumpAnimation = Animation.load(sprites + "/saltar");
         this.size = size;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
@@ -172,23 +240,96 @@ abstract class Enemy extends Entity {
         return buffed;
     }
 
-    /** Lo deja sin activar: quieto hasta que algo lo despierte (ver {@link Awareness}). */
+    /** Lo deja sin activar: quieto (o patrullando) hasta que vea a alguien (ver {@link Awareness}). */
     void sleep() {
         awareness = Awareness.DORMANT;
     }
 
-    /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
-    void alert() {
-        awareness = Awareness.ALERT;
+    /** Sin activar, va y viene entre esas dos x (centro de los pies). */
+    void patrol(double left, double right) {
+        patrolLeft = left;
+        patrolRight = right;
     }
 
+    /** Ha visto a un jugador: en {@link #NOTICE_TIME} entra en combate. */
+    void notice() {
+        if (awareness == Awareness.DORMANT) {
+            awareness = Awareness.NOTICING;
+            noticeTime = 0;
+        }
+    }
+
+    /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
+    void alert() {
+        if (awareness != Awareness.ALERT) {
+            awareness = Awareness.ALERT;
+            exclaim = EXCLAIM_TIME;
+        }
+    }
+
+    /** ¿En combate? */
     boolean isAlert() {
         return awareness == Awareness.ALERT;
+    }
+
+    /** ¿Ha visto a alguien y está a punto de entrar en combate? */
+    boolean isNoticing() {
+        return awareness == Awareness.NOTICING;
+    }
+
+    /**
+     * ¿Ve a ese jugador? Dentro de su cono de visión (hacia donde mira, hasta
+     * {@link #VISION_RANGE}) y sin sólidos en medio: basta con verle la
+     * cabeza, el centro o los pies.
+     */
+    boolean sees(World world, Player player) {
+        double eyeX = centerX();
+        double eyeY = eyeY();
+        double dx = player.centerX() - eyeX;
+        if (dx * facing <= 0) {
+            return false; // Detrás no ve.
+        }
+        for (double ty : new double[] { player.y + 6, player.centerY(), player.y + player.height - 6 }) {
+            double dy = ty - eyeY;
+            if (Math.hypot(dx, dy) <= VISION_RANGE && Math.abs(Math.atan2(dy, Math.abs(dx))) <= VISION_HALF_ANGLE
+                    && world.lineOfSight(eyeX, eyeY, player.centerX(), ty)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private double eyeY() {
+        return y + height * EYE_HEIGHT;
     }
 
     /** Desde ahora no se baja de lo que pisa andando (empujado o lanzado, sí). */
     void keepToLedges() {
         keepsToLedges = true;
+    }
+
+    /** Lo que sabe hacer para moverse por el nivel: qué bordes sube, qué huecos salta, si escala paredes. */
+    protected abstract NavGraph.Mobility mobility();
+
+    /** Segundos que tarda en subir un borde: cada tipo a su ritmo. */
+    protected abstract double climbTime();
+
+    /** Corriendo por la pared (solo el ninja escala paredes); {@code null} si no sabe. */
+    protected Animation wallRunAnimation() {
+        return null;
+    }
+
+    /**
+     * ¿Recibe los golpes sin guardia mientras escala? Sí, salvo el ninja, que
+     * hace parry también colgado.
+     */
+    protected boolean vulnerableWhileClimbing() {
+        return true;
+    }
+
+    /** ¿Sin gravedad en este paso? (el dash del ninja, que va en línea recta en cualquier dirección). */
+    protected boolean floats() {
+        return false;
     }
 
     /** IA de cada enemigo: decide {@link #walkSpeed} y ataques. Solo se llama si puede actuar. */
@@ -231,13 +372,18 @@ abstract class Enemy extends Entity {
     }
 
     /** Daño del ataque cuerpo a cuerpo. */
-    int attackDamage() {
+    double attackDamage() {
         return 0;
     }
 
     /** El daño real del ataque cuerpo a cuerpo, con el buff coop aplicado. */
     final double attackDamageScaled() {
-        return attackDamage() * (buffed ? COOP_BUFF_SCALE : 1);
+        return scaledDamage(attackDamage());
+    }
+
+    /** Un daño suyo (golpe o bala) con el buff coop, si lo tiene. */
+    final double scaledDamage(double damage) {
+        return damage * (buffed ? COOP_DAMAGE_SCALE : 1);
     }
 
     /**
@@ -272,6 +418,35 @@ abstract class Enemy extends Entity {
     void attackResolved() {
     }
 
+    /** El golpe ha dado de verdad al jugador (no esquivado ni parado). Por defecto, solo se resuelve. */
+    void attackLanded() {
+        attackResolved();
+    }
+
+    /**
+     * Segundos que tarda en darse la vuelta cuando el jugador le pasa al otro
+     * lado. 0 = al instante; el guardia pesado tarda más.
+     */
+    protected double turnTime() {
+        return 0;
+    }
+
+    /**
+     * Mira hacia {@code side} (1 o -1), con el retraso de {@link #turnTime}:
+     * hasta que se gira sigue mirando adonde miraba.
+     */
+    protected final void turnToward(int side, double dt) {
+        if (side == facing) {
+            turnTimer = 0;
+            return;
+        }
+        turnTimer += dt;
+        if (turnTimer >= turnTime()) {
+            facing = side;
+            turnTimer = 0;
+        }
+    }
+
     final void update(World world, double dt) {
         age += dt;
         hurtFlash -= dt;
@@ -297,19 +472,166 @@ abstract class Enemy extends Entity {
         if (knockdown > 0) {
             knockdown -= dt;
         }
+        exclaim -= dt;
+        if (traversal != null) {
+            traverse(dt);
+            return; // Subiendo o saltando: va por su camino, sin pensar ni chocar.
+        }
         if (stun > 0 || knockdown > 0) {
             walkSpeed = 0;
         } else if (awareness == Awareness.DORMANT) {
-            walkSpeed = 0; // Sin activar: ni se mueve ni ataca.
+            patrol(dt); // Sin activar: ni persigue ni ataca; como mucho, hace su ronda.
+        } else if (awareness == Awareness.NOTICING) {
+            walkSpeed = 0; // Se queda mirando: el «!» avisa de que va a entrar en combate.
+            noticeTime += dt;
+            if (noticeTime >= NOTICE_TIME) {
+                alert();
+            }
         } else {
             think(world, dt);
         }
-        if (keepsToLedges && onGround && walkSpeed != 0 && !groundAhead(world, walkSpeed > 0 ? 1 : -1)) {
+        if (traversal != null) {
+            return; // Acaba de empezar a subir o a saltar.
+        }
+        if (keepsToLedges && !droppingOnPurpose && onGround && walkSpeed != 0 && !groundAhead(world, walkSpeed > 0 ? 1 : -1)) {
             walkSpeed = 0;
         }
         vx = approach(vx, walkSpeed, ACCELERATION * dt);
-        applyGravity(dt);
+        if (!floats()) {
+            applyGravity(dt);
+        }
+        boolean wasOnGround = onGround;
         move(world, dt);
+        if (onGround && !wasOnGround && fallingFromClimb) {
+            // Tirado mientras escalaba: el golpe contra el suelo le quita estamina.
+            fallingFromClimb = false;
+            loseStamina(CLIMB_FALL_STAMINA);
+        }
+    }
+
+    /** La ronda sin activar: anda hasta una punta, se para un momento, se gira y vuelve. */
+    private void patrol(double dt) {
+        walkSpeed = 0;
+        if (Double.isNaN(patrolLeft)) {
+            return;
+        }
+        if (patrolPause > 0) {
+            patrolPause -= dt;
+            if (patrolPause <= 0) {
+                facing = -facing;
+            }
+            return;
+        }
+        if (facing > 0 ? centerX() >= patrolRight : centerX() <= patrolLeft) {
+            patrolPause = PATROL_PAUSE;
+            return;
+        }
+        walkSpeed = facing * PATROL_SPEED;
+    }
+
+    /** Avanza el movimiento de subir o saltar y, al acabar, lo deja de pie en la cara de llegada. */
+    private void traverse(double dt) {
+        traversal.advance(dt);
+        x = traversal.feetX() - width / 2;
+        y = traversal.feetY() - height;
+        vx = 0;
+        vy = 0;
+        if (traversal.isDone()) {
+            facing = traversal.side();
+            traversal = null;
+            onGround = true;
+            replanTimer = 0; // Ya arriba (o al otro lado): a ver por dónde sigue.
+        }
+    }
+
+    /**
+     * Sigue la ruta hacia el jugador si está en otra cara del nivel: anda hasta
+     * donde empieza el siguiente paso y lo hace (se deja caer, salta o sube).
+     * La ruta se recalcula cada {@link #REPLAN_TIME}.
+     *
+     * @return {@code true} si está ocupado con la ruta; {@code false} si no la
+     *         necesita (está en la misma cara, o ya no puede acercarse más) y
+     *         toca su comportamiento de siempre.
+     */
+    protected final boolean followRoute(World world, Player target, double speed, double dt) {
+        if (!onGround) {
+            return droppingOnPurpose; // Cayendo de un borde a propósito: sigue cayendo.
+        }
+        NavGraph graph = world.navGraph();
+        NavGraph.Surface here = graph.under(centerX(), y + height, width / 2);
+        replanTimer -= dt;
+        if (replanTimer <= 0 || (route != null && route.from() != here)) {
+            replanTimer = REPLAN_TIME;
+            droppingOnPurpose = false;
+            route = plan(graph, here, target);
+        }
+        if (route == null) {
+            return false;
+        }
+        double dx = route.startX() - centerX();
+        if (route.move() != NavGraph.Move.DROP && Math.abs(dx) > ARRIVE_DISTANCE
+                || route.move() == NavGraph.Move.DROP && dx * route.side() > 0) {
+            int side = dx >= 0 ? 1 : -1;
+            turnToward(side, dt);
+            walkSpeed = facing == side ? side * speed : 0;
+            return true;
+        }
+        if (route.move() == NavGraph.Move.DROP) {
+            // Sigue andando hacia el borde y se deja caer.
+            facing = route.side();
+            walkSpeed = route.side() * speed;
+            droppingOnPurpose = true;
+            return true;
+        }
+        startTraversal(route);
+        route = null;
+        return true;
+    }
+
+    /** El primer paso de la ruta de aquí a la cara del jugador; {@code null} si ya está en ella. */
+    private NavGraph.Link plan(NavGraph graph, NavGraph.Surface here, Player target) {
+        NavGraph.Surface there = graph.under(target.centerX(), target.y + target.height, target.width / 2);
+        if (here == null || there == null || here == there) {
+            return null;
+        }
+        return graph.firstLink(here, centerX(), there, target.centerX(), mobility());
+    }
+
+    private void startTraversal(NavGraph.Link link) {
+        double duration = switch (link.move()) {
+            case CLIMB -> climbTime();
+            case WALL_CLIMB -> (link.from().y() - link.to().y()) / WALL_RUN_SPEED + WALL_PULL_TIME;
+            case JUMP, DROP -> JUMP_TIME + Math.abs(link.endX() - link.startX()) * JUMP_TIME_PER_PIXEL;
+        };
+        traversal = new Traversal(link.move(), centerX(), y + height, link.endX(), link.to().y(), height, duration, link.side());
+        facing = link.side();
+        walkSpeed = 0;
+    }
+
+    /** ¿Está subiendo un borde o escalando una pared? Entonces no está en guardia (salvo el ninja). */
+    boolean isClimbing() {
+        return traversal != null && traversal.isClimb();
+    }
+
+    /** ¿Está subiendo o saltando por su ruta (sin física)? */
+    boolean isTraversing() {
+        return traversal != null;
+    }
+
+    /**
+     * Corta la subida o el salto: cae desde donde esté. Si le han tirado
+     * escalando, al llegar al suelo pierde estamina.
+     */
+    private void dropTraversal() {
+        if (traversal == null) {
+            return;
+        }
+        fallingFromClimb = traversal.isClimb();
+        traversal = null;
+        onGround = false;
+        vx = 0;
+        vy = 0;
+        replanTimer = 0;
     }
 
     /** ¿Hay suelo justo delante de los pies, hacia ese lado? Si no, andar lo tiraría por el borde. */
@@ -384,8 +706,14 @@ abstract class Enemy extends Entity {
      * @param heavy es el último golpe del combo o se ha estrellado: la pantalla tiembla más.
      */
     private void absorb(double damage, double staminaLoss, boolean heavy) {
-        if (broken) {
+        if (!isAlert()) {
+            health = 0; // Sin estar en combate no se defiende: muere de un golpe (sigilo).
+        } else if (broken) {
             health -= damage * BROKEN_DAMAGE_MULTIPLIER;
+        } else if (isClimbing() && vulnerableWhileClimbing()) {
+            // Escalando no está en guardia: el golpe va entero a la vida, como sin estamina, y lo tira.
+            health -= damage;
+            dropTraversal();
         } else {
             health -= damage * SHIELDED_DAMAGE;
             loseStamina(staminaLoss);
@@ -425,6 +753,7 @@ abstract class Enemy extends Entity {
             return;
         }
         alert(); // Tumbado sabe que hay alguien, como al recibir cualquier golpe.
+        dropTraversal();
         cancelAttack();
         loseStamina(staminaLoss);
         knockdown = KNOCKDOWN_TIME;
@@ -450,6 +779,7 @@ abstract class Enemy extends Entity {
      * aunque esté atacando. Luego se frena solo.
      */
     void knockBack(int direction, double speed) {
+        dropTraversal(); // Un empujón lo descuelga.
         if (!thrown) {
             vx = direction * speed * pushScale;
         }
@@ -463,6 +793,7 @@ abstract class Enemy extends Entity {
     /** Corta su ataque, lo aturde un instante y le quita estamina. Lo usan el parry, el rebote y las ondas expansivas. */
     void stagger(double staminaLoss) {
         alert();
+        dropTraversal();
         cancelAttack();
         stun = Math.max(stun, PARRY_STUN);
         loseStamina(staminaLoss);
@@ -479,6 +810,7 @@ abstract class Enemy extends Entity {
 
     /** Sale despedido con esa velocidad hasta que choque con algo. */
     void launch(double speedX, double speedY) {
+        dropTraversal();
         cancelAttack();
         thrown = true;
         stun = 0;
@@ -508,10 +840,13 @@ abstract class Enemy extends Entity {
     }
 
     void render(Graphics2D g) {
-        BufferedImage frame = thrown ? thrownAnimation.loop(age, 14)
+        BufferedImage frame = traversal != null ? traversalFrame()
+                : thrown ? thrownAnimation.loop(age, 14)
                 : knockdown > 0 ? knockedAnimation.during(1 - knockdown / KNOCKDOWN_TIME)
                 : stun > 0 ? stunnedAnimation.loop(age, 6) : currentFrame();
-        Sprite.draw(g, frame, centerX(), y + height, facing, hurtFlash > 0 ? HURT_TINT : warningTint());
+        // Corriendo pared arriba se pinta de espaldas a la pared, como el jugador pegado a ella.
+        int drawFacing = traversal != null && traversal.isWallRunning() ? -traversal.side() : facing;
+        Sprite.draw(g, frame, centerX(), y + height, drawFacing, hurtFlash > 0 ? HURT_TINT : warningTint());
 
         if (stun > 0 && !thrown) {
             // Estrellitas girando sobre la cabeza: aturdido.
@@ -524,7 +859,61 @@ abstract class Enemy extends Entity {
                 g.fillOval(sx - 4, sy - 4, 8, 8);
             }
         }
-        renderBars(g);
+        if (isAlert()) {
+            renderBars(g); // Sin activar no hay barras: muere de un golpe.
+        }
+        renderExclaim(g);
+    }
+
+    /** El «!» sobre la cabeza: crece mientras se da cuenta y se queda un momento al entrar en combate. */
+    private void renderExclaim(Graphics2D g) {
+        double grow = awareness == Awareness.NOTICING ? 0.6 + 0.4 * noticeTime / NOTICE_TIME : exclaim > 0 ? 1 : 0;
+        if (grow <= 0) {
+            return;
+        }
+        g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, (float) (30 * grow)));
+        int w = g.getFontMetrics().stringWidth("!");
+        int baseline = (int) y - 12;
+        g.setColor(Color.BLACK);
+        g.drawString("!", (int) centerX() - w / 2 + 2, baseline + 2);
+        g.setColor(EXCLAIM_COLOR);
+        g.drawString("!", (int) centerX() - w / 2, baseline);
+    }
+
+    /**
+     * El campo de visión sin activar: una luz tenue en cono hacia donde mira,
+     * cortada por los sólidos (lo que tapa la vista también tapa la luz).
+     * Se pinta antes que los personajes.
+     */
+    void renderVision(Graphics2D g, World world) {
+        if (isAlert() || !isAlive()) {
+            return;
+        }
+        double eyeX = centerX();
+        double eyeY = eyeY();
+        java.awt.geom.Path2D.Double cone = new java.awt.geom.Path2D.Double();
+        cone.moveTo(eyeX, eyeY);
+        for (int i = 0; i <= VISION_RAYS; i++) {
+            double angle = -VISION_HALF_ANGLE + 2 * VISION_HALF_ANGLE * i / VISION_RAYS;
+            double dx = Math.cos(angle) * facing;
+            double dy = Math.sin(angle);
+            double reach = world.rayLength(eyeX, eyeY, dx, dy, VISION_RANGE);
+            cone.lineTo(eyeX + dx * reach, eyeY + dy * reach);
+        }
+        cone.closePath();
+        Color light = awareness == Awareness.NOTICING ? VISION_NOTICING : VISION_LIGHT;
+        // Más intensa cerca de los ojos y apagándose hacia el final del alcance.
+        g.setPaint(new java.awt.RadialGradientPaint((float) eyeX, (float) eyeY, (float) VISION_RANGE,
+                new float[] { 0, 1 }, new Color[] { light, new Color(light.getRed(), light.getGreen(), light.getBlue(), 0) }));
+        g.fill(cone);
+    }
+
+    /** El dibujo de subir (o correr por la pared) y de saltar. */
+    private BufferedImage traversalFrame() {
+        if (traversal.isWallRunning() && wallRunAnimation() != null) {
+            return wallRunAnimation().loop(age, 14);
+        }
+        return traversal.isClimb() ? climbAnimation.during(traversal.pullProgress()) : jumpAnimation.during(traversal.progress());
     }
 
     private void renderBars(Graphics2D g) {

@@ -23,7 +23,7 @@ import java.util.List;
  * @param blocks   todo lo sólido, con su material y si se puede agarrar.
  * @param cameras  zonas de cámara fija.
  * @param sections tramos en orden; cada uno con su punto de control.
- * @param rooms    habitaciones: entrar en una despierta a sus enemigos.
+ * @param rooms    habitaciones: el aviso de un enemigo que entra en combate no pasa de una a otra.
  * @param enemies  enemigos y dónde aparecen.
  * @param elevator el ascensor que termina la pantalla, o {@code null}.
  * @param backdrops tramos del fondo medio, cada uno con su tema.
@@ -65,8 +65,14 @@ public record Level(String name, double width, double height, String next, Strin
      * @param section tramo al que pertenece (-1 si el nivel no tiene tramos).
      * @param room    habitación, índice en {@link Level#rooms()}, o -1 si no es de ninguna.
      * @param facing  hacia dónde mira al aparecer (1 derecha, -1 izquierda).
+     * @param patrolLeft  sin activar, patrulla entre estas dos x (centro de los pies); {@code NaN} si se queda quieto.
      */
-    public record EnemySpawn(EnemyType type, double x, double feetY, int section, int room, int facing) {
+    public record EnemySpawn(EnemyType type, double x, double feetY, int section, int room, int facing,
+            double patrolLeft, double patrolRight) {
+
+        public boolean patrols() {
+            return !Double.isNaN(patrolLeft);
+        }
     }
 
     /** El ascensor: se abre al limpiar de enemigos su tramo ({@code section}). */

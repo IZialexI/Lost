@@ -362,6 +362,10 @@ final class Player extends Entity {
     private double attackDirY;
     /** Paso del combo de ataques en curso: 0, 1 o 2. */
     private int comboStep;
+    /** Versión del combo que se dibuja (0 o 1): cada vez que se empieza un combo nuevo tras haber encadenado, toca la otra. */
+    private int comboVariant;
+    /** En el combo en curso se ha pasado del primer golpe. */
+    private boolean comboChained;
     /** Segundos restantes para encadenar el siguiente golpe del combo. */
     private double comboTimer;
     /** El ataque que parseó dejó este extra: el siguiente se encadena al instante. */
@@ -734,6 +738,18 @@ final class Player extends Entity {
         }
     }
 
+    /**
+     * Le apartan de un empujón sin hacerle daño (el ninja que hace parry
+     * colgado de un borde): sale despedido hacia {@code direction}.
+     */
+    void pushedBack(int direction, double speed) {
+        if (state == State.DEAD) {
+            return;
+        }
+        vx = direction * speed;
+        vy = Math.min(vy, -KNOCKBACK_Y * 0.5);
+    }
+
     /** ¿Tiene el ataque bloqueado por un parry enemigo? */
     boolean isAttackLocked() {
         return attackLock > 0;
@@ -934,7 +950,7 @@ final class Player extends Entity {
             case CROUCH -> Math.abs(vx) > STILL_SPEED
                     ? PlayerAnimations.CROUCH_WALK.travel(x * facing, CROUCH_WALK_CYCLE)
                     : PlayerAnimations.CROUCH.during(stateTime / CROUCH_POSE_TIME);
-            case ATTACK -> PlayerAnimations.attack(comboStep, attackDirX, attackDirY, attackFromWall, onGround)
+            case ATTACK -> PlayerAnimations.attack(comboVariant, comboStep, attackDirX, attackDirY, attackFromWall, onGround)
                     .during(stateTime / attackTime());
             case RUN_ATTACK -> PlayerAnimations.RUN_ATTACK.during(stateTime / RUN_ATTACK_TIME);
             case HOOK -> stateTime < HOOK_THROW_TIME ? PlayerAnimations.HOOK_THROW.during(stateTime / HOOK_THROW_TIME)
@@ -1240,6 +1256,10 @@ final class Player extends Entity {
             comboStep = COMBO_MULTIPLIERS.length - 1; // Tras la patada sale directamente el golpe fuerte.
             kickWindow = 0;
         }
+        if (comboStep == 0 && comboChained) {
+            comboVariant = 1 - comboVariant;
+        }
+        comboChained = comboStep > 0;
         comboTimer = attackTime() + COMBO_CHAIN_WINDOW;
         attackFromWall = isClingingToWall(); // Antes de apuntar: espeja el ataque.
         if (attackFromWall) {

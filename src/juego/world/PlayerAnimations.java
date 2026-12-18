@@ -46,7 +46,9 @@ final class PlayerAnimations {
     private static final Animation DASH_BACK = load("dash_atras");
 
     /** Un golpe distinto por cada paso del combo. */
-    private static final Animation[] COMBO = { load("ataque1"), load("ataque2"), load("ataque3") };
+    /** El combo, en dos versiones que se alternan: cambia el dibujo de los dos primeros golpes, no sus tiempos ni su daño. */
+    private static final Animation[][] COMBOS = { { load("ataque1"), load("ataque2"), load("ataque3") },
+            { load("ataque1b"), load("ataque2b"), load("ataque3") } };
     private static final Animation ATTACK_UP = load("ataque_arriba");
     private static final Animation ATTACK_DOWN = load("ataque_abajo");
     private static final Animation ATTACK_FROM_WALL = load("ataque_pared");
@@ -80,11 +82,11 @@ final class PlayerAnimations {
      * El golpe normal. Las diagonales usan los del combo, que ya barren de
      * arriba abajo; solo arriba y abajo rectos tienen el suyo.
      */
-    static Animation attack(int comboStep, double dirX, double dirY, boolean fromWall, boolean onGround) {
+    static Animation attack(int variant, int comboStep, double dirX, double dirY, boolean fromWall, boolean onGround) {
         if (fromWall) {
             return ATTACK_FROM_WALL;
         }
-        Animation combo = COMBO[comboStep];
+        Animation combo = COMBOS[variant][comboStep];
         // El golpe hacia abajo se da encogido en el aire: de pie en el suelo no pega.
         return toward(dirX, dirY, combo, combo, ATTACK_UP, combo, onGround ? combo : ATTACK_DOWN);
     }

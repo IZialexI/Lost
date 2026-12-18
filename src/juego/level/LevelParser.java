@@ -105,8 +105,7 @@ public final class LevelParser {
                 rooms.add(new Level.Room(rect(words, 1), sections.size() - 1));
                 room = rooms.size() - 1;
             }
-            case "enemigo" -> enemies.add(new Level.EnemySpawn(enemyType(words[1]), number(words, 2), number(words, 3),
-                    sections.size() - 1, room, words.length > 4 ? (int) Math.signum(number(words, 4)) : -1));
+            case "enemigo" -> enemies.add(enemy(words));
             case "ascensor" -> {
                 currentSection(words[0]);
                 elevator = new Level.Elevator(rect(words, 1), sections.size() - 1);
@@ -140,6 +139,27 @@ public final class LevelParser {
                     : box.height <= 24 ? Level.Material.PLATFORM : Level.Material.FLOOR;
         }
         return new Level.Block(box, material, grabbable);
+    }
+
+    /** {@code enemigo <tipo> <x> <pies> [mira] [patrulla <x1> <x2>]}. */
+    private Level.EnemySpawn enemy(String[] words) {
+        int facing = -1;
+        double left = Double.NaN;
+        double right = Double.NaN;
+        int i = 4;
+        if (i < words.length && !words[i].equals("patrulla")) {
+            facing = (int) Math.signum(number(words, i));
+            i++;
+        }
+        if (i < words.length) {
+            if (!words[i].equals("patrulla")) {
+                throw new IllegalArgumentException("se esperaba «patrulla» y no «" + words[i] + "»");
+            }
+            left = Math.min(number(words, i + 1), number(words, i + 2));
+            right = Math.max(number(words, i + 1), number(words, i + 2));
+        }
+        return new Level.EnemySpawn(enemyType(words[1]), number(words, 2), number(words, 3), sections.size() - 1, room,
+                facing, left, right);
     }
 
     private static Level.EnemyType enemyType(String word) {
