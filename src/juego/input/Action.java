@@ -3,10 +3,14 @@ package juego.input;
 import java.awt.event.KeyEvent;
 
 /**
- * Acciones del juego y con qué tecla (o botón del ratón) y qué botón del mando se hacen.
+ * Acciones del juego, su nombre y su asignación <em>por defecto</em>: con qué
+ * tecla (o botón del ratón) y qué botón del mando se hacen.
  * <p>
- * Se irán añadiendo según el juego las necesite. Tener la asignación aquí,
- * en un solo sitio, es lo que permite mostrar siempre el glifo correcto.
+ * Se irán añadiendo según el juego las necesite. Tener los valores por
+ * defecto aquí, en un solo sitio, es lo que permite mostrar siempre el glifo
+ * correcto. La asignación <em>actual</em> la guarda {@link Bindings} (la puede
+ * cambiar el jugador y se recupera de disco), así que el resto del código
+ * pregunta siempre por {@link #getKey()} / {@link #getButton()}.
  */
 public enum Action {
     MOVE_LEFT("Izquierda", KeyEvent.VK_A, Button.DPAD_LEFT),
@@ -34,13 +38,13 @@ public enum Action {
     EXIT("Salir", KeyEvent.VK_ESCAPE, Button.START);
 
     private final String label;
-    private final int key;
-    private final Button button;
+    private final int defaultKey;
+    private final Button defaultButton;
 
     Action(String label, int key, Button button) {
         this.label = label;
-        this.key = key;
-        this.button = button;
+        this.defaultKey = key;
+        this.defaultButton = button;
     }
 
     /** Nombre que se muestra al jugador junto al glifo. */
@@ -48,12 +52,27 @@ public enum Action {
         return label;
     }
 
-    /** Código de tecla ({@code KeyEvent.VK_...}) o de botón del ratón ({@code Keyboard.MOUSE_...}). */
+    /**
+     * La tecla actual ({@code KeyEvent.VK_...} o botón del ratón
+     * {@code Keyboard.MOUSE_...}): la de {@link Bindings}, que empieza en la
+     * por defecto.
+     */
     public int getKey() {
-        return key;
+        return Bindings.keyOf(this);
     }
 
+    /** El botón del mando actual, con la misma regla que la tecla. */
     public Button getButton() {
-        return button;
+        return Bindings.buttonOf(this);
+    }
+
+    /** Código de tecla con el que nace la acción, antes de cualquier cambio. */
+    public int getDefaultKey() {
+        return defaultKey;
+    }
+
+    /** Botón del mando con el que nace la acción, antes de cualquier cambio. */
+    public Button getDefaultButton() {
+        return defaultButton;
     }
 }
