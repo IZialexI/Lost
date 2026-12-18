@@ -1150,7 +1150,8 @@ public final class World {
     private void resolveFalls() {
         for (int i = 0; i < players.size(); i++) {
             if (players.get(i).consumeFall() && !allPlayersDead()) {
-                downedText = "Jugador " + (i + 1) + " abatido";
+                // El jugador 2 aún no tiene personaje propio: es la misma Eclipse en naranja.
+                downedText = (i == 0 ? "Eclipse" : "Jugador " + (i + 1)) + " ha caído";
                 downedTime = 0;
             }
         }
@@ -1238,7 +1239,7 @@ public final class World {
         g.setStroke(new BasicStroke());
     }
 
-    /** Aviso grande de «Jugador n abatido»: fijo mientras el tiempo va frenado y luego se desvanece. */
+    /** Aviso grande de quién ha caído («Eclipse ha caído»): fijo mientras el tiempo va frenado y luego se desvanece. */
     private void renderDowned(Graphics2D g) {
         double opacity = Math.min(1, 1 - (downedTime - DOWNED_TIME) / DOWNED_FADE);
         if (opacity <= 0) {

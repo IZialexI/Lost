@@ -358,7 +358,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 
 - **Jugador abatido**: si cae uno y queda otro en pie, el tiempo va al 30 % para
   todos durante **0,5 s** (`World.DOWNED_TIME`), el sonido se frena con él y sale
-  «Jugador n abatido», que se desvanece en los 0,7 s siguientes. Cuando los
+  «Eclipse ha caído» (o «Jugador 2 ha caído», que aún no tiene nombre), que se desvanece en los 0,7 s siguientes. Cuando los
   personajes tengan nombre, saldrá el nombre. Si cae también el otro, manda la
   caída final de 0,75 s.
 - **Revivir**: depende del modo de juego. En Supervivencia, al empezar la ronda
@@ -1018,3 +1018,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Fusión de la rama pantalla1: la Pantalla 1 ampliada abre la cadena de Historia (1 → 2 → 3 → cinemática → fin de la demo) y conserva su rótulo; su valla de obra pasa a ser el decorado `vallaobra`, porque `valla` es el cartel de neón de la azotea de la Pantalla 3.
 - 18/12/2026 — `run.sh` dibuja con el OpenGL de Java2D (`-Dsun.java2d.opengl=true`): en XWayland, ampliar el lienzo por software se comía la CPU (Xwayland al 89 %) y el juego iba a tirones.
 - 18/12/2026 — El juego pasa a llamarse **Lost** (antes, JUEGO), como la historia de la que viene el personaje: paquete `lost`, repositorio, título de la ventana y del menú, datos en `~/.local/share/lost/` y variable `LOST_PANTALLA`.
+- 18/12/2026 — Coop: el aviso al caer pasa de «Jugador n abatido» a «Eclipse ha caído»; el jugador 2 sale como «Jugador 2 ha caído» hasta que tenga personaje.
