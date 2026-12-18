@@ -27,6 +27,10 @@ interface GameRules {
     default void renderScene(Graphics2D g, double clock) {
     }
 
+    /** Las luces que dan estas reglas en este fotograma (el ascensor). */
+    default void collectLights(Lighting lighting, double clock) {
+    }
+
     /** Ronda alcanzada; 0 en los modos sin rondas. */
     default int round() {
         return 0;

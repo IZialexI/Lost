@@ -59,6 +59,22 @@ final class Elevator {
         return area;
     }
 
+    /**
+     * La luz del ascensor: roja y fija cerrado; verde que late abierto. Además de
+     * un foco grande sobre la puerta, otro suelo adentro que sale por el hueco.
+     */
+    void collectLights(Lighting lighting, double clock) {
+        int rgb = open ? 0x3CFFAA : 0xFF325A;
+        double pulse = open ? 0.8 + 0.2 * Math.sin(clock * 6) : 1;
+        double cx = area.getCenterX();
+        lighting.addLight(cx, area.y - 30, 300, rgb, 0.9 * pulse);
+        lighting.addLight(cx, area.getCenterY(), 200, rgb, 0.7 * pulse);
+        if (open) {
+            // Un haz que sale por la puerta abierta hacia el suelo de delante.
+            lighting.addCone(cx, area.y + 10, 340, Math.PI / 2, Math.toRadians(50), rgb, 0.6 * pulse);
+        }
+    }
+
     /** Marco, puertas que se abren, luz roja o verde arriba y, abierto, una flecha que invita a entrar. */
     void render(Graphics2D g, double clock) {
         int x = (int) area.x;

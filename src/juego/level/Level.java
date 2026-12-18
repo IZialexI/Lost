@@ -28,10 +28,13 @@ import java.util.List;
  * @param elevator el ascensor que termina la pantalla, o {@code null}.
  * @param backdrops tramos del fondo medio, cada uno con su tema.
  * @param decor    decorado sin colisión de la capa de juego.
+ * @param ambients oscuridad ambiente por tramo horizontal (vacío: el nivel no se oscurece).
+ * @param lights   fuentes de luz fijas.
  */
 public record Level(String name, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
-        List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor) {
+        List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
+        List<Ambient> ambients, List<Light> lights) {
 
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }
@@ -89,5 +92,25 @@ public record Level(String name, double width, double height, String next, Strin
 
     /** Decorado sin colisión: {@code type} es el dibujo; (x, feetY), sus pies. */
     public record Decor(String type, double x, double feetY) {
+    }
+
+    /**
+     * Oscuridad ambiente de un tramo horizontal: {@code darkness} de 0 (a plena
+     * luz) a 1 (negro) y su {@code rgb}, el tono de esa oscuridad.
+     */
+    public record Ambient(double fromX, double toX, double darkness, int rgb) {
+    }
+
+    /** Cómo es una luz: radial (un foco redondo) o de techo (un cono hacia abajo). */
+    public enum LightType { RADIAL, CEILING }
+
+    /** Parpadeo de una luz: ninguno, neón que titila o avería que se va del todo a ratos. */
+    public enum Flicker { NONE, NEON, FAILURE }
+
+    /**
+     * Una luz fija. {@code radius} es el alcance (en el cono, su largo);
+     * {@code intensity}, de 0 a 1.
+     */
+    public record Light(LightType type, double x, double y, double radius, int rgb, double intensity, Flicker flicker) {
     }
 }

@@ -213,6 +213,13 @@ final class StoryRules implements GameRules {
     }
 
     @Override
+    public void collectLights(Lighting lighting, double clock) {
+        if (elevator != null) {
+            elevator.collectLights(lighting, clock);
+        }
+    }
+
+    @Override
     public String hudText() {
         if (level.sections().isEmpty()) {
             return level.name();

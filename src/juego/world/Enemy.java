@@ -83,6 +83,11 @@ abstract class Enemy extends Entity {
     /** Segundos sin perder estamina antes de que empiece a recuperarse. */
     private static final double STAMINA_REGEN_DELAY = 1.5;
 
+    /** Para los efectos: sangre y chispas del último golpe, hasta que {@link World} las recoge. */
+    private double blood;
+    private boolean guarded;
+    private int hitDirection = 1;
+
     private static final double PARRY_STUN = 0.25;
     private static final double BROKEN_STUN = 1.6;
     private static final double BROKEN_DAMAGE_MULTIPLIER = 2;
@@ -660,6 +665,7 @@ abstract class Enemy extends Entity {
      * Los golpes dados tras una esquiva perfecta empujan más.
      */
     void takeHit(double damage, double staminaLoss, int direction, double pushMultiplier) {
+        hitDirection = direction;
         absorb(damage, staminaLoss, false);
         if (!isAttacking()) {
             knockBack(direction, HIT_KNOCKBACK * pushMultiplier);
@@ -678,6 +684,7 @@ abstract class Enemy extends Entity {
      * </ul>
      */
     void takeFinisher(double damage, double staminaLoss, int direction, double pushMultiplier) {
+        hitDirection = direction;
         switch (size) {
             case SMALL -> {
                 absorb(damage, staminaLoss, true);
@@ -706,6 +713,9 @@ abstract class Enemy extends Entity {
      * @param heavy es el último golpe del combo o se ha estrellado: la pantalla tiembla más.
      */
     private void absorb(double damage, double staminaLoss, boolean heavy) {
+        double before = health;
+        // Escalando tampoco hay guardia: ese golpe también sangra.
+        boolean unshielded = broken || isClimbing() && vulnerableWhileClimbing();
         if (!isAlert()) {
             health = 0; // Sin estar en combate no se defiende: muere de un golpe (sigilo).
         } else if (broken) {
@@ -723,6 +733,31 @@ abstract class Enemy extends Entity {
         sounds.play(isAlive() ? Sound.HIT : Sound.KILL);
         struck(!isAlive() ? Impact.FATAL : heavy ? Impact.HEAVY : Impact.LIGHT);
         hurtFlash = HURT_FLASH_TIME;
+        // Para los efectos: con la guardia puesta el golpe suena a metal (chispas); sin ella, o si mata, hay sangre.
+        if (unshielded || !isAlive()) {
+            blood += Math.max(0, before - health);
+        } else {
+            guarded = true;
+        }
+    }
+
+    /** Sangre que ha dejado el golpe de este paso (la vida que ha perdido sin guardia), y la pone a 0. */
+    double consumeBlood() {
+        double taken = blood;
+        blood = 0;
+        return taken;
+    }
+
+    /** ¿Ha recibido en este paso un golpe contra su guardia (estamina)? Lo pone a falso. */
+    boolean consumeGuarded() {
+        boolean taken = guarded;
+        guarded = false;
+        return taken;
+    }
+
+    /** Hacia dónde empujó el último golpe (1 o -1): hacia ahí sale la sangre. */
+    int hitDirection() {
+        return hitDirection;
     }
 
     /** Como {@link #knockBack}, pero a esa velocidad exacta: el tamaño ya lo ha tenido en cuenta quien llama. */

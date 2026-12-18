@@ -118,6 +118,21 @@ public final class World {
     private static final double TRIP_STAMINA_LOSS = 15;
 
     private static final double SPARK_TIME = 0.15;
+    /** Gotas de sangre: base por golpe que quita vida, más por punto de daño, y multiplicadores del 3.º del combo y la muerte. */
+    private static final int BLOOD_BASE = 5;
+    private static final double BLOOD_PER_DAMAGE = 5;
+    private static final double BLOOD_HEAVY = 1.8;
+    private static final double BLOOD_FATAL = 2.6;
+    private static final int BLOOD_MAX = 44;
+    /** Neón de los bordes agarrables: cada cuántos px una luz, alcance, fuerza y máximo por fotograma. */
+    private static final double NEON_SPACING = 260;
+    private static final double NEON_RADIUS = 110;
+    private static final double NEON_INTENSITY = 0.42;
+    private static final double NEON_REACH = 160;
+    private static final int MAX_NEON_LIGHTS = 16;
+    /** Brillo mínimo alrededor de cada jugador. */
+    private static final double PLAYER_GLOW_RADIUS = 150;
+    private static final double PLAYER_GLOW = 0.5;
     private static final Color SPARK = new Color(255, 240, 170);
 
     private final SoundPlayer sounds;
@@ -135,6 +150,8 @@ public final class World {
     private NavGraph navGraph;
     /** Cuántos sólidos había al hacer el grafo. */
     private int navSolids;
+    private final Effects effects = new Effects();
+    private final Lighting lighting;
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
@@ -207,6 +224,7 @@ public final class World {
         }
         camera = new Camera(width, height, level.width(), level.height(), zones);
         scenery = new Scenery(level, width, height);
+        lighting = new Lighting(level, width, height);
 
         players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
@@ -246,6 +264,10 @@ public final class World {
         resolveSlideTrips();
         pushPlayerOutOfEnemies();
         resolveImpacts();
+        for (int i = 0; i < players.size(); i++) {
+            effects.watch(i, players.get(i), dt);
+        }
+        effects.update(this, dt);
         screenShake.update(realDt);
         updateCamera(realDt);
 
@@ -315,6 +337,16 @@ public final class World {
         renderScene(scene);
         scene.dispose();
 
+        // La luz va sobre el mundo y bajo lo que brilla por sí mismo (balas, chispas) y el HUD.
+        if (lighting.isActive()) {
+            collectLights();
+            lighting.render(g, camera.viewX(), camera.viewY(), screenShake.offsetX(), screenShake.offsetY());
+        }
+        Graphics2D emissive = (Graphics2D) g.create();
+        emissive.translate(screenShake.offsetX() - camera.viewX(), screenShake.offsetY() - camera.viewY());
+        renderEmissive(emissive);
+        emissive.dispose();
+
         if (anyCounterWindow()) {
             g.setColor(COUNTER_TINT);
             g.fillRect(0, 0, width, height);
@@ -324,10 +356,12 @@ public final class World {
         renderAnnouncement(g);
     }
 
-    /** Todo lo que está en el mundo: escenario, personajes, balas, ondas y textos flotantes. */
+    /** Todo lo que el mundo oscurece con la luz: escenario, sangre, polvo y personajes. */
     private void renderScene(Graphics2D g) {
         scenery.renderSolids(g, solids, materials, this, camera);
         scenery.renderDecor(g, camera);
+        lighting.renderFixtures(g, camera.view());
+        effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
         for (Enemy enemy : enemies) {
             // Los conos de visión, detrás de todos los personajes.
@@ -343,17 +377,89 @@ public final class World {
             enemy.render(copy);
             copy.dispose();
         }
-        for (Bullet bullet : bullets) {
-            bullet.render(g);
-        }
         for (Player player : players) {
             Graphics2D copy = (Graphics2D) g.create();
             player.render(copy);
             copy.dispose();
         }
         renderShockwave(g);
+    }
+
+    /** Lo que brilla: balas, chispas, destellos y los textos flotantes. No lo oscurece la luz. */
+    private void renderEmissive(Graphics2D g) {
+        for (Bullet bullet : bullets) {
+            bullet.render(g);
+        }
+        // El cable y la marca del gancho son guía para el jugador: se ven siempre, aunque la sala esté a oscuras.
+        for (Player player : players) {
+            Graphics2D copy = (Graphics2D) g.create();
+            player.renderHook(copy);
+            copy.dispose();
+        }
+        effects.renderEmissive(g, camera.view());
         renderSparks(g);
         renderPopups(g);
+    }
+
+    /**
+     * Reúne las luces de este fotograma: las del nivel y las de todo lo que
+     * brilla (balas, destellos, chispas de choque, el ascensor, los neones de
+     * los bordes agarrables y un brillo mínimo alrededor de cada jugador).
+     */
+    private void collectLights() {
+        Rectangle2D.Double view = camera.view();
+        lighting.addFixedLights(clock, view);
+        for (Bullet bullet : bullets) {
+            lighting.addLight(bullet.getX(), bullet.getY(), 90, bullet.rgb(), 0.8);
+        }
+        for (Spark spark : sparks) {
+            lighting.addLight(spark.x(), spark.y(), 120, 0xFFF0AA, Math.max(0, 1 - (clock - spark.createdAt()) / SPARK_TIME));
+        }
+        effects.emitLights(lighting);
+        rules.collectLights(lighting, clock);
+        int neon = 0;
+        for (Rectangle2D.Double solid : solids) {
+            Level.Material material = materials.get(solid);
+            if (neon >= MAX_NEON_LIGHTS || !isGrabbable(solid) || !camera.sees(solid, NEON_REACH)
+                    || material == Level.Material.INVISIBLE || material == Level.Material.CEILING) {
+                continue;
+            }
+            // Una luz cada tanto a lo largo del borde que brilla: cian arriba de lo que se pisa, magenta en las paredes.
+            boolean wall = material == Level.Material.WALL;
+            int count = (int) Math.max(1, Math.min(4, (wall ? solid.height : solid.width) / NEON_SPACING));
+            for (int i = 0; i < count && neon < MAX_NEON_LIGHTS; i++) {
+                double t = (i + 0.5) / count;
+                if (wall) {
+                    lighting.addLight(solid.x, solid.y + solid.height * t, NEON_RADIUS, 0xFF40C0, NEON_INTENSITY);
+                    lighting.addLight(solid.getMaxX(), solid.y + solid.height * t, NEON_RADIUS, 0xFF40C0, NEON_INTENSITY);
+                    neon += 2;
+                } else {
+                    lighting.addLight(solid.x + solid.width * t, solid.y, NEON_RADIUS, 0x40F0FF, NEON_INTENSITY);
+                    neon++;
+                }
+            }
+        }
+        // Eclipse tiene que leerse siempre, también en la penumbra.
+        for (Player player : players) {
+            if (player.isAlive()) {
+                lighting.addLight(player.centerX(), player.centerY(), PLAYER_GLOW_RADIUS, Lighting.PLAYER_GLOW_RGB, PLAYER_GLOW);
+            }
+        }
+    }
+
+    /** Los efectos del mundo (polvo, sangre, chispas), para quien los emite. */
+    Effects effects() {
+        return effects;
+    }
+
+    /** La capa de luz: otros sistemas le añaden luces cada fotograma (ver {@link Lighting}). */
+    Lighting lighting() {
+        return lighting;
+    }
+
+    /** ¿Se ve este sólido? Los invisibles (límites) no manchan ni se pintan. */
+    boolean isVisibleSolid(Rectangle2D.Double solid) {
+        return materials.get(solid) != Level.Material.INVISIBLE;
     }
 
     /** Rayos cortos que salen del choque, se alargan y se apagan. */
@@ -586,6 +692,7 @@ public final class World {
     /** Entra en juego una bala recién disparada. */
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
+        effects.muzzle(bullet.getX(), bullet.getY(), bullet.angle());
         sounds.play(Sound.SHOT);
     }
 
@@ -751,6 +858,8 @@ public final class World {
             shockwaveAt = clock;
             lastShockwave = wave;
             screenShake.shake(SHAKE_SHOCKWAVE, SHAKE_SHOCKWAVE_TIME);
+            effects.dust(shockwaveX, shockwaveY, 1, 7);
+            effects.dust(shockwaveX, shockwaveY, -1, 7);
 
             Rectangle2D.Double area = new Rectangle2D.Double(
                     shockwaveX - wave.width / 2, shockwaveY - Shockwave.HEIGHT, wave.width, Shockwave.HEIGHT);
@@ -793,18 +902,52 @@ public final class World {
             switch (player.consumeImpact()) {
                 case NONE, LIGHT -> {
                 }
-                case HEAVY -> screenShake.shake(SHAKE_PLAYER_HIT, SHAKE_PLAYER_HIT_TIME);
-                case FATAL -> screenShake.shake(SHAKE_PLAYER_DOWN, SHAKE_PLAYER_DOWN_TIME);
+                case HEAVY -> {
+                    screenShake.shake(SHAKE_PLAYER_HIT, SHAKE_PLAYER_HIT_TIME);
+                    effects.blood(player.centerX(), player.centerY() - 6, (int) Math.signum(player.vx), BLOOD_BASE + 4);
+                }
+                case FATAL -> {
+                    screenShake.shake(SHAKE_PLAYER_DOWN, SHAKE_PLAYER_DOWN_TIME);
+                    effects.blood(player.centerX(), player.centerY() - 6, (int) Math.signum(player.vx), BLOOD_MAX);
+                }
             }
         }
         for (Enemy enemy : enemies) {
-            switch (enemy.consumeImpact()) {
+            Entity.Impact impact = enemy.consumeImpact();
+            bleed(enemy, impact);
+            switch (impact) {
                 case NONE -> {
                 }
                 case LIGHT -> screenShake.shake(SHAKE_HIT, SHAKE_HIT_TIME);
                 case HEAVY -> screenShake.shake(SHAKE_HEAVY, SHAKE_HEAVY_TIME);
                 case FATAL -> screenShake.shake(SHAKE_KILL, SHAKE_KILL_TIME);
             }
+        }
+    }
+
+    /**
+     * Sangre o chispas de un golpe a un enemigo: sangre si le ha quitado vida sin
+     * guardia (más cuanto más daño; mucha en el 3.º del combo, que es HEAVY, y en
+     * la muerte), chispas si lo ha parado la estamina. Con el parry no pasa nada
+     * aquí: ya lo cubre el choque.
+     */
+    private void bleed(Enemy enemy, Entity.Impact impact) {
+        double lost = enemy.consumeBlood();
+        boolean guarded = enemy.consumeGuarded();
+        if (impact == Entity.Impact.NONE) {
+            return;
+        }
+        int dir = enemy.hitDirection();
+        if (lost > 0) {
+            int count = BLOOD_BASE + (int) Math.round(lost * BLOOD_PER_DAMAGE);
+            if (impact == Entity.Impact.HEAVY) {
+                count = (int) (count * BLOOD_HEAVY);
+            } else if (impact == Entity.Impact.FATAL) {
+                count = (int) (count * BLOOD_FATAL);
+            }
+            effects.blood(enemy.centerX(), enemy.centerY() - 6, dir, Math.min(BLOOD_MAX, count));
+        } else if (guarded) {
+            effects.sparks(enemy.centerX() - dir * 14, enemy.centerY() - 10, -dir, 5);
         }
     }
 

@@ -17,6 +17,7 @@ import juego.ui.MenuScreen;
 import juego.ui.OptionsScreen;
 import juego.ui.PauseScreen;
 import juego.ui.StoryOverScreen;
+import juego.world.GameOptions;
 import juego.world.World;
 
 /**
@@ -66,6 +67,7 @@ public final class Game implements Runnable {
     private final Mixer mixer = new Mixer();
     private final RecordStore records = RecordStore.defaults();
     private final BindingsStore bindings = BindingsStore.defaults();
+    private final OptionsStore optionsStore = OptionsStore.defaults();
     private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT, mixer);
     private final Window window;
 
@@ -99,6 +101,7 @@ public final class Game implements Runnable {
         record = records.load(); // El récord se muestra ya en el menú.
         menu.setRecord(record);
         bindings.load(); // Los controles guardados, si los hay; si no, los predeterminados.
+        optionsStore.load(); // Opciones guardadas (sangre...).
     }
 
     /** Arranca el bucle en un hilo propio para no bloquear el de Swing. */
@@ -201,6 +204,10 @@ public final class Game implements Runnable {
                 state = State.CONTROLS;
             }
             case FULLSCREEN -> window.toggleFullscreen();
+            case BLOOD -> {
+                GameOptions.setBlood(!GameOptions.blood());
+                optionsStore.save();
+            }
             case BACK -> state = optionsReturn;
             case NONE -> {
             }
@@ -346,7 +353,7 @@ public final class Game implements Runnable {
         DeviceType device = input.getActiveDevice();
         switch (state) {
             case MENU -> menu.render(g, device);
-            case OPTIONS -> options.render(g, device, window.isFullscreen());
+            case OPTIONS -> options.render(g, device, window.isFullscreen(), GameOptions.blood());
             case CONTROLS -> controls.render(g, device);
             case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());
             case PLAYING -> world.render(g, device);

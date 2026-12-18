@@ -142,3 +142,32 @@ decorado terminal 8770 1300
 decorado planta 9200 1300
 decorado cartel 9500 820
 decorado maquina 9700 1300
+
+# --- Iluminación ---
+# ambiente <desde x> <hasta x> <oscuridad 0-1> [rrggbb]: entre zonas se funde en 240 px.
+# luz radial|techo <x> <y> <radio> <rrggbb> <intensidad 0-1> [neon|averia]
+# Atrio: bien iluminado, con focos blancos y fríos en el techo alto.
+ambiente 0 3000 0.10 0c1226
+luz radial 420 1000 440 c8e6ff 0.85
+luz radial 1250 900 440 c8e6ff 0.85
+luz radial 2000 780 440 c8e6ff 0.85
+luz radial 2700 640 400 bfe0ff 0.8
+luz radial 3000 1380 300 ff60d0 0.45 neon
+# Oficinas: cerradas, a oscuras salvo las luces del techo (dos por sala).
+ambiente 3000 6760 0.88 04050f
+luz techo 3340 262 560 fff0d0 0.95
+luz techo 3940 262 560 fff0d0 0.95
+luz techo 4580 262 560 d8f0ff 0.95 neon
+luz techo 5180 262 560 d8f0ff 0.95
+luz techo 5820 262 560 fff0d0 0.9 averia
+luz techo 6400 262 560 fff0d0 0.95
+# Pasillo del ninja: penumbra con algún neón.
+ambiente 6760 8000 0.78 060612
+luz radial 7000 600 280 ff40c0 0.8 neon
+luz radial 7620 540 280 40f0ff 0.75
+luz techo 7300 422 420 ff2850 0.6 averia
+# Sala final: el ascensor (luz roja o verde, desde el propio ascensor) la ilumina.
+ambiente 8000 9800 0.64 0a0614
+luz techo 8400 122 700 8ab8ff 0.4
+luz techo 9300 122 700 8ab8ff 0.4
+luz radial 8200 1100 300 a050ff 0.4 neon

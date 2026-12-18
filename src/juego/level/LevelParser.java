@@ -38,6 +38,8 @@ public final class LevelParser {
     private Level.Elevator elevator;
     private final List<Level.Backdrop> backdrops = new ArrayList<>();
     private final List<Level.Decor> decor = new ArrayList<>();
+    private final List<Level.Ambient> ambients = new ArrayList<>();
+    private final List<Level.Light> lights = new ArrayList<>();
     /** Sala en curso: los enemigos que vengan son de ella. Se cierra al empezar otra sección. */
     private int room = -1;
 
@@ -112,6 +114,9 @@ public final class LevelParser {
             }
             case "fondo" -> backdrops.add(new Level.Backdrop(number(words, 1), number(words, 2), words[3],
                     words.length > 4 ? number(words, 4) : Double.NaN));
+            case "ambiente" -> ambients.add(new Level.Ambient(number(words, 1), number(words, 2), number(words, 3),
+                    words.length > 4 ? color(words[4]) : 0x080a18));
+            case "luz" -> lights.add(light(words));
             case "decorado" -> decor.add(new Level.Decor(words[1], number(words, 2), number(words, 3)));
             default -> throw new IllegalArgumentException("orden desconocida «" + words[0] + "»");
         }
@@ -162,6 +167,36 @@ public final class LevelParser {
                 facing, left, right);
     }
 
+    /** {@code luz radial|techo x y radio rrggbb intensidad [neon|averia]}. */
+    private static Level.Light light(String[] words) {
+        Level.LightType type = switch (words[1]) {
+            case "radial" -> Level.LightType.RADIAL;
+            case "techo" -> Level.LightType.CEILING;
+            default -> throw new IllegalArgumentException("tipo de luz desconocido «" + words[1] + "»");
+        };
+        double intensity = number(words, 6);
+        if (intensity < 0 || intensity > 1) {
+            throw new IllegalArgumentException("la intensidad va de 0 a 1");
+        }
+        Level.Flicker flicker = Level.Flicker.NONE;
+        if (words.length > 7) {
+            flicker = switch (words[7]) {
+                case "neon", "neón" -> Level.Flicker.NEON;
+                case "averia", "avería" -> Level.Flicker.FAILURE;
+                default -> throw new IllegalArgumentException("parpadeo desconocido «" + words[7] + "»");
+            };
+        }
+        return new Level.Light(type, number(words, 2), number(words, 3), number(words, 4), color(words[5]), intensity, flicker);
+    }
+
+    /** Un color como {@code rrggbb} (sin «#»: en el fichero eso empieza un comentario). */
+    private static int color(String word) {
+        if (!word.matches("[0-9a-fA-F]{6}")) {
+            throw new IllegalArgumentException("color «" + word + "»: se espera rrggbb, p. ej. ffc080");
+        }
+        return Integer.parseInt(word, 16);
+    }
+
     private static Level.EnemyType enemyType(String word) {
         return switch (word) {
             case "ligero" -> Level.EnemyType.LIGHT_GUARD;
@@ -203,6 +238,6 @@ public final class LevelParser {
         backdrops.replaceAll(b -> Double.isNaN(b.floorY()) ? new Level.Backdrop(b.fromX(), b.toX(), b.theme(), start.y) : b);
         return new Level(name, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
-                List.copyOf(backdrops), List.copyOf(decor));
+                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights));
     }
 }

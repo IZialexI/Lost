@@ -23,3 +23,9 @@ fondo 0 1280 arena
 decorado maquina 1200 660
 decorado cajas 1110 660
 decorado cartel 640 250
+
+# Arena bien iluminada: que no cambie la jugabilidad.
+ambiente 0 1280 0.08 0c1226
+luz techo 320 6 640 e8f4ff 0.9
+luz techo 960 6 640 e8f4ff 0.9
+luz radial 640 360 560 c8e6ff 0.5
