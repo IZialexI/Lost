@@ -5,6 +5,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 /** Pinta en el mundo los fotogramas de una {@link Animation}. */
 public final class Sprite {
@@ -12,7 +14,40 @@ public final class Sprite {
     /** Cada píxel del dibujo ocupa este cuadrado en pantalla: el grano del pixel art. */
     public static final int SCALE = 2;
 
+    /**
+     * Acento de Eclipse (violeta: antifaz, hebilla, filo de la katana...) y su sustituto naranja para el
+     * jugador 2. Son los colores exactos {@code E_ACC} y {@code E_BLADE} de {@code .sim/sprites/make.py}: si
+     * se cambian allí, hay que cambiarlos aquí. Formato 0xRRGGBB.
+     */
+    private static final int[][] RECOLOR_P2 = {
+        {0xC45CFF, 0xFF9628}, {0x9640D6, 0xD66C18}, {0x682A9E, 0x9E480E},
+        {0xECCEFF, 0xFFE0AA}, {0xC48CF6, 0xFFB05C}, {0x9660CC, 0xCE7C2E},
+    };
+
+    /** Copias ya recoloradas: un fotograma se recolorea una vez, no en cada pintado. */
+    private static final Map<BufferedImage, BufferedImage> RECOLORED = new IdentityHashMap<>();
+
     private Sprite() {
+    }
+
+    /** El fotograma con el acento del jugador 2 (naranja) en lugar del de Eclipse; el resto, igual. */
+    public static BufferedImage secondPlayer(BufferedImage frame) {
+        return RECOLORED.computeIfAbsent(frame, f -> {
+            BufferedImage copy = new BufferedImage(f.getWidth(), f.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < f.getHeight(); y++) {
+                for (int x = 0; x < f.getWidth(); x++) {
+                    int argb = f.getRGB(x, y);
+                    for (int[] swap : RECOLOR_P2) {
+                        if ((argb & 0xFFFFFF) == swap[0] && (argb >>> 24) != 0) {
+                            argb = (argb & 0xFF000000) | swap[1];
+                            break;
+                        }
+                    }
+                    copy.setRGB(x, y, argb);
+                }
+            }
+            return copy;
+        });
     }
 
     /**

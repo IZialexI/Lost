@@ -103,8 +103,6 @@ public final class World {
     private static final Color THROW_POWER_EMPTY = new Color(30, 65, 65);
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
     private static final Color ANNOUNCE = new Color(60, 255, 170);
-    /** Mismo personaje para los dos; el jugador 2 se distingue por un tinte naranja. */
-    private static final Color[] PLAYER_TINTS = { null, new Color(255, 140, 30, 120) };
     /** Fichero de la arena de Supervivencia en {@code res/niveles/}. */
     private static final String SURVIVAL_LEVEL = "supervivencia";
 
@@ -882,7 +880,7 @@ public final class World {
     }
 
     private Player createPlayer(int index, double centerX, double feetY, double health) {
-        Player player = new Player(centerX, feetY, PLAYER_TINTS[index], health, sounds);
+        Player player = new Player(centerX, feetY, index == 1, health, sounds);
         player.x -= player.width / 2; // Los sitios de salida son el centro de los pies.
         return player;
     }

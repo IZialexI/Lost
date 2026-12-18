@@ -543,9 +543,31 @@ ajustarlos al probar.
 Estética **cyberpunk en pixel art** (decisión de Zia, 16/12). Escenarios: ver «Escenarios».
 
 ### Sprites
-Los personajes son de momento **maniquíes blancos** sin detalles: sirven para tener hechas las
-animaciones. Cuando los diseños estén decididos, se dibujan encima, en las mismas posturas, y
-se sustituyen los PNG. **No hay que tocar código.**
+Los personajes tienen ya **diseños provisionales** (18/12/2026), dibujados por el generador
+`.sim/sprites/make.py` encima del esqueleto de cada postura (capas de ropa, armadura y accesorios a
+partir de las articulaciones): cualquier animación nueva sale con el diseño sin tocar nada más. Para
+cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se regeneran los PNG
+(`python3 .sim/sprites/make.py res/sprites [hoja]`).
+
+- **Eclipse (`jugador`)**: pelo blanco bajo una capucha (asoman mechones), antifaz violeta, traje oscuro
+  ajustado, capa negra unida a la capucha que **sigue `tail` de la postura** (cae quieta, vuela en
+  dash/carrera/salto), dos pistolas enfundadas en los muslos (decorativas) y katana de filo violeta.
+  Se lee sobre fondos oscuros con **luz de borde fría** (azul claro) en los bordes de arriba y de atrás de
+  lo oscuro. El acento violeta no lo usa ningún enemigo.
+- **Jugador 2**: la misma Eclipse con el acento **naranja**. Ya no es un tinte sobre todo el sprite:
+  `Sprite.secondPlayer` cambia píxel a píxel los 6 colores exactos del acento (`E_ACC` y `E_BLADE` del
+  generador) por naranjas (`Sprite.RECOLOR_P2`, en caché por fotograma). Si se tocan esas paletas, hay que
+  tocar la tabla (la Sim lo comprueba: todo el violeta pasa a naranja y lo demás no cambia).
+  Los tintes de estado (dash, golpe, curar...) siguen siendo capas semitransparentes, igual en los dos.
+- **Ninja (`espadachin`)**: ninja cibernético atlético (hombros anchos, cintura fina), casco con visor y
+  cresta, peto y hombrera grises, acento **rojo**, katana (la hoja ya no es «espada»).
+- **Guardia pesado (`bruto`)** y **guardia ligero (`tirador`)**: uniforme azul marino y chaleco gris con
+  bandas reflectantes **ámbar** (acento de la corporación). El pesado (cuerpo ×1,45) lleva casco con visera
+  oscura y hombreras, y **porra eléctrica** de 15 px de arte (antes 24) con punta y arcos amarillos; el
+  ligero, gorra con placa y pistola.
+- **Porra más corta → ajustes (propuesta)**: el `.arma` del porrazo se regenera solo con el dibujo (grosor
+  2,0, antes 2,5) y `Brute.CLUB_REACH` baja de 80 a **64** px para que el golpe no llegue más lejos de lo que
+  se ve. A ajustar al probar.
 
 - Los golpes enemigos que se pueden parar llevan al lado un `.arma` con dónde está el arma en cada
   fotograma (ver «Parry»).
@@ -704,6 +726,7 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 16/12/2026 — Teclado y ratón: dash en el clic derecho, especial en la rueda, curar en `F` y lanzar en `E`.
 - 16/12/2026 — Agacharse pasa de la `C` a `Ctrl`.
 - 16/12/2026 — El jugador abatido revive con media vida.
+- 18/12/2026 — Diseños provisionales de los cuatro personajes en el generador de sprites (Eclipse con capucha, capa y luz de borde; ninja cibernético; guardias pesado y ligero con porra eléctrica corta, `CLUB_REACH` 80→64); el jugador 2 pasa de tinte naranja a cambio de acento (`Sprite.secondPlayer`).
 - 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`juego.sprite`, `res/sprites`).
 - 16/12/2026 — Pantalla completa (`F11` o Opciones), y más rápidos al correr el jugador (420 → 540 px/s) y el espadachín (200 → 280 px/s).
 - 17/12/2026 — Fase 1 (tanda ninja): temblor de pantalla reutilizable (`ScreenShake.shake(fuerza, duración)`, se suman con tope de 12 px, decae suave, en tiempo real); tiembla al acertar cualquier golpe (más si es el último del combo, mata o da al jugador) y con la onda expansiva. El HUD no tiembla.
