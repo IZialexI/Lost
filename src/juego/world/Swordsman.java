@@ -31,27 +31,33 @@ final class Swordsman extends Enemy {
 
     private static final double WIDTH = 44;
     private static final double HEIGHT = 70;
-    private static final double MAX_HEALTH = 7;
-    private static final double STAMINA_WEAKNESS = 1.0;
-    private static final double SPEED = 280;
+    /** Más vida que antes (7; decisión de Zia): el duelo con él dura. */
+    private static final double MAX_HEALTH = 10;
+    /** Algo más de estamina que antes (1,0): parecida a la del guardia pesado. */
+    private static final double STAMINA_WEAKNESS = 0.9;
+    /** Más rápido que antes (280): casi corre como el jugador (540) a ratos, nunca le gana. */
+    private static final double SPEED = 330;
 
     /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
     private static final double ATTACK_DISTANCE = 90;
     private static final double ATTACK_HEIGHT_TOLERANCE = 90;
 
-    private static final double WINDUP_TIME = 0.35;
+    /** Ataca algo más lento que antes (0,35 y 0,16): más fácil de leer, pero ataca más a menudo. */
+    private static final double WINDUP_TIME = 0.42;
     /** Entre tajos del combo el aviso es mucho más corto: el combo aprieta. */
-    private static final double COMBO_WINDUP_TIME = 0.16;
+    private static final double COMBO_WINDUP_TIME = 0.2;
     private static final double SLASH_TIME = 0.08;
-    private static final double RECOVER_TIME = 0.4;
+    /** Más agresivo: apenas se para tras un combo (antes 0,4). */
+    private static final double RECOVER_TIME = 0.3;
     private static final int COMBO_HITS = 3;
     private static final double SWORD_REACH = 120;
-    private static final int DAMAGE = 1;
+    /** Más daño que antes (1), por tajo y en el dash. */
+    private static final double DAMAGE = 1.5;
 
     // Dash.
     /** Espera entre dashes, al azar entre estos dos valores. */
-    private static final double DASH_WAIT_MIN = 3;
-    private static final double DASH_WAIT_MAX = 4;
+    private static final double DASH_WAIT_MIN = 2;
+    private static final double DASH_WAIT_MAX = 3;
     /** Solo lo hace si el jugador está entre estas dos distancias (horizontales). */
     private static final double DASH_MIN_DISTANCE = 200;
     private static final double DASH_MAX_DISTANCE = 600;
@@ -245,7 +251,7 @@ final class Swordsman extends Enemy {
     }
 
     @Override
-    int attackDamage() {
+    double attackDamage() {
         return DAMAGE;
     }
 

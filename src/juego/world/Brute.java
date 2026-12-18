@@ -23,17 +23,23 @@ final class Brute extends Enemy {
 
     private static final double WIDTH = 56;
     private static final double HEIGHT = 80;
-    private static final double MAX_HEALTH = 12;
-    /** Grande y aguantador: pierde la estamina más despacio que el resto. */
-    private static final double STAMINA_WEAKNESS = 0.65;
-    private static final double SPEED = 150;
+    /** Mucha vida (antes 12): cuesta tumbarlo aunque se le rompa la guardia. */
+    private static final double MAX_HEALTH = 16;
+    /**
+     * Grande pero con poca estamina (antes 0,65): se le rompe la guardia antes
+     * que al ninja, y roto es cuando de verdad se le quita la vida.
+     */
+    private static final double STAMINA_WEAKNESS = 0.9;
+    private static final double SPEED = 120;
+    /** Se da la vuelta despacio (no lentísimo): pasarle por detrás es una ventaja. */
+    private static final double TURN_TIME = 0.3;
 
     /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
     private static final double ATTACK_DISTANCE = 60;
     /** No ataca si el jugador está mucho más arriba o abajo, por ejemplo en una plataforma. */
     private static final double ATTACK_HEIGHT_TOLERANCE = 90;
 
-    private static final double WINDUP_TIME = 0.5;
+    private static final double WINDUP_TIME = 0.55;
     /**
      * El aviso del segundo porrazo es más largo: es lento pero fuerte. Con el
      * golpe anterior pasa de los 0,8 s de invulnerabilidad del jugador, así
@@ -41,12 +47,14 @@ final class Brute extends Enemy {
      */
     private static final double COMBO_WINDUP_TIME = 0.7;
     private static final double SWING_TIME = 0.12;
-    private static final double RECOVER_TIME = 0.55;
+    /** Poco agresivo: tras cada combo se queda un buen rato expuesto (antes 0,55). */
+    private static final double RECOVER_TIME = 0.8;
     /** Porrazos del combo: tras el último viene la recuperación larga. */
     private static final int COMBO_HITS = 2;
     private static final double CLUB_REACH = 80;
-    private static final int DAMAGE = 2;
-    private static final int LAST_HIT_DAMAGE = 3;
+    /** Mucho daño (antes 2 y 3): medio jugador por porrazo. */
+    private static final double DAMAGE = 3;
+    private static final double LAST_HIT_DAMAGE = 3;
     /** El último porrazo empuja al jugador tantas veces el empujón normal. */
     private static final double LAST_HIT_PUSH = 2.5;
 
@@ -68,6 +76,13 @@ final class Brute extends Enemy {
     private boolean swingResolved;
     /** Porrazos ya dados en el combo en curso. */
     private int comboHits;
+    /**
+     * Algún porrazo del combo ha dado al jugador: entonces no sigue. Antes los
+     * dos podían dar (5 de 6 de vida, y en coop mataba de una vez); ahora cada
+     * combo quita como mucho un porrazo, y el segundo castiga al que esquiva o
+     * se aparta el primero y vuelve a meterse.
+     */
+    private boolean comboLanded;
 
     Brute(double x, double feetY, SoundPlayer sounds) {
         super(x, feetY, WIDTH, HEIGHT, Size.LARGE, MAX_HEALTH, STAMINA_WEAKNESS, "bruto", sounds);
@@ -86,13 +101,17 @@ final class Brute extends Enemy {
         switch (phase) {
             case CHASE -> {
                 double dx = player.centerX() - centerX();
-                facing = dx >= 0 ? 1 : -1;
+                int side = dx >= 0 ? 1 : -1;
+                turnToward(side, dt);
                 double gap = Math.abs(dx) - (width + player.width) / 2;
                 boolean sameHeight = Math.abs(player.centerY() - centerY()) < ATTACK_HEIGHT_TOLERANCE;
 
-                if (gap <= ATTACK_DISTANCE && sameHeight) {
+                if (facing != side) {
+                    walkSpeed = 0; // Dándose la vuelta: ni anda ni ataca hacia atrás.
+                } else if (gap <= ATTACK_DISTANCE && sameHeight) {
                     walkSpeed = 0;
                     comboHits = 0;
+                    comboLanded = false;
                     setPhase(Phase.WINDUP);
                 } else {
                     walkSpeed = facing * SPEED;
@@ -111,7 +130,7 @@ final class Brute extends Enemy {
                     double dx = player.centerX() - centerX();
                     double gap = Math.abs(dx) - (width + player.width) / 2;
                     boolean sameHeight = Math.abs(player.centerY() - centerY()) < ATTACK_HEIGHT_TOLERANCE;
-                    boolean keepGoing = comboHits < COMBO_HITS && gap <= ATTACK_DISTANCE && sameHeight;
+                    boolean keepGoing = comboHits < COMBO_HITS && !comboLanded && gap <= ATTACK_DISTANCE && sameHeight;
                     setPhase(keepGoing ? Phase.WINDUP : Phase.RECOVER);
                 }
             }
@@ -159,7 +178,7 @@ final class Brute extends Enemy {
     }
 
     @Override
-    int attackDamage() {
+    double attackDamage() {
         return isLastHit() ? LAST_HIT_DAMAGE : DAMAGE;
     }
 
@@ -176,6 +195,17 @@ final class Brute extends Enemy {
     @Override
     void attackResolved() {
         swingResolved = true;
+    }
+
+    @Override
+    void attackLanded() {
+        swingResolved = true;
+        comboLanded = true;
+    }
+
+    @Override
+    protected double turnTime() {
+        return TURN_TIME;
     }
 
     /** El segundo porrazo se prepara con más calma que el primero. */

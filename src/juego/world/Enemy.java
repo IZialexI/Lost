@@ -47,10 +47,16 @@ abstract class Enemy extends Entity {
 
     private static final double MAX_STAMINA = 100;
     /**
-     * El buff coop (entra el jugador 2) multiplica daño, vida y estamina.
+     * El buff coop (entra el jugador 2) multiplica vida y estamina por esto...
      * Se aplica como estado ({@code buffed}), no copiando valores sueltos.
      */
     static final double COOP_BUFF_SCALE = 1.5;
+    /**
+     * ...y el daño solo por esto: con el daño nuevo (3 el porrazo y la bala),
+     * a ×1,5 un solo combo del guardia pesado mataba de una vez a un jugador
+     * con la vida llena. Dos jugadores ya reparten la atención de los enemigos.
+     */
+    static final double COOP_DAMAGE_SCALE = 1.25;
     private static final double PARRY_STAMINA_LOSS = 35;
     /** Parte del daño que llega a la vida mientras queda estamina. */
     private static final double SHIELDED_DAMAGE = 0.25;
@@ -135,6 +141,9 @@ abstract class Enemy extends Entity {
     private Awareness awareness = Awareness.ALERT;
     /** No anda más allá del borde de lo que pisa (el guardia ligero de una plataforma no se tira). */
     private boolean keepsToLedges;
+
+    /** Segundos que lleva queriendo darse la vuelta (ver {@link #turnToward}). */
+    private double turnTimer;
 
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
@@ -231,13 +240,18 @@ abstract class Enemy extends Entity {
     }
 
     /** Daño del ataque cuerpo a cuerpo. */
-    int attackDamage() {
+    double attackDamage() {
         return 0;
     }
 
     /** El daño real del ataque cuerpo a cuerpo, con el buff coop aplicado. */
     final double attackDamageScaled() {
-        return attackDamage() * (buffed ? COOP_BUFF_SCALE : 1);
+        return scaledDamage(attackDamage());
+    }
+
+    /** Un daño suyo (golpe o bala) con el buff coop, si lo tiene. */
+    final double scaledDamage(double damage) {
+        return damage * (buffed ? COOP_DAMAGE_SCALE : 1);
     }
 
     /**
@@ -270,6 +284,35 @@ abstract class Enemy extends Entity {
 
     /** El golpe ya ha alcanzado (o se lo han parado): no debe volver a contar en este ataque. */
     void attackResolved() {
+    }
+
+    /** El golpe ha dado de verdad al jugador (no esquivado ni parado). Por defecto, solo se resuelve. */
+    void attackLanded() {
+        attackResolved();
+    }
+
+    /**
+     * Segundos que tarda en darse la vuelta cuando el jugador le pasa al otro
+     * lado. 0 = al instante; el guardia pesado tarda más.
+     */
+    protected double turnTime() {
+        return 0;
+    }
+
+    /**
+     * Mira hacia {@code side} (1 o -1), con el retraso de {@link #turnTime}:
+     * hasta que se gira sigue mirando adonde miraba.
+     */
+    protected final void turnToward(int side, double dt) {
+        if (side == facing) {
+            turnTimer = 0;
+            return;
+        }
+        turnTimer += dt;
+        if (turnTimer >= turnTime()) {
+            facing = side;
+            turnTimer = 0;
+        }
     }
 
     final void update(World world, double dt) {

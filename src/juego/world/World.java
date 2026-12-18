@@ -547,7 +547,7 @@ public final class World {
                         popup("¡ESQUIVA PERFECTA!", player);
                         enemy.dashedThrough(player, true);
                     }
-                    case HIT -> enemy.attackResolved();
+                    case HIT -> enemy.attackLanded();
                     case AVOIDED -> {
                         // Se esquiva solo mientras dura el dash: si el golpe sigue
                         // activo cuando acaba, aún puede dar.
@@ -622,7 +622,7 @@ public final class World {
                 for (Enemy enemy : enemies) {
                     if (enemy.isAlive() && bullet.bounds().intersects(enemy.bounds())) {
                         bullet.destroy();
-                        enemy.takeHit(Bullet.DAMAGE, 0, (int) Math.signum(enemy.centerX() - bullet.getX()));
+                        enemy.takeHit(Bullet.REFLECTED_DAMAGE, 0, (int) Math.signum(enemy.centerX() - bullet.getX()));
                         parry(enemy);
                         break;
                     }
