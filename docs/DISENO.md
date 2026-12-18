@@ -14,6 +14,8 @@ pausa → fin).
 ### Jugador (`world/Player`)
 La protagonista es **Eclipse**.
 
+Asignación predeterminada (se puede cambiar en Opciones → Controles):
+
 | Acción | Teclado y ratón | Mando (Xbox / PlayStation) |
 |---|---|---|
 | Moverse y apuntar | `W` `A` `S` `D` | stick izquierdo o cruceta |
@@ -159,7 +161,7 @@ La protagonista es **Eclipse**.
 - **Apuntado**: stick o teclas; sin marcar nada, **diagonal hacia delante y arriba** (*propuesta*).
   No hace falta puntería: vale lo que caiga en una franja de **60 px** (tres plataformas de grosor)
   a lo largo de la dirección, hasta **480 px**; si hay varios, el más cercano a la línea.
-- **Agarres**: las esquinas de arriba de los sólidos con `World.isGrabbable` (de momento todos) en
+- **Agarres**: las esquinas de arriba de los sólidos con `World.isGrabbable` (todos salvo los que el nivel marca `noagarre`) en
   las que quepa el cuerpo encima, y los enemigos. El cable no atraviesa sólidos.
 - El apuntado no se dibuja: solo un **círculo morado** sobre el agarre, mientras haya uno y el
   gancho esté listo. Sin agarre, el botón no hace nada ni gasta.
@@ -488,7 +490,7 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - En Historia los enemigos nacen **dormidos** (`DORMANT`): quietos, sin pensar ni atacar. Despiertan
   (`ALERT`) cuando un jugador **entra en su sala**, o, si no tienen sala, cuando se le acerca a menos de
   **560 px en horizontal y 320 en vertical** (algo menos de media pantalla). **Recibir un golpe** (o un
-  parry, o una onda) también los despierta. Si despierta uno de una sala, despierta toda la sala.
+  parry, una onda, la patada del gancho o un derribo al deslizarse) también los despierta. Si despierta uno de una sala, despierta toda la sala.
 - Despiertos ya no se vuelven a dormir. El sigilo podrá añadir estados intermedios al enum.
 - El **guardia ligero de Historia no se baja andando de su plataforma** (`keepToLedges`: se para en el
   borde y, si no puede colocarse, dispara igual a los 1,2 s). Empujado o lanzado, sí cae.
@@ -717,3 +719,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 18/12/2026 — Tanda nivel, fase 2: los niveles salen de `World` a ficheros de texto en `res/niveles/` (`juego.level`), con sólidos, material, agarre, salida, zonas de cámara, tramos, salas, enemigos, ascensor, fondos y decorado; reglas de cada modo aparte (`SurvivalRules`, `StoryRules`); la arena de Supervivencia es un nivel más; `World.isGrabbable`; enemigos sin activar (`Enemy.Awareness`) que despiertan por sala, distancia o al recibir un golpe.
 - 18/12/2026 — Tanda nivel, fase 3: modo Historia en el menú y Pantalla 1 (atrio, tres oficinas de cámara fija, pasillo con un ninja y sala final), puntos de control con reintento, pantalla de fin propia de Historia, ascensor que se abre al limpiar la sala final y fin de la demo con el glifo de confirmar; coop en Historia con revivir cuando nadie persigue.
 - 18/12/2026 — Tanda nivel, fase 4: escenarios en tres capas con parallax (ciudad con el eclipse, interior de la torre por tramos, sólidos con textura y neón en los bordes agarrables) y decorado, generados en `.sim/escenarios/make.py`; la cámara mira 110 px por encima del jugador; plataformas ajustadas para subirse de un salto (el salto llega a 146 px).
+- 18/12/2026 — Fusión de las ramas de la noche (controles, jugador, nivel): el gancho usa el `World.isGrabbable` del nivel (respeta `noagarre`) y `World.enemies()` (fuera el `getEnemies()` duplicado); derribar a un enemigo dormido deslizándose lo despierta, a él y a su sala, como cualquier golpe.
