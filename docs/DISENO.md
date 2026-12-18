@@ -600,19 +600,40 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
   seguir su ruta cuando no tiene línea de tiro. Empujado o lanzado, sí cae.
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
-- **Pantalla 1**: una planta de la torre corporativa, **9800 × 1500 px** (casi 8 pantallas de ancho),
-  sin boss. Tramos, cada uno con su **punto de control** al entrar:
-  1. **Plataformas** (x 40–3000): atrio con plataformas a 110–120 px de salto, una entreplanta y un
-     foso con paredes de 340 y 580 px para correr por ellas; 4 guardias ligeros en plataformas. Sube
-     del suelo (y 1400) a la planta de oficinas (y 820).
-  2. **Oficinas** (x 3000–6760): tres salas de 1200 × 560 separadas por tabiques con la puerta abajo
-     (140 px de hueco), cada una con **cámara fija**: ligero + pesado, ligero + pesado, pesado + dos
-     ligeros, separados entre sí (para el sigilo): los ligeros de espaldas a la puerta y los pesados
-     de ronda, así que se puede entrar sin que te vean. Una plataforma por sala, a 120 px.
-  3. **Pasillo** (x 6760–8000): **un ninja solo**, con cámara fija para el duelo.
-  4. **Sala final** (x 8000–9760): se baja de un salto; plataformas a 130 y 260 px con 3 ligeros,
-     2 pesados y 2 ninjas en el suelo, y el **ascensor en el centro**. La pared de la izquierda (480 px)
-     sirve para volver a subir.
+- **Pantalla 1**: una planta de la torre corporativa, **17840 × 1500 px** (casi 14 pantallas de ancho),
+  sin boss. Ampliada el 18/12/2026 al doble: las zonas de antes siguen en su orden y se intercalaron cuatro
+  nuevas (*). Dificultad creciente: 0 enemigos → 1 ligero → 4 → 1 → salas de oficinas → sigilo → carrera →
+  combate → duelo del ninja → sala final. Un **punto de control al entrar en cada zona** y uno a mitad
+  en las largas (las salas de oficinas, el atrio y la galería). Cada bala quita 3 de vida, así que **nunca hay
+  más de 2 ligeros a tiro uno de otro** antes de la sala final (la Sim lo comprueba).
+  1. **Inicio \*** (x 40–2400, tramo `inicio`): vestíbulo muy iluminado (0,04), **sin enemigos** ni textos.
+     Cajas de 60 y 110 px para saltar; un **túnel de 60 px de hueco** (de pie no cabe: agachado o deslizándose
+     con dash); un **muro de 340 px** que se sube por dos escalones de plataformas o **corriendo por su pared**.
+  2. **Plataformas** (x 2400–5400, tramos `plataformas` y `entreplanta`): el atrio de antes (plataformas a 110–120 px,
+     entreplanta, foso con paredes de 340 y 580 px; 4 ligeros). Revisado: el **foso** tenía una salida solo por
+     la pared; ahora tiene **dos plataformas más** (escalones de 110 px) y se sale saltando. Sube de y 1400 a 820.
+  3. **Mantenimiento \*** (x 5400–6800): hueco vertical en penumbra azul con lámparas ámbar. Una escalera de
+     plataformas (110 px) sube a un **muro de 330 px** que cierra el suelo (cara corrible, esquina agarrable con
+     el **gancho** desde el suelo); luego una pasarela sube y baja (plataformas a 380, 270 y 380) con **1 ligero**
+     arriba, y se baja de un salto.
+  4. **Oficinas** (x 6800–10560, tramos `oficinas`, `oficinas_2`, `oficinas_3`): tres salas de 1200 × 560 con la
+     puerta abajo (140 px), cada una con **cámara fija** y su punto de control: ligero + pesado, ligero + pesado,
+     pesado + dos ligeros, separados entre sí (sigilo: ligeros de espaldas, pesados de ronda). Una plataforma por sala.
+  5. **Almacén \*** (x 10560–12400, tramos `almacen` y `almacen_2`): **sigilo con dos caminos**. Por **abajo**, entre un
+     ligero de espaldas, un pesado de ronda y otro ligero de espaldas al final; por **arriba**, plataformas de
+     120 px y una **pasarela de 800 px** sobre la ronda del pesado (la pasarela le tapa la vista al cono). Techo a
+     y 160 con lámparas colgadas.
+  6. **Galería \*** (x 12400–14800, tramos `galeria` y `galeria_2`): **carrera** de 1300 px con techo bajo (y 480–540):
+     un ligero en el suelo y otro en una plataforma que ven todo el pasillo, y cajas de 60 px de cobertura:
+     deslizarse, cubrirse o devolver balas. Después el **combate intermedio** a tres alturas: 2 ligeros en
+     plataformas, 1 pesado de ronda y otro de guardia (sala de 1060 × 620).
+  7. **Pasillo** (x 14800–16040): **un ninja solo**, con cámara fija para el duelo (igual que antes).
+  8. **Sala final** (x 16040–17840): se baja de un salto (480 px); **plataformas a 110 y 220 px** (antes, 130 y 260,
+     al límite del salto: *propuesta*) con 3 ligeros, 2 pesados y 2 ninjas, y el **ascensor en el centro**. La pared
+     de la izquierda (480 px) sirve para volver a subir. Se llega al ascensor desde cualquier punto del suelo.
+  - **Recorrible** (comprobado en la Sim con el grafo de navegación y las capacidades del jugador: bordes de hasta
+    130 px, huecos de hasta 220): de la salida al ascensor, sin fosos sin salida, y todas las plataformas se alcanzan.
+    Gancho, correr por la pared y voltereta solo dan atajos.
 - **Ascensor** (`world/Elevator`): cerrado con luz roja mientras quede algún enemigo de la sala final;
   al limpiarla se abre (puertas que se separan en 0,6 s, luz verde que late, flecha que sube y baja) y
   sale «ASCENSOR ACTIVO» en grande. Dentro, en el suelo y **pulsando arriba** (stick > 0,6), termina
@@ -629,8 +650,8 @@ PNG se commitean). 1 píxel de arte = 2 de pantalla.
 | Capa | Parallax | Qué es |
 |---|---|---|
 | Fondo lejano (`lejano_ciudad`) | 0,15 horizontal, 0,1 vertical | Ciudad de noche: tres franjas de rascacielos con ventanas cian/magenta/ámbar muy apagadas, neones, antenas, niebla violeta y **un eclipse** (disco negro con anillo de luz). Cinco vehículos aéreos (lucecitas con piloto de cola) la cruzan |
-| Fondo medio (`medio_<tema>`) | 0,5 | Interior de la torre: pilares cada 320 px, forjados y ventanales (transparentes: se ve la ciudad). Un tema por tramo: `atrio` (pasarela y hologramas), `oficinas` (mesas y mamparas), `servidores` (racks con LEDs, cables), `pasillo` (paneles, tuberías, puerta), `sala_final` (ventanal y hueco de ascensor magenta) y `arena` (Supervivencia: ventiladores). Se repite en los dos ejes y se alinea con el suelo de su tramo |
-| Juego | 1,0 | Sólidos con textura (chapa de suelo arriba y estructura dentro, paneles de pared, plataformas, techo) y bordes: **cian** arriba de lo que se pisa, **magenta** en las caras de las paredes, **acero apagado** si no se agarra. Decorado sin colisión: cajas, terminales, servidores, plantas, mesas, puertas, carteles de neón, máquinas expendedoras |
+| Fondo medio (`medio_<tema>`) | 0,5 | Interior de la torre: pilares cada 320 px, forjados y ventanales (transparentes: se ve la ciudad). Un tema por tramo: `vestibulo` (inicio de la Pantalla 1, ventanales y hologramas cian), `mantenimiento` (tuberías, escalera de gato y rejillas ámbar), `almacen` (estanterías y puente grúa), `galeria` (paneles y bandas rojas), `atrio` (pasarela y hologramas), `oficinas` (mesas y mamparas), `servidores` (racks con LEDs, cables), `pasillo` (paneles, tuberías, puerta), `sala_final` (ventanal y hueco de ascensor magenta) y `arena` (Supervivencia: ventiladores). Se repite en los dos ejes y se alinea con el suelo de su tramo |
+| Juego | 1,0 | Sólidos con textura (chapa de suelo arriba y estructura dentro, paneles de pared, plataformas, techo) y bordes: **cian** arriba de lo que se pisa, **magenta** en las caras de las paredes, **acero apagado** si no se agarra. Decorado sin colisión: cajas, terminales, servidores, plantas, mesas, puertas, carteles de neón, máquinas expendedoras, estanterías, barriles, vallas de obra y tuberías |
 
 - **Legibilidad**: brillo medio del lejano ~15/255, del medio ≤ 28 y de la capa de juego ~54: los
   personajes (claros) siempre destacan. Solo la capa de juego lleva neón a tope.
@@ -687,7 +708,7 @@ resolución (2×2) pasaba de 2,8 ms, de ahí el tercio.
   fijo / verde que late, con un haz hacia abajo al abrirse), **neón de los bordes agarrables** (una luz cada
   260 px, cian arriba y magenta en las caras de pared, máx. 16 por fotograma) y un **brillo mínimo de 150 px
   alrededor de cada jugador** (Eclipse se lee siempre).
-- **Pantalla 1** (ver `pantalla1.nivel`): atrio claro (0,10, focos blancos fríos); oficinas casi negras (0,88)
+- **Pantalla 1** (ver `pantalla1.nivel`; 18/12 ampliada: inicio clarísimo 0,04; mantenimiento 0,55 con lámparas ámbar, una con avería; almacén 0,74 con lámparas colgadas; galería 0,82 (carrera, luces rojas) y 0,58 (combate)): atrio claro (0,10, focos blancos fríos); oficinas casi negras (0,88)
   **solo con las lámparas de techo** (dos por sala, una titila y otra tiene avería); pasillo del ninja en
   penumbra (0,78) con neones magenta/cian y una lámpara roja con avería; sala final (0,64) con lucernarios y
   la luz del ascensor. **Supervivencia**: arena a 0,08, dos lámparas de techo y un foco central.
@@ -908,3 +929,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Fusión de las ramas sprites y enemigos: las posturas nuevas (trepar, saltar, ataques variados, combo alternativo) salen ya con los diseños; con la porra corta, la estocada del pesado baja a 80 px de alcance (empieza a 70) y el barrido a 64; todas las armas del pesado con grosor 2,0 para el parry.
 - 18/12/2026 — Tanda efectos: balas como trazadores con estela, destello de boca y chispas al impactar (la devuelta, en cian; hitbox igual); `Effects` con pools de partículas (polvo al deslizarse, aterrizar, frenar y en la onda; sangre por golpes que quitan vida, más en el 3.º del combo y la muerte, con manchas que se desvanecen; chispas contra la guardia); opción «Sangre: Sí/No» guardada (`core/OptionsStore`, `world/GameOptions`); capa de luz `Lighting` (ambiente por zona, luces radiales y de techo en cono, parpadeo, API `addLight`/`addCone`) con formato nuevo `ambiente`/`luz` en los niveles; Pantalla 1 y arena iluminadas; neón de los bordes, ascensor y brillo de jugadores emiten luz; el cable y la marca del gancho se pintan sobre la luz. `GameRules.collectLights` y `Player.renderHook` (ahora visible) son los dos puntos de contacto con código ajeno.
 - 18/12/2026 — Fusión de la rama efectos: el cono de visión ilumina en la capa de luz, recortado por los sólidos (`Lighting.addCone` con recorte); la porra eléctrica da luz en la punta, más fuerte en el aviso y el golpe (`Sprite.electricTip`); el destello del disparo ya la daba; barras, «!» y línea de puntería se pintan sobre la luz (`Enemy.renderOverlay`); tirar a un enemigo mientras escala también sangra; la mezcla de la luz va en 8 tiras (antes 4) para seguir en ≤ 2 ms.
+- 18/12/2026 — Tanda pantalla 1: la Pantalla 1 pasa de 9800 a 17840 px con cuatro zonas nuevas intercaladas (inicio sin enemigos con salto, túnel y muro; mantenimiento vertical con gancho; almacén de sigilo con dos caminos; galería con carrera y combate), puntos de control a mitad de las zonas largas, foso del atrio con escalones, sala final con escalones de 110 px (antes 130), temas y decorado nuevos en `make.py` y comprobaciones de recorrido en la Sim. *Propuestas*: todas las cifras y la colocación de enemigos.
