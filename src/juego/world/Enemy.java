@@ -36,6 +36,15 @@ abstract class Enemy extends Entity {
     /** Categoría de tamaño: decide qué le hace el último golpe del combo del jugador. */
     enum Size { SMALL, MEDIUM, LARGE }
 
+    /**
+     * Si sabe que hay jugadores. Sin activar ({@code DORMANT}) se queda en su
+     * sitio sin pensar: así los enemigos de Historia no cruzan el nivel
+     * entero a por el jugador. Lo despierta quien lleva el modo de juego (al
+     * entrar en su sala o acercarse) o recibir un golpe. El sigilo podrá
+     * añadir aquí estados intermedios (sospecha, buscando...).
+     */
+    enum Awareness { DORMANT, ALERT }
+
     private static final double MAX_STAMINA = 100;
     /**
      * El buff coop (entra el jugador 2) multiplica daño, vida y estamina.
@@ -65,6 +74,8 @@ abstract class Enemy extends Entity {
     private static final double HIT_KNOCKBACK = 200;
     /** Segundos tumbado tras un derribo, incluido lo que tarda en levantarse. */
     static final double KNOCKDOWN_TIME = 0.8;
+    /** Cuánto mira por delante de los pies para no bajarse de un borde. */
+    private static final double LEDGE_PROBE = 6;
 
     // Último golpe del combo, según el tamaño. Los empujes son velocidades
     // reales, sin escalar por área: así uno grande roto vuela como uno mediano.
@@ -121,6 +132,9 @@ abstract class Enemy extends Entity {
     private double hurtFlash;
     /** Reforzado por el coop: más daño, vida y estamina (ver {@link #applyCoopBuff}). */
     private boolean buffed;
+    private Awareness awareness = Awareness.ALERT;
+    /** No anda más allá del borde de lo que pisa (el guardia ligero de una plataforma no se tira). */
+    private boolean keepsToLedges;
 
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
@@ -156,6 +170,25 @@ abstract class Enemy extends Entity {
 
     boolean isBuffed() {
         return buffed;
+    }
+
+    /** Lo deja sin activar: quieto hasta que algo lo despierte (ver {@link Awareness}). */
+    void sleep() {
+        awareness = Awareness.DORMANT;
+    }
+
+    /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
+    void alert() {
+        awareness = Awareness.ALERT;
+    }
+
+    boolean isAlert() {
+        return awareness == Awareness.ALERT;
+    }
+
+    /** Desde ahora no se baja de lo que pisa andando (empujado o lanzado, sí). */
+    void keepToLedges() {
+        keepsToLedges = true;
     }
 
     /** IA de cada enemigo: decide {@link #walkSpeed} y ataques. Solo se llama si puede actuar. */
@@ -266,12 +299,28 @@ abstract class Enemy extends Entity {
         }
         if (stun > 0 || knockdown > 0) {
             walkSpeed = 0;
+        } else if (awareness == Awareness.DORMANT) {
+            walkSpeed = 0; // Sin activar: ni se mueve ni ataca.
         } else {
             think(world, dt);
+        }
+        if (keepsToLedges && onGround && walkSpeed != 0 && !groundAhead(world, walkSpeed > 0 ? 1 : -1)) {
+            walkSpeed = 0;
         }
         vx = approach(vx, walkSpeed, ACCELERATION * dt);
         applyGravity(dt);
         move(world, dt);
+    }
+
+    /** ¿Hay suelo justo delante de los pies, hacia ese lado? Si no, andar lo tiraría por el borde. */
+    private boolean groundAhead(World world, int side) {
+        double probeX = side > 0 ? x + width : x - LEDGE_PROBE;
+        for (Rectangle2D.Double solid : world.getSolids()) {
+            if (solid.intersects(probeX, y + height, LEDGE_PROBE, 2)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -341,6 +390,7 @@ abstract class Enemy extends Entity {
             health -= damage * SHIELDED_DAMAGE;
             loseStamina(staminaLoss);
         }
+        alert(); // Quien recibe un golpe ya sabe que hay alguien.
         // Todo lo que le quita vida pasa por aquí: también el golpe que lo mata.
         sounds.play(isAlive() ? Sound.HIT : Sound.KILL);
         struck(!isAlive() ? Impact.FATAL : heavy ? Impact.HEAVY : Impact.LIGHT);
@@ -374,6 +424,7 @@ abstract class Enemy extends Entity {
         if (thrown) {
             return;
         }
+        alert(); // Tumbado sabe que hay alguien, como al recibir cualquier golpe.
         cancelAttack();
         loseStamina(staminaLoss);
         knockdown = KNOCKDOWN_TIME;
@@ -411,6 +462,7 @@ abstract class Enemy extends Entity {
 
     /** Corta su ataque, lo aturde un instante y le quita estamina. Lo usan el parry, el rebote y las ondas expansivas. */
     void stagger(double staminaLoss) {
+        alert();
         cancelAttack();
         stun = Math.max(stun, PARRY_STUN);
         loseStamina(staminaLoss);

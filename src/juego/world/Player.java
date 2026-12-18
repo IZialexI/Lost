@@ -1297,7 +1297,7 @@ final class Player extends Entity {
     /** El agarre hacia donde se apunta; sin marcar nada, en diagonal hacia delante y arriba. */
     private Hook.Target findHook(World world, double moveX, double moveY) {
         boolean aiming = Math.hypot(moveX, moveY) >= AIM_THRESHOLD;
-        return Hook.find(world.getSolids(), world::isGrabbable, world.getEnemies(), centerX(), centerY(),
+        return Hook.find(world.getSolids(), world::isGrabbable, world.enemies(), centerX(), centerY(),
                 aiming ? moveX : facing, aiming ? moveY : -1, width, height);
     }
 

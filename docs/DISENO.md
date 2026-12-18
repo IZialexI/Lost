@@ -6,9 +6,10 @@ Documento de diseño detallado. El resumen vive en Outline (Proyectos → JUEGO)
 _Pendiente._
 
 ## Mecánicas
-Vista lateral, combate de reflejos en una arena del tamaño de la pantalla.
-La sesión vive en una máquina de estados (menú → opciones → partida → pausa → fin) y la
-partida sobrevive por rondas hasta que caen todos los jugadores.
+Vista lateral, combate de reflejos. Dos modos: **Historia** (pantallas largas con cámara que sigue
+a Eclipse, la protagonista) y **Supervivencia** (una arena del tamaño de la pantalla, por rondas hasta
+que caen todos los jugadores). La sesión vive en una máquina de estados (menú → opciones → partida →
+pausa → fin).
 
 ### Jugador (`world/Player`)
 La protagonista es **Eclipse**.
@@ -175,9 +176,8 @@ La protagonista es **Eclipse**.
 - Todos los números de esta sección son *propuestas*.
 
 ### Paredes
-- Las paredes laterales (40 px) están **dentro de la pantalla**, dibujadas
-  como el suelo y de arriba hasta el suelo; hay además un techo invisible en
-  `y = 0`. Cuenta como pared cualquier sólido de **120 px de alto o más**
+- En la arena de Supervivencia, las paredes laterales (40 px) están **dentro de la pantalla**,
+  de arriba hasta el suelo, y hay un techo invisible en `y = 0`. En Historia las pone cada nivel. Cuenta como pared cualquier sólido de **120 px de alto o más**
   (`World.WALL_MIN_HEIGHT`): las plataformas (20 px) no, y así valdrá para
   escenarios futuros.
 - **Pegarse** (estado `WALL`): en el aire, tocando una pared y empujando
@@ -281,9 +281,8 @@ comparten `MenuList` (opciones, navegación y opciones deshabilitadas),
 Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 (cruceta/stick + A o X; el clic del ratón no confirma); los glifos se dibujan según el dispositivo activo.
 - **Menú principal**: Historia · Supervivencia · Entrenamiento · Opciones ·
-  Salir, con el récord bajo el título. Solo funcionan Supervivencia, Opciones
-  y Salir; Historia y Entrenamiento salen en gris con «Próximamente» y
-  confirmarlos no hace nada. Esc / Start salen directo.
+  Salir, con el récord bajo el título. **Historia** empieza la Pantalla 1. Entrenamiento sale
+  en gris con «Próximamente» y confirmarlo no hace nada. Esc / Start salen directo.
 - **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
   Controles · Pantalla completa (sí/no) · Sonido · Volver. El sonido sigue en
   gris «Próximamente». Esc también vuelve. «Volver»
@@ -323,6 +322,11 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 - **Pantalla de Supervivencia**: «Rondas sobrevividas:
   N», «Récord: M» y «Otra vez»/«Menú». Cada partida empieza con un `World`
   nuevo.
+- **Pantalla de Historia** (`ui/StoryOverScreen`), mismo estilo: «HAS CAÍDO», el último punto de
+  control y «Reintentar» (desde ese punto de control) / «Menú».
+- **Fin de la demo** (`ui/DemoEndScreen`): al terminar la última pantalla hecha (un nivel con
+  `siguiente fin`), «FIN DE LA DEMO» y «Pulsa [glifo] para volver al menú», con el glifo de confirmar
+  (saltar) del dispositivo activo.
 
 ### Supervivencia por rondas y récord
 - Ronda 1: 1 bruto + 1 tirador. Cada ronda siguiente añade un enemigo más
@@ -357,8 +361,10 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   caída final de 0,75 s.
 - **Revivir**: depende del modo de juego. En Supervivencia, al empezar la ronda
   siguiente, en su sitio de salida, con **la mitad de la vida** y las barras vacías.
-  En los demás modos, al quedar fuera de combate: cuando ningún enemigo persiga al
-  jugador (pendiente: esos modos aún no existen).
+  En Historia, en cuanto **ningún enemigo despierto queda en pie** (nadie le persigue), junto al
+  compañero y también con media vida.
+- **Coop en Historia**: igual (drop-in con el segundo mando, ×1,5 a los enemigos), sin rondas. El
+  jugador 2 entra junto al 1 y la cámara sigue el punto medio de los vivos.
 
 ### Enemigos
 - **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
@@ -419,18 +425,120 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   apaga sin cortes). La oscilación es continua (senos de 31 y 23 Hz por eje), no saltos al azar.
 - **Tiempo real**: no se frena con la cámara lenta (al 20 %, un temblor de 0,15 s duraría 0,75 s). En
   la pausa se queda quieto, porque el mundo no se actualiza.
-- Solo mueve el **dibujo** del mundo (escenario, personajes, balas, ondas, textos flotantes): ni la
-  lógica ni las cajas de choque. **El HUD, el tinte de la cámara lenta y los menús no tiemblan.** Lo que
+- Solo mueve el **dibujo** del mundo (escenario con sus fondos, personajes, balas, ondas, textos
+  flotantes), sumado a la cámara: ni la lógica ni las cajas de choque. **El HUD, el tinte de la cámara lenta y los menús no tiemblan.** Lo que
   toca el borde de la pantalla (suelo, paredes) se pinta un poco más largo para no dejar hueco.
 - Cómo se entera: quien recibe un golpe lo apunta (`Entity.struck`, con `Impact` ligero, fuerte o
   fatal) y `World` lo recoge una vez por paso (`consumeImpact`), como la caída o la onda. Así cualquier
   forma nueva de herir tiembla sin acordarse de ello.
 
+### Cámara (`world/Camera`)
+- **Sigue** al jugador (en coop, al punto medio de los vivos) centrado en horizontal y con el centro
+  de la vista **110 px por encima** de él (`LOOK_UP`: se ve más de lo que hay arriba y menos suelo).
+  Suavizado exponencial con rapidez **14/s**: en un dash (1400 px/s) se queda unos 80 px por detrás
+  y lo alcanza en ~0,25 s. Va en tiempo real (no se frena en la cámara lenta).
+- **Limitada a los bordes del nivel**: nunca enseña lo que hay fuera. Si el nivel es más pequeño que
+  la vista, lo centra.
+- **Zonas de cámara fija**: rectángulos del nivel; con el jugador dentro, la vista se centra en un punto
+  fijo. Al entrar o salir de una (o acabar una cinemática) la rapidez baja a **4,5/s** y vuelve a 14
+  poco a poco (12/s por segundo): el cambio se ve como un paneo, sin saltos. **Supervivencia es una
+  zona fija** que ocupa toda la arena.
+- **Cinemáticas**: `lockTo(x, y)` fija la vista en un punto al instante, `moveTo(x, y, rapidez)` la lleva
+  suave (por defecto 3/s) y `release()` la devuelve a seguir o a su zona.
+- `World.isOnScreen` (lo usan las balas para desaparecer) mira la vista de la cámara con **200 px de
+  margen**: la bala de un tirador que dispara desde justo fuera de la vista sigue viva.
+- El HUD, los avisos y los menús se pintan sin cámara ni temblor.
+
+### Niveles (`juego.level`, `res/niveles/*.nivel`)
+Cada pantalla es un **fichero de texto** que se lee sin librerías (`level/LevelParser` → `level/Level`,
+solo datos). `World` monta el nivel y las reglas de su modo (`GameRules`: `SurvivalRules` con las
+rondas, `StoryRules` con lo de Historia). Para añadir una pantalla basta con su fichero y apuntarla
+con `siguiente` desde la anterior.
+
+**Formato**: una orden por línea; `#` empieza un comentario. Unidades en píxeles de pantalla, Y hacia
+abajo, (0, 0) arriba a la izquierda del nivel. Personajes y decorados se colocan por el **centro de los
+pies**.
+
+| Orden | Qué hace |
+|---|---|
+| `nombre <texto>` | Nombre para el HUD |
+| `tamano <ancho> <alto>` | Límites del nivel (la cámara no pasa de aquí) |
+| `siguiente <fichero>` / `siguiente fin` | Pantalla que viene después; `fin` = última hecha (fin de la demo) |
+| `lejano <tema>` | Fondo lejano (`res/escenarios/lejano_<tema>.png`) |
+| `jugador <x> <pies>` | Salida del jugador |
+| `solido <x> <y> <ancho> <alto> [material] [noagarre]` | Sólido. Material: `suelo`, `pared`, `plataforma`, `techo` o `invisible`; sin él, sale de la forma (≥ 120 de alto pared, ≤ 24 plataforma, si no suelo). `noagarre`: sus bordes no se agarran con el gancho |
+| `camara <x> <y> <ancho> <alto> <cx> <cy>` | Zona de cámara fija y centro de la vista |
+| `seccion <nombre>` | Empieza un tramo (los `_` se leen como espacios) |
+| `control <x> <y> <ancho> <alto>` | Punto de control del tramo: se guarda al entrar; se reaparece en el centro de su borde de abajo |
+| `sala <x> <y> <ancho> <alto>` | Habitación del tramo; los enemigos que siguen son de ella |
+| `enemigo ligero\|pesado\|ninja <x> <pies> [mira]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1) |
+| `ascensor <x> <y> <ancho> <alto>` | Ascensor que termina la pantalla; se abre al limpiar su tramo |
+| `fondo <desde x> <hasta x> <tema> [suelo]` | Fondo medio de ese tramo horizontal; se alinea con su suelo (por defecto, el de la salida) |
+| `decorado <tipo> <x> <pies>` | Decorado sin colisión (`res/escenarios/deco_<tipo>.png`) |
+
+Un error dice el fichero y la línea. La arena de Supervivencia es `supervivencia.nivel`: mismos sólidos
+de siempre, cámara fija y el techo invisible marcado `noagarre`.
+
+- **Agarre**: `World.isGrabbable(sólido)` dice si sus bordes se pueden agarrar (por defecto sí). Los
+  agarrables llevan neón en los bordes; los que no, acero apagado.
+- **Datos para la IA**: `World.level()` da límites, salas, tramos y enemigos; `World.getSolids()`, todo
+  lo sólido.
+
+### Enemigos sin activar (`Enemy.Awareness`)
+- En Historia los enemigos nacen **dormidos** (`DORMANT`): quietos, sin pensar ni atacar. Despiertan
+  (`ALERT`) cuando un jugador **entra en su sala**, o, si no tienen sala, cuando se le acerca a menos de
+  **560 px en horizontal y 320 en vertical** (algo menos de media pantalla). **Recibir un golpe** (o un
+  parry, o una onda) también los despierta. Si despierta uno de una sala, despierta toda la sala.
+- Despiertos ya no se vuelven a dormir. El sigilo podrá añadir estados intermedios al enum.
+- El **guardia ligero de Historia no se baja andando de su plataforma** (`keepToLedges`: se para en el
+  borde y, si no puede colocarse, dispara igual a los 1,2 s). Empujado o lanzado, sí cae.
+- En Supervivencia nacen despiertos, como siempre.
+
+### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
+- **Pantalla 1**: una planta de la torre corporativa, **9800 × 1500 px** (casi 8 pantallas de ancho),
+  sin boss. Tramos, cada uno con su **punto de control** al entrar:
+  1. **Plataformas** (x 40–3000): atrio con plataformas a 110–120 px de salto, una entreplanta y un
+     foso con paredes de 340 y 580 px para correr por ellas; 4 guardias ligeros en plataformas. Sube
+     del suelo (y 1400) a la planta de oficinas (y 820).
+  2. **Oficinas** (x 3000–6760): tres salas de 1200 × 560 separadas por tabiques con la puerta abajo
+     (140 px de hueco), cada una con **cámara fija**: ligero + pesado, ligero + pesado, pesado + dos
+     ligeros, separados entre sí (para el sigilo). Una plataforma por sala, a 120 px.
+  3. **Pasillo** (x 6760–8000): **un ninja solo**, con cámara fija para el duelo.
+  4. **Sala final** (x 8000–9760): se baja de un salto; plataformas a 130 y 260 px con 3 ligeros,
+     2 pesados y 2 ninjas en el suelo, y el **ascensor en el centro**. La pared de la izquierda (480 px)
+     sirve para volver a subir.
+- **Ascensor** (`world/Elevator`): cerrado con luz roja mientras quede algún enemigo de la sala final;
+  al limpiarla se abre (puertas que se separan en 0,6 s, luz verde que late, flecha que sube y baja) y
+  sale «ASCENSOR ACTIVO» en grande. Dentro, en el suelo y **pulsando arriba** (stick > 0,6), termina
+  la pantalla.
+- **Puntos de control**: se guarda el tramo más avanzado cuya área de control pisa un jugador vivo
+  («PUNTO DE CONTROL» sobre él). Al reintentar, se empieza allí con los enemigos de ese tramo y los
+  siguientes; los de tramos anteriores no vuelven. El HUD dice «Pantalla 1 · <tramo>».
+- Al terminar: si el nivel tiene `siguiente`, empieza esa pantalla; si no, el fin de la demo.
+
+### Escenarios (`world/Scenery`, `res/escenarios/`)
+Tres capas con parallax, pixel art generado por código (`.sim/escenarios/make.py`, numpy + Pillow; los
+PNG se commitean). 1 píxel de arte = 2 de pantalla.
+
+| Capa | Parallax | Qué es |
+|---|---|---|
+| Fondo lejano (`lejano_ciudad`) | 0,15 horizontal, 0,1 vertical | Ciudad de noche: tres franjas de rascacielos con ventanas cian/magenta/ámbar muy apagadas, neones, antenas, niebla violeta y **un eclipse** (disco negro con anillo de luz). Cinco vehículos aéreos (lucecitas con piloto de cola) la cruzan |
+| Fondo medio (`medio_<tema>`) | 0,5 | Interior de la torre: pilares cada 320 px, forjados y ventanales (transparentes: se ve la ciudad). Un tema por tramo: `atrio` (pasarela y hologramas), `oficinas` (mesas y mamparas), `servidores` (racks con LEDs, cables), `pasillo` (paneles, tuberías, puerta), `sala_final` (ventanal y hueco de ascensor magenta) y `arena` (Supervivencia: ventiladores). Se repite en los dos ejes y se alinea con el suelo de su tramo |
+| Juego | 1,0 | Sólidos con textura (chapa de suelo arriba y estructura dentro, paneles de pared, plataformas, techo) y bordes: **cian** arriba de lo que se pisa, **magenta** en las caras de las paredes, **acero apagado** si no se agarra. Decorado sin colisión: cajas, terminales, servidores, plantas, mesas, puertas, carteles de neón, máquinas expendedoras |
+
+- **Legibilidad**: brillo medio del lejano ~15/255, del medio ≤ 28 y de la capa de juego ~54: los
+  personajes (claros) siempre destacan. Solo la capa de juego lleva neón a tope.
+- **Rendimiento**: las imágenes se amplían ×2 una sola vez al cargarlas, a formato compatible con la
+  pantalla; cada fotograma solo copia lo visible (fondos recortados al tramo, sólidos y decorado
+  fuera de la vista se saltan). Unos **3,3 ms por fotograma** en la sala final, sin tarjeta gráfica.
+- **Propuesta, no hecho**: capa de primer plano (> 1,0) y lluvia; se dejaron fuera para no tapar la
+  acción ni meter ruido.
+
 Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
 
 ## Arte y sonido
-Estética **cyberpunk en pixel art** (decisión de Zia, 16/12). Salas, pendientes.
+Estética **cyberpunk en pixel art** (decisión de Zia, 16/12). Escenarios: ver «Escenarios».
 
 ### Sprites
 Los personajes son de momento **maniquíes blancos** sin detalles: sirven para tener hechas las
@@ -605,3 +713,7 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 17/12/2026 — Tanda ninja 2, punto 4: parry nuevo: ocurre cuando la katana, mientras corta, toca el arma peligrosa de un enemigo (porra, espada, también en el dash del espadachín) o una bala, en vez de por la ventana de 0,10 s al empezar el ataque. El arma de cada golpe sigue a su dibujo (`.arma` junto a la tira, `WeaponTrack`). Chispa y temblor pequeño al chocar; arma y cuerpo a la vez cuentan los dos.
 - 18/12/2026 — Controles reasignables: `input/Bindings` guarda la tecla y el botón actuales de cada acción (intercambio si se repiten) y `Action.getKey()`/`getButton()` leen de ahí; persistencia en `~/.local/share/juego/controles` (`core/BindingsStore`, formato `Properties`, se carga al arrancar; fichero ausente o corrupto cae a predeterminados). Pantalla nueva `ui/ControlsScreen` que abre Opciones → «Controles» (ya no en gris): una fila por acción (todas menos Salir) con glifo de teclado/ratón y de mando, la siguiente pulsación reasigna la tecla (teclado/ratón) o el botón (mando, gatillos incluidos), Esc/Start cancela la espera, la pulsación con la que se confirma no cuenta y hay fila «Restablecer predeterminados». Los cambios valen al instante y se guardan en el acto; estado nuevo `CONTROLS` en `Game`.
 - 18/12/2026 — Jugador: disparo con una grabación real de .357 Magnum (CC0, BigSoundBank); retroceso de 0,2 a 0,1 s; voltereta con salto ×1,25; combo más rápido (0,24 / 0,3 s, encadenado desde 0,18) con tajos cerrados y curvos; ataque corriendo (pirueta de dos tajos); deslizamiento desde el dash conservando velocidad, que ahora tumba a los enemigos y permite rebotar en ellos; gancho (`Hook`) a bordes y enemigos con patada y golpe fuerte; animaciones nuevas (`ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` y `derribado` de cada enemigo).
+- 18/12/2026 — Tanda nivel, fase 1: cámara (`Camera`) que sigue al jugador o al punto medio en coop con suavizado (14/s), limitada a los bordes del nivel, zonas de cámara fija con transición suave y API de cinemáticas; el temblor se suma a ella y el HUD no se mueve. Supervivencia es una pantalla de cámara fija. `isOnScreen` mira la vista de la cámara (200 px de margen).
+- 18/12/2026 — Tanda nivel, fase 2: los niveles salen de `World` a ficheros de texto en `res/niveles/` (`juego.level`), con sólidos, material, agarre, salida, zonas de cámara, tramos, salas, enemigos, ascensor, fondos y decorado; reglas de cada modo aparte (`SurvivalRules`, `StoryRules`); la arena de Supervivencia es un nivel más; `World.isGrabbable`; enemigos sin activar (`Enemy.Awareness`) que despiertan por sala, distancia o al recibir un golpe.
+- 18/12/2026 — Tanda nivel, fase 3: modo Historia en el menú y Pantalla 1 (atrio, tres oficinas de cámara fija, pasillo con un ninja y sala final), puntos de control con reintento, pantalla de fin propia de Historia, ascensor que se abre al limpiar la sala final y fin de la demo con el glifo de confirmar; coop en Historia con revivir cuando nadie persigue.
+- 18/12/2026 — Tanda nivel, fase 4: escenarios en tres capas con parallax (ciudad con el eclipse, interior de la torre por tramos, sólidos con textura y neón en los bordes agarrables) y decorado, generados en `.sim/escenarios/make.py`; la cámara mira 110 px por encima del jugador; plataformas ajustadas para subirse de un salto (el salto llega a 146 px).

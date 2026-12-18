@@ -1,0 +1,25 @@
+# Arena de Supervivencia: una sola pantalla de cámara fija.
+# Formato: docs/DISENO.md, «Formato de los niveles».
+nombre Supervivencia
+tamano 1280 720
+lejano ciudad
+siguiente fin
+jugador 138 660
+
+solido 0 660 1280 60 suelo
+# Paredes dentro de la pantalla, de arriba hasta el suelo: se ven y se pueden agarrar.
+solido 0 0 40 660 pared
+solido 1240 0 40 660 pared
+# Techo invisible (fuera de la vista) para que nada salga por arriba.
+solido 0 -40 1280 40 invisible noagarre
+solido 180 490 220 20 plataforma
+solido 880 490 220 20 plataforma
+solido 530 330 220 20 plataforma
+
+camara 0 0 1280 720 640 360
+fondo 0 1280 arena
+
+# Decorado sin colisión (tipo, x, pies): lejos de donde sale el jugador.
+decorado maquina 1200 660
+decorado cajas 1110 660
+decorado cartel 640 250

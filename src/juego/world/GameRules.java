@@ -1,0 +1,44 @@
+package juego.world;
+
+import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
+
+/**
+ * Lo que cambia de un modo de juego a otro dentro de la partida: qué
+ * enemigos salen y cuándo, cuándo revive un abatido, qué dice el HUD y cuándo
+ * se acaba la pantalla. {@link World} hace lo común (mover, combatir,
+ * dibujar) y le pregunta a estas reglas lo demás.
+ */
+interface GameRules {
+
+    /** Al crear el mundo, con el jugador 1 ya dentro: pone los primeros enemigos. */
+    void start(World world);
+
+    /** Cada paso, después del combate y de quitar a los muertos. */
+    void update(World world, double dt);
+
+    /** Dónde aparece el jugador {@code index} (0 o 1) al entrar; pies. */
+    Point2D.Double spawnPoint(World world, int index);
+
+    /** Texto del HUD arriba a la derecha («Ronda 3», el nombre de la zona...). */
+    String hudText();
+
+    /** Lo que estas reglas pintan en el mundo (el ascensor), ya con la cámara aplicada. */
+    default void renderScene(Graphics2D g, double clock) {
+    }
+
+    /** Ronda alcanzada; 0 en los modos sin rondas. */
+    default int round() {
+        return 0;
+    }
+
+    /** ¿Se ha terminado la pantalla (no por morir)? */
+    default boolean isComplete() {
+        return false;
+    }
+
+    /** Tramo del último punto de control alcanzado: desde ahí se reintenta. */
+    default int checkpoint() {
+        return 0;
+    }
+}
