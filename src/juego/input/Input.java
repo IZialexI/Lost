@@ -102,6 +102,14 @@ public class Input implements PlayerInput {
     }
 
     /**
+     * ¿Se ha pulsado algún botón o gatillo de algún mando en este paso?
+     * Lo usa la pantalla de controles para reasignar botones del mando.
+     */
+    public Button justPressedButton() {
+        return gamepads.anyButtonJustPressed();
+    }
+
+    /**
      * La entrada del jugador 2, ligada al segundo mando conectado. Se crea
      * una sola vez: si ese mando se desconecta, la entrada queda muda en vez
      * de reventar (ver {@link GamepadInput#onDisconnected}).

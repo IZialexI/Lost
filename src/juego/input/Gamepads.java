@@ -87,6 +87,22 @@ final class Gamepads {
     }
 
     /**
+     * ¿Se ha pulsado algún botón o gatillo en algún mando en este paso?
+     * Lo usa la pantalla de controles para saber qué botón nuevo se ha
+     * pulsado; si hay varios, da el primero que se haya pulsado.
+     */
+    Button anyButtonJustPressed() {
+        for (Gamepad gamepad : connected.values()) {
+            for (Button button : Button.values()) {
+                if (gamepad.wasPressed(button)) {
+                    return button;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Atiende las conexiones y desconexiones y lee el estado de cada mando.
      *
      * @return el tipo del mando que se ha usado en este paso,

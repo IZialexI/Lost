@@ -83,6 +83,20 @@ public class Keyboard extends KeyAdapter {
         return false;
     }
 
+    /**
+     * ¿Se ha pulsado alguna tecla (o botón del ratón) en este paso?
+     * Devuelve su código o -1. Lo usa la pantalla de controles para saber
+     * qué tecla nueva se ha pulsado.
+     */
+    public synchronized int anyPressedCode() {
+        for (int keyCode = 0; keyCode < KEY_COUNT; keyCode++) {
+            if (wasPressed(keyCode)) {
+                return keyCode;
+            }
+        }
+        return -1;
+    }
+
     private void setKey(KeyEvent e, boolean pressed) {
         // Una tecla rara puede tener el código de un botón del ratón: no cuenta.
         if (e.getKeyCode() < MOUSE_BASE) {

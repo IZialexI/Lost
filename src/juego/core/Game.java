@@ -9,6 +9,7 @@ import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Input;
 import juego.input.Keyboard;
+import juego.ui.ControlsScreen;
 import juego.ui.GameOverScreen;
 import juego.ui.InputTestScreen;
 import juego.ui.MenuScreen;
@@ -53,7 +54,7 @@ public final class Game implements Runnable {
      * Estados de la sesión completa: el juego empieza en el menú. Cada pantalla
      * es una clase de {@code juego.ui}; aquí solo se decide a cuál se pasa.
      */
-    private enum State { MENU, OPTIONS, INPUT_TEST, PLAYING, PAUSED, GAMEOVER }
+    private enum State { MENU, OPTIONS, CONTROLS, INPUT_TEST, PLAYING, PAUSED, GAMEOVER }
 
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
@@ -74,6 +75,7 @@ public final class Game implements Runnable {
     /** Pantallas que se crean al abrirlas, para que empiecen sin selección ni cuentas a medias. */
     private PauseScreen pause;
     private OptionsScreen options;
+    private ControlsScreen controls;
     private InputTestScreen inputTest;
     /** Desde dónde se abrieron las opciones (menú o pausa): a donde se vuelve con «Volver». */
     private State optionsReturn = State.MENU;
@@ -147,6 +149,7 @@ public final class Game implements Runnable {
         switch (state) {
             case MENU -> updateMenu();
             case OPTIONS -> updateOptions();
+            case CONTROLS -> updateControls();
             case INPUT_TEST -> updateInputTest();
             case PLAYING -> updatePlaying();
             case PAUSED -> updatePaused();
@@ -179,10 +182,22 @@ public final class Game implements Runnable {
                 inputTest = new InputTestScreen(WIDTH, HEIGHT);
                 state = State.INPUT_TEST;
             }
+            case CONTROLS -> {
+                // Cada cambio se guarda en el acto: si se sale de la pantalla,
+                // la configuración no se puede perder.
+                controls = new ControlsScreen(WIDTH, HEIGHT, mixer, bindings::save);
+                state = State.CONTROLS;
+            }
             case FULLSCREEN -> window.toggleFullscreen();
             case BACK -> state = optionsReturn;
             case NONE -> {
             }
+        }
+    }
+
+    private void updateControls() {
+        if (controls.update(input, keyboard, SECONDS_PER_UPDATE) == ControlsScreen.Result.BACK) {
+            state = State.OPTIONS;
         }
     }
 
@@ -277,6 +292,7 @@ public final class Game implements Runnable {
         switch (state) {
             case MENU -> menu.render(g, device);
             case OPTIONS -> options.render(g, device, window.isFullscreen());
+            case CONTROLS -> controls.render(g, device);
             case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());
             case PLAYING -> world.render(g, device);
             case PAUSED -> {
