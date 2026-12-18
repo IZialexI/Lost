@@ -976,6 +976,7 @@ public final class World {
             shockwaveAt = clock;
             lastShockwave = wave;
             screenShake.shake(SHAKE_SHOCKWAVE, SHAKE_SHOCKWAVE_TIME);
+            sounds.play(Sound.SHOCKWAVE);
             effects.dust(shockwaveX, shockwaveY, 1, 7);
             effects.dust(shockwaveX, shockwaveY, -1, 7);
 

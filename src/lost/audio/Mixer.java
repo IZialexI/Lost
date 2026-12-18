@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
@@ -63,6 +64,16 @@ public final class Mixer implements SoundPlayer {
      */
     private static final long MIN_REPEAT = SAMPLE_RATE * 30 / 1000;
 
+    /** Segundos que tarda en irse una pista antes de que empiece otra, y en bajar o subir en la pausa. */
+    private static final double MUSIC_FADE_TIME = 0.6;
+    private static final double MUSIC_FADE_STEP = 1 / (MUSIC_FADE_TIME * SAMPLE_RATE);
+    /** La música con el volumen al máximo: por debajo de los efectos. */
+    private static final double MUSIC_GAIN = 0.9;
+    /** En pausa la música sigue, pero de fondo. */
+    private static final double DUCKED = 0.35;
+    /** Un efecto cortado se apaga en esto (20 ms): de golpe, chasquearía. */
+    private static final double STOP_STEP = 1 / (0.02 * SAMPLE_RATE);
+
     /** Un efecto que está sonando. */
     private static final class Voice {
         final Sound sound;
@@ -70,6 +81,9 @@ public final class Mixer implements SoundPlayer {
         final double pitch;
         /** Por dónde va. Con decimales, porque casi nunca avanza de uno en uno. */
         double position;
+        /** Cortado: se está apagando, y por dónde va (de 1 a 0). */
+        boolean stopping;
+        double level = 1;
 
         Voice(Sound sound, float[] samples, double pitch) {
             this.sound = sound;
@@ -82,6 +96,10 @@ public final class Mixer implements SoundPlayer {
 
     // Lo único que tocan los dos hilos: el del juego escribe y el del sonido lee.
     private final Queue<Sound> requests = new ConcurrentLinkedQueue<>();
+    private final Queue<Sound> stopRequests = new ConcurrentLinkedQueue<>();
+    /** La pista que tiene que sonar, o {@code null} si ninguna. */
+    private volatile MusicTrack wantedMusic;
+    private volatile boolean musicDucked;
     private volatile double targetSpeed = 1;
     private volatile boolean cutRequested;
     private volatile boolean running;
@@ -94,6 +112,9 @@ public final class Mixer implements SoundPlayer {
     private double speed = 1;
     private double muffled;
     private double muffledTwice;
+    private MusicTrack music;
+    /** Volumen de la pista en curso, de 0 a 1: baja para cambiarla y, a medias, en la pausa. */
+    private double musicLevel;
     private final double[] speeds = new double[BLOCK];
     private final float[] world = new float[BLOCK];
 
@@ -134,6 +155,30 @@ public final class Mixer implements SoundPlayer {
         }
     }
 
+    @Override
+    public void stop(Sound sound) {
+        if (running) {
+            stopRequests.add(sound);
+        }
+    }
+
+    /**
+     * Pone en bucle esa pista de {@code res/musica/} (o ninguna, con
+     * {@code null}): la que sonaba se desvanece y empieza la nueva. Se puede
+     * pedir en cada paso: si ya es la que suena, no hace nada.
+     */
+    public void playMusic(String name) {
+        MusicTrack wanted = wantedMusic;
+        if (!Objects.equals(name, wanted == null ? null : wanted.name())) {
+            wantedMusic = name == null ? null : MusicTrack.load(name);
+        }
+    }
+
+    /** Deja la música de fondo (en la pausa) o la devuelve a su volumen. */
+    public void duckMusic(boolean ducked) {
+        musicDucked = ducked;
+    }
+
     /** Velocidad a la que debe ir el sonido: 1 es la normal y 0, parado. Se llega deslizándose. */
     public void setSpeed(double speed) {
         targetSpeed = speed;
@@ -157,6 +202,9 @@ public final class Mixer implements SoundPlayer {
             for (Sound sound = requests.poll(); sound != null; sound = requests.poll()) {
                 begin(sound);
             }
+            for (Sound sound = stopRequests.poll(); sound != null; sound = stopRequests.poll()) {
+                end(sound);
+            }
             mix(block);
             encode(block, bytes);
             line.write(bytes, 0, bytes.length); // Espera a que haya sitio: es lo que marca el ritmo.
@@ -177,6 +225,13 @@ public final class Mixer implements SoundPlayer {
         voices.add(new Voice(sound, variants[random.nextInt(variants.length)], pitch));
     }
 
+    /** Apaga lo que esté sonando de ese efecto. */
+    void end(Sound sound) {
+        for (Voice voice : voices) {
+            voice.stopping |= voice.sound == sound;
+        }
+    }
+
     /** Rellena un bloque con la suma de todo lo que suena. */
     void mix(float[] block) {
         if (cutRequested) {
@@ -193,7 +248,9 @@ public final class Mixer implements SoundPlayer {
         // Lo que se frena va aparte, para poder apagarlo sin tocar lo demás.
         Arrays.fill(world, 0);
         Arrays.fill(block, 0);
-        voices.removeIf(voice -> !advance(voice, voice.sound.slowable ? world : block));
+        double effects = AudioOptions.gain(AudioOptions.effects());
+        voices.removeIf(voice -> !advance(voice, voice.sound.slowable ? world : block, effects));
+        advanceMusic(); // Va con el mundo: en cámara lenta también se frena y se apaga.
 
         for (int i = 0; i < BLOCK; i++) {
             // Filtro sencillo: cada muestra se acerca poco a poco a la nueva, así
@@ -212,9 +269,10 @@ public final class Mixer implements SoundPlayer {
     /**
      * Suma a {@code output} el siguiente bloque de un efecto.
      *
+     * @param gain volumen de los efectos.
      * @return si le queda algo por sonar.
      */
-    private boolean advance(Voice voice, float[] output) {
+    private boolean advance(Voice voice, float[] output, double gain) {
         float[] samples = voice.samples;
         for (int i = 0; i < BLOCK; i++) {
             int index = (int) voice.position;
@@ -224,10 +282,34 @@ public final class Mixer implements SoundPlayer {
             // Entre dos muestras se toma el punto intermedio que toque.
             double between = voice.position - index;
             double sample = samples[index] + (samples[index + 1] - samples[index]) * between;
-            output[i] += (float) (sample * voice.sound.volume);
+            output[i] += (float) (sample * voice.sound.volume * voice.level * gain);
+            if (voice.stopping) {
+                voice.level -= STOP_STEP;
+                if (voice.level <= 0) {
+                    return false;
+                }
+            }
             voice.position += voice.sound.slowable ? voice.pitch * speeds[i] : voice.pitch;
         }
         return true;
+    }
+
+    /** Suma el siguiente bloque de música y hace los cambios de pista: fuera la vieja, y entonces entra la nueva. */
+    private void advanceMusic() {
+        MusicTrack wanted = wantedMusic;
+        if (music != wanted && musicLevel <= 0) {
+            music = wanted;
+        }
+        if (music == null) {
+            return;
+        }
+        double target = music != wanted ? 0 : musicDucked ? DUCKED : 1;
+        double gain = MUSIC_GAIN * AudioOptions.gain(AudioOptions.music());
+        for (int i = 0; i < BLOCK; i++) {
+            musicLevel = musicLevel < target ? Math.min(target, musicLevel + MUSIC_FADE_STEP)
+                    : Math.max(target, musicLevel - MUSIC_FADE_STEP);
+            world[i] += (float) (music.next(speeds[i]) * musicLevel * gain);
+        }
     }
 
     /** Pasa el bloque a bytes: enteros de 16 bits, el menos significativo primero, igual en los dos altavoces. */

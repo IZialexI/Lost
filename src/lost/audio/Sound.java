@@ -22,6 +22,18 @@ public enum Sound {
     SWING("aire", 3, 0.4, true),
     /** Pistola: estallido seco con cuerpo y cola corta. Más fuerte que el resto: es el aviso de peligro. */
     SHOT("disparo", 3, 0.85, true),
+    /** La onda expansiva golpea el suelo. */
+    SHOCKWAVE("onda", 1, 0.9, true),
+    /** Carga del especial: sube durante 1 s, lo que tarda en llenarse. Se corta al soltarlo. */
+    CHARGE("carga", 1, 0.7, true),
+    /** Curación: 1 s canalizando y dos notas al hacer efecto. Se corta si un golpe la interrumpe. */
+    HEAL("cura", 1, 0.8, true),
+    /** El gancho: disparo, cable y enganche. */
+    HOOK("gancho", 1, 0.6, true),
+    /** Timbre y puertas del ascensor. */
+    ELEVATOR("ascensor", 1, 0.7, true),
+    /** Un enemigo ha visto a alguien: es el aviso del sigilo, a la vez que su «!». */
+    ALERT("alerta", 1, 0.7, true),
     /** El tiempo se frena y vuelve a la normalidad: estos dos marcan el cambio, así que no se frenan. */
     TIME_SLOWS("lento", 1, 0.8, false),
     TIME_RESUMES("normal", 1, 0.8, false);

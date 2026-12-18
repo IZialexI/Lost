@@ -32,12 +32,13 @@ import java.util.List;
  * @param ambients oscuridad ambiente por tramo horizontal (vacío: el nivel no se oscurece).
  * @param lights   fuentes de luz fijas.
  * @param exit     salida que lanza la cinemática final, o {@code null}.
+ * @param music    pista de {@code res/musica/} que suena en la pantalla, o {@code null}.
  * @param rains    tramos horizontales a la intemperie, donde llueve.
  */
 public record Level(String name, String subtitle, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
         List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
-        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains) {
+        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music) {
 
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }

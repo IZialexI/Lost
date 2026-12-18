@@ -269,6 +269,7 @@ abstract class Enemy extends Entity {
         if (awareness == Awareness.DORMANT) {
             awareness = Awareness.NOTICING;
             noticeTime = 0;
+            sounds.play(Sound.ALERT);
         }
     }
 

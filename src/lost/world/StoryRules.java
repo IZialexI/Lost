@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import lost.audio.Sound;
 import lost.input.PlayerInput;
 import lost.level.Level;
 
@@ -235,6 +236,7 @@ final class StoryRules implements GameRules {
         elevator.update(dt);
         if (!elevator.isOpen() && isSectionClear(world, level.elevator().section())) {
             elevator.open();
+            world.sounds().play(Sound.ELEVATOR);
             world.announce("ASCENSOR ACTIVO");
         }
         if (!elevator.isOpen()) {

@@ -15,6 +15,7 @@ nombre Pantalla 3
 subtitulo Plantas ejecutivas y azotea
 tamano 11400 2100
 lejano cima
+musica pantalla3
 jugador 130 2000
 
 # --- Bordes del nivel ---

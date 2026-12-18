@@ -30,6 +30,7 @@ public final class LevelParser {
     private double height;
     private String next;
     private String far = "ciudad";
+    private String music;
     private Point2D.Double start;
     private final List<Level.Block> blocks = new ArrayList<>();
     private final List<Level.CameraZone> cameras = new ArrayList<>();
@@ -98,6 +99,7 @@ public final class LevelParser {
             }
             case "siguiente" -> next = words[1].equals("fin") ? null : words[1];
             case "lejano" -> far = words[1];
+            case "musica", "música" -> music = words[1];
             case "jugador" -> start = new Point2D.Double(number(words, 1), number(words, 2));
             case "solido", "sólido" -> blocks.add(block(words));
             case "camara", "cámara" -> cameras.add(new Level.CameraZone(rect(words, 1),
@@ -259,6 +261,6 @@ public final class LevelParser {
         backdrops.replaceAll(b -> Double.isNaN(b.floorY()) ? new Level.Backdrop(b.fromX(), b.toX(), b.theme(), start.y) : b);
         return new Level(name, subtitle, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
-                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains));
+                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains), music);
     }
 }

@@ -692,6 +692,9 @@ final class Player extends Entity {
         // (la barra ya se gastó al empezar y no vuelve).
         health -= damage;
         sounds.play(Sound.HIT);
+        if (state == State.HEAL) {
+            sounds.stop(Sound.HEAL);
+        }
         invulnerability = HURT_INVULNERABILITY;
         kickWindow = 0; // Y la ocasión de rematar una patada.
         comboStep = 0; // El golpe recibido rompe el combo.
@@ -1343,7 +1346,7 @@ final class Player extends Entity {
         jumpBuffer = 0;
         coyoteTimer = 0;
         wallCoyoteTimer = 0;
-        sounds.play(Sound.SWING); // El cable cortando el aire: no hay un sonido propio.
+        sounds.play(Sound.HOOK);
         setState(State.HOOK);
         return true;
     }
@@ -1567,6 +1570,7 @@ final class Player extends Entity {
         healAmount = HEAL_AT_FULL_POWER * power / MAX_POWER;
         power = 0;
         healCooldown = HEAL_COOLDOWN;
+        sounds.play(Sound.HEAL);
         setState(State.HEAL);
     }
 
@@ -1659,6 +1663,7 @@ final class Player extends Entity {
         if (!onGround) {
             vy = 0; // En el aire, la carga empieza a flotar ya.
         }
+        sounds.play(Sound.CHARGE);
         setState(State.CHARGE);
     }
 
@@ -1779,6 +1784,9 @@ final class Player extends Entity {
             backpedal = 0;
             backflip = 0;
             turnPose = 0;
+        }
+        if (state == State.CHARGE && next != State.CHARGE) {
+            sounds.stop(Sound.CHARGE); // Soltada, cancelada o interrumpida: deja de subir.
         }
         state = next;
         stateTime = 0;

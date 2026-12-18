@@ -9,4 +9,8 @@ package lost.audio;
 public interface SoundPlayer {
 
     void play(Sound sound);
+
+    /** Corta ese efecto si está sonando: para los que acompañan a algo que se puede interrumpir (cargar, curarse). */
+    default void stop(Sound sound) {
+    }
 }
