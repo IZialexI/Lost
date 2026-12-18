@@ -1,11 +1,11 @@
-# JUEGO
+# Lost
 
-> Nombre provisional. Se renombrará (repo y documento de Outline) cuando se decida el nombre definitivo.
+> El nombre es el de la historia de la que viene el personaje.
 
 Juego 2D en Java hecho a mano con Java2D/Swing, sin motores ni librerías externas.
 
 - **Objetivo:** demo jugable el **20/12/2026**; versión terminada antes de fin de año.
-- **Documento de diseño (resumen):** Outline → colección *Proyectos* → «JUEGO».
+- **Documento de diseño (resumen):** Outline → colección *Proyectos* → «Lost».
 - **Detalle técnico:** [`docs/DISENO.md`](docs/DISENO.md).
 
 ## Ejecutar
@@ -31,12 +31,13 @@ En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 | Agacharse | Mantener Ctrl | Mantener B / ○ |
 | Dash especial (mantener para cargar) | Pulsar la rueda | RB / R1 |
 | Curar | F | LB / L1 |
-| Lanzar (tras esquiva perfecta) | E | Y / △ |
+| Gancho | E | LT / L2 |
+| Lanzar (tras esquiva perfecta) | Q | Y / △ |
 | Pausa / volver | Esc | Menu / Options |
 
 ## Estructura
 ```
-src/juego/
+src/lost/
 ├── Main.java            Punto de entrada
 ├── core/
 │   ├── Game.java        Bucle principal (lógica a paso fijo + dibujo)

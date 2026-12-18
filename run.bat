@@ -4,6 +4,6 @@ rem En Linux, run.sh hace lo mismo. Para los mandos hace falta SDL3.dll en el PA
 cd /d "%~dp0"
 if exist out rmdir /s /q out
 rem Con -sourcepath basta nombrar Main: javac encuentra el resto de clases.
-javac -d out -sourcepath src src\juego\Main.java || exit /b 1
+javac -d out -sourcepath src src\lost\Main.java || exit /b 1
 rem res: los sonidos y los dibujos, que el juego lee como recursos. En Windows se separa con ;
-java --enable-native-access=ALL-UNNAMED -cp out;res juego.Main
+java --enable-native-access=ALL-UNNAMED -cp out;res lost.Main

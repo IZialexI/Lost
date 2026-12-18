@@ -18,4 +18,4 @@ $JDK javac -d out $(find src -name '*.java')
 # --enable-native-access: permiso para llamar a SDL3 (código nativo).
 # -Dsun.java2d.opengl=true: pipeline OpenGL en vez del blit de software XRender
 # (en XWayland el escalado por software se comía la CPU y clava el rendimiento).
-$JDK java --enable-native-access=ALL-UNNAMED -Dsun.java2d.opengl=true -cp out:res juego.Main
+$JDK java --enable-native-access=ALL-UNNAMED -Dsun.java2d.opengl=true -cp out:res lost.Main

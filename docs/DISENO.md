@@ -1,6 +1,6 @@
-# Diseño de JUEGO
+# Diseño de Lost
 
-Documento de diseño detallado. El resumen vive en Outline (Proyectos → JUEGO).
+Documento de diseño detallado. El resumen vive en Outline (Proyectos → Lost).
 
 ## Concepto
 _Pendiente._
@@ -274,7 +274,7 @@ no la tienen) y se puede contraatacar al enemigo que atacó, si está a menos de
 
 ### Menús, pausa y máquina de estados
 `core/Game` es una máquina de estados: `MENU → OPTIONS → INPUT_TEST`, `PLAYING ⇄
-PAUSED` y `GAMEOVER`. Cada pantalla es una clase de `juego.ui` con una sola
+PAUSED` y `GAMEOVER`. Cada pantalla es una clase de `lost.ui` con una sola
 responsabilidad (`MenuScreen`, `OptionsScreen`, `InputTestScreen`,
 `PauseScreen`, `GameOverScreen`); `Game` solo decide a cuál se pasa. Por debajo
 comparten `MenuList` (opciones, navegación y opciones deshabilitadas),
@@ -299,7 +299,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   fotograma siguiente). Última fila, «Restablecer predeterminados».
   Los cambios valen al instante (todo lee `Action.getKey()` /
   `getButton()`, que ahora pasan por `Bindings`) y se guardan al momento en
-  `~/.local/share/juego/controles` con `core/BindingsStore` (formato
+  `~/.local/share/lost/controles` con `core/BindingsStore` (formato
   `Properties`, una línea por acción; ruta inyectable como el récord): se
   carga al arrancar y un fichero que falte o esté corrupto cae a los
   predeterminados sin fallar. El stick y las flechas del menú siguen
@@ -335,7 +335,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   un tope de 8 por oleada.
 - Oleada caída → pasada corta de 1,5 s → siguiente ronda. El HUD muestra
   «Ronda N».
-- **Récord persistente**: entero en `~/.local/share/juego/record`
+- **Récord persistente**: entero en `~/.local/share/lost/record`
   (`core/RecordStore`, con la ruta inyectable para poder probarlo en un
   directorio temporal). Se carga al arrancar, se actualiza al morir si la
   ronda alcanzada supera el récord y se muestra en el menú y en la
@@ -540,13 +540,13 @@ números son *propuestas*.
   margen**: la bala de un guardia ligero que dispara desde justo fuera de la vista sigue viva.
 - El HUD, los avisos y los menús se pintan sin cámara ni temblor.
 
-### Niveles (`juego.level`, `res/niveles/*.nivel`)
+### Niveles (`lost.level`, `res/niveles/*.nivel`)
 Cada pantalla es un **fichero de texto** que se lee sin librerías (`level/LevelParser` → `level/Level`,
 solo datos). `World` monta el nivel y las reglas de su modo (`GameRules`: `SurvivalRules` con las
 rondas, `StoryRules` con lo de Historia). Para añadir una pantalla basta con su fichero y apuntarla
 con `siguiente` desde la anterior.
 
-**Probar una pantalla suelta**: `JUEGO_PANTALLA=<fichero sin extensión> ./run.sh` (p. ej. `pantalla3`) hace que
+**Probar una pantalla suelta**: `LOST_PANTALLA=<fichero sin extensión> ./run.sh` (p. ej. `pantalla3`) hace que
 «Historia» empiece en ella. Sin la variable (o si el nombre no existe, con un aviso en la consola), empieza en
 la Pantalla 1.
 
@@ -722,7 +722,7 @@ eclipse → fundido y «FIN DE LA DEMO». Sin diálogos.
   ese tramo; se abrirá al caer y la cinemática no cambia.
 - **Dibujos**: `cine_transporte…` (cerrado, abierto, inclinado y dos tamaños de lejos) y `cine_llaves…`, en
   `make.py` (`images_cine`). Los personajes usan las animaciones que ya había.
-- Se probó fuera de la ventana: las capturas las hace `.sim/juego/world/CapturasP3.java` en `/tmp/pantalla3-*.png`.
+- Se probó fuera de la ventana: las capturas las hace `.sim/lost/world/CapturasP3.java` en `/tmp/pantalla3-*.png`.
 
 ### Escenarios (`world/Scenery`, `res/escenarios/`)
 Tres capas con parallax, pixel art generado por código (`.sim/escenarios/make.py`, numpy + Pillow; los
@@ -762,7 +762,7 @@ desplaza. Se pintan en dos pasadas: *suelo* (manchas, polvo y sangre, que la luz
   (`HEAVY`) y ×2,6 al matar (`FATAL`); sale en la dirección del golpe. Caen (gravedad 1500) y al tocar un
   suelo dejan una **mancha** que dura 9 s y se desvanece los últimos 3. Los jugadores heridos sangran
   igual. Contra la guardia (estamina) salen **chispas**; el parry ya tiene las suyas.
-- **Opciones → «Sangre: Sí/No»** (`GameOptions.blood()`, guardada en `~/.local/share/juego/opciones` por
+- **Opciones → «Sangre: Sí/No»** (`GameOptions.blood()`, guardada en `~/.local/share/lost/opciones` por
   `core/OptionsStore`). Con «No» la sangre se sustituye por chispas.
 
 **Iluminación** (`Lighting`): capa **encima del mundo y debajo de lo emisivo y el HUD**. Es un lienzo a un
@@ -929,7 +929,7 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - La cámara lenta de la esquiva perfecta se hace pasando a enemigos y balas un
   paso más corto; el jugador sigue a velocidad normal.
 
-### Animaciones (`juego.sprite`)
+### Animaciones (`lost.sprite`)
 - `Animation` guarda los fotogramas y **no lleva la cuenta** de por dónde va: quien la usa dice en
   qué momento está. Andar y correr avanzan con el **camino recorrido**, no con el tiempo, para que
   los pies vayan al ritmo del suelo (y de espaldas salga al revés); las acciones se reparten en lo
@@ -939,7 +939,7 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - Qué dibujo toca lo decide cada personaje en `currentFrame()`; las del jugador están en
   `world/PlayerAnimations`.
 
-### Sonido (`juego.audio`)
+### Sonido (`lost.audio`)
 - **Mezclador a mano** (`Mixer`) sobre `javax.sound.sampled`, en su propio hilo y en
   bloques de 10 ms (unos 40 ms de búfer). No se usan los `Clip` de Java porque no
   permiten cambiar la velocidad, que es lo que necesita la cámara lenta.
@@ -969,7 +969,7 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 15/12/2026 — Estamina como escudo (25 % del daño a la vida), resistencia por enemigo, caída rápida, onda expansiva, barra de poder (ataque fuerte cargable y cura), deslizamiento con dash abajo en diagonal, dash en el sitio y más rápido, ataques en cualquier dirección, andar/correr.
 - 15/12/2026 — Dash especial (cargar y soltar: atraviesa hiriente, devuelve balas, onda SPECIAL más ancha y fuerte, deslizamiento dañino, flota al cargar), curación canalizada de 1 s que se interrumpe y pierde la barra, cooldowns con iconos bajo la barra de poder (onda 5 s, cura 8 s), cámara lenta 0,5 s solo en esquiva perfecta, empuje ×2 tras esquiva perfecta, empujones escalados por tamaño, impulsillo en el ataque normal, poder más difícil de conseguir (+6/+14/+18).
 - 15/12/2026 — Balas más rápidas (560 → 850 px/s), dash encadenable tras esquiva perfecta (cooldown a 0), ráfaga de 3 balas del tirador, combo de 3 porrazos del bruto (parry lo corta) y combo de 3 golpes del jugador (×1,25 y ×1,5).
-- 15/12/2026 — Tanda demo: capa de entrada por jugador (`PlayerInput`; `Input` para el jugador 1, `GamepadInput` para el 2), máquina de estados con menú de entrada y pantalla de fin, supervivencia por rondas (tope de 8) con récord persistente en `~/.local/share/juego/record` (`RecordStore`), coop drop-in (jugador 2 naranja; enemigos ×1,5 como estado `buffed`, retroactivo; apuntan al jugador vivo más cercano; fin solo con todos muertos) y parry encadenable.
+- 15/12/2026 — Tanda demo: capa de entrada por jugador (`PlayerInput`; `Input` para el jugador 1, `GamepadInput` para el 2), máquina de estados con menú de entrada y pantalla de fin, supervivencia por rondas (tope de 8) con récord persistente en `~/.local/share/lost/record` (`RecordStore`), coop drop-in (jugador 2 naranja; enemigos ×1,5 como estado `buffed`, retroactivo; apuntan al jugador vivo más cercano; fin solo con todos muertos) y parry encadenable.
 - 15/12/2026 — Correr ahora es **mantener el botón de dash** (fuera la acción RUN, el toque de Mayús/L3); canceles: atacar o el especial cortan el dash y el dash especial al instante (el ataque sale con su combo; la especial pasa a carga si hay barra, si no el dash termina) y **saltar cancela el deslizamiento y el dash en tierra** conservando `vx` sin recorte (el dash en el aire no se cancela).
 - 16/12/2026 — Caída rápida con margen de 0,20 s (`FAST_FALL_DELAY`): el contador solo corre en el aire con abajo pulsado y se reinicia al soltar o tocar suelo; arregla el salto desde el deslizamiento, que se clavaba al suelo por seguir con abajo pulsado.
 - 16/12/2026 — Fase A (tanda 6): salto desde el deslizamiento con impulso (`SLIDE_JUMP_SPEED` 1000) e inercia en el aire (`AIR_DRAG` 700); paredes visibles dentro de la pantalla y techo invisible; estado `WALL` (pegarse, correr por la pared, recarga del dash, salto de pared en tres direcciones con margen de 0,1 s, ataques y dash espejados hacia fuera, dash que se pega al chocar); el tirador reposiciona si está contra la pared.
@@ -978,7 +978,7 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 16/12/2026 — Fase C (tanda 6): pausa (Esc / Start congelan la partida y abren Continuar · Opciones · Menú principal; ya no se sale de la partida), menú principal completo (Historia · Supervivencia · Entrenamiento · Opciones · Salir, con las no implementadas en gris «Próximamente»), submenú de opciones (Prueba de entrada · Controles · Vídeo · Sonido · Volver) y pantalla de prueba de entrada (acciones iluminadas por dispositivo, stick de cada mando, salir manteniendo Salir 1 s). Nuevos estados `OPTIONS`, `INPUT_TEST` y `PAUSED` en `Game`, con `MenuList` y `MenuPainter` compartidos por todas las pantallas.
 - 16/12/2026 — Revisión de la tanda 6: el espadachín ya no hace parry a un golpe que le acaba de dar; en coop el mando 2 ya no mueve también al jugador 1 (`FirstPlayerInput`); en los menús las opciones disponibles se distinguen de las de «Próximamente»; el HUD dice «Pausa» y la ayuda de la pausa no se pisa con él.
 - 16/12/2026 — Tamaños de enemigo (`Enemy.Size`: tirador pequeño, espadachín mediano, bruto grande) que deciden el efecto del último golpe del combo (`takeFinisher`, sustituye al empuje ×3 para todos); el bruto pasa a un combo de 2 porrazos con más pausa (aviso de 0,7 s) y el último hace 3 de daño y empuja al jugador ×2,5.
-- 16/12/2026 — Sonido: mezclador propio (`juego.audio`), golpes, parrys, dashes, disparos y menús, y cámara lenta que frena y apaga el sonido. Decidida la estética cyberpunk.
+- 16/12/2026 — Sonido: mezclador propio (`lost.audio`), golpes, parrys, dashes, disparos y menús, y cámara lenta que frena y apaga el sonido. Decidida la estética cyberpunk.
 - 16/12/2026 — Sonido propio para la muerte de un enemigo (`KILL`) y caída del jugador: el tiempo y el sonido se frenan hasta pararse en 0,75 s antes de la pantalla de fin, que decide cada modo de juego.
 - 16/12/2026 — Coop: al caer un jugador, el tiempo se frena 0,5 s con el aviso «Jugador n abatido», y revive al empezar la ronda siguiente. El cuerpo de un abatido ya no para las balas que van al otro jugador.
 - 16/12/2026 — Controles: ratón (atacar, especial y curar), dash en `Mayús`/`RT`, lanzar en `F` y agacharse en `C`/`B`. Barra de lanzamiento propia; lanzar quita más guardia que el especial y muy poca vida.
@@ -987,7 +987,7 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 16/12/2026 — Teclado y ratón: dash en el clic derecho, especial en la rueda, curar en `F` y lanzar en `E`.
 - 16/12/2026 — Agacharse pasa de la `C` a `Ctrl`.
 - 16/12/2026 — El jugador abatido revive con media vida.
-- 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`juego.sprite`, `res/sprites`).
+- 16/12/2026 — Animaciones de todos los personajes en pixel art, con maniquíes blancos que se sustituirán por los diseños finales en las mismas posturas (`lost.sprite`, `res/sprites`).
 - 16/12/2026 — Pantalla completa (`F11` o Opciones), y más rápidos al correr el jugador (420 → 540 px/s) y el espadachín (200 → 280 px/s).
 - 17/12/2026 — Fase 1 (tanda ninja): temblor de pantalla reutilizable (`ScreenShake.shake(fuerza, duración)`, se suman con tope de 12 px, decae suave, en tiempo real); tiembla al acertar cualquier golpe (más si es el último del combo, mata o da al jugador) y con la onda expansiva. El HUD no tiembla.
 - 17/12/2026 — Fase 2 (tanda ninja): el jugador lleva katana: zona de golpe de 86 px de largo (antes 64) y estela del tajo al mismo alcance; sonido de corte al aire (`SWING`, `aire1-3`) en cada ataque; disparos rehechos para sonar a pistola (estallido seco con cuerpo grave, sin el siseo que los confundía con el dash) y más fuertes, sin saturar el mezclador.
@@ -996,10 +996,10 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 17/12/2026 — Tanda ninja 2, punto 2: pegado a la pared (quieto, bajando y atacando) tenía cada rodilla doblada hacia un lado; ahora las dos van hacia delante, agazapado. Repasadas todas las tiras con un comprobador de articulaciones (rodillas al revés o a lados distintos): no había más; los codos marcados como dudosos son posibles girando el hombro y se dejan.
 - 17/12/2026 — Tanda ninja 2, punto 3: katana más larga (hoja de 15 a 19 px de arte, mango de 3,5 a 4,5) en todas las animaciones; el alcance sube lo mismo que la hoja (86 → 94 px) y la estela con él.
 - 17/12/2026 — Tanda ninja 2, punto 4: parry nuevo: ocurre cuando la katana, mientras corta, toca el arma peligrosa de un enemigo (porra, espada, también en el dash del espadachín) o una bala, en vez de por la ventana de 0,10 s al empezar el ataque. El arma de cada golpe sigue a su dibujo (`.arma` junto a la tira, `WeaponTrack`). Chispa y temblor pequeño al chocar; arma y cuerpo a la vez cuentan los dos.
-- 18/12/2026 — Controles reasignables: `input/Bindings` guarda la tecla y el botón actuales de cada acción (intercambio si se repiten) y `Action.getKey()`/`getButton()` leen de ahí; persistencia en `~/.local/share/juego/controles` (`core/BindingsStore`, formato `Properties`, se carga al arrancar; fichero ausente o corrupto cae a predeterminados). Pantalla nueva `ui/ControlsScreen` que abre Opciones → «Controles» (ya no en gris): una fila por acción (todas menos Salir) con glifo de teclado/ratón y de mando, la siguiente pulsación reasigna la tecla (teclado/ratón) o el botón (mando, gatillos incluidos), Esc/Start cancela la espera, la pulsación con la que se confirma no cuenta y hay fila «Restablecer predeterminados». Los cambios valen al instante y se guardan en el acto; estado nuevo `CONTROLS` en `Game`.
+- 18/12/2026 — Controles reasignables: `input/Bindings` guarda la tecla y el botón actuales de cada acción (intercambio si se repiten) y `Action.getKey()`/`getButton()` leen de ahí; persistencia en `~/.local/share/lost/controles` (`core/BindingsStore`, formato `Properties`, se carga al arrancar; fichero ausente o corrupto cae a predeterminados). Pantalla nueva `ui/ControlsScreen` que abre Opciones → «Controles» (ya no en gris): una fila por acción (todas menos Salir) con glifo de teclado/ratón y de mando, la siguiente pulsación reasigna la tecla (teclado/ratón) o el botón (mando, gatillos incluidos), Esc/Start cancela la espera, la pulsación con la que se confirma no cuenta y hay fila «Restablecer predeterminados». Los cambios valen al instante y se guardan en el acto; estado nuevo `CONTROLS` en `Game`.
 - 18/12/2026 — Jugador: disparo con una grabación real de .357 Magnum (CC0, BigSoundBank); retroceso de 0,2 a 0,1 s; voltereta con salto ×1,25; combo más rápido (0,24 / 0,3 s, encadenado desde 0,18) con tajos cerrados y curvos; ataque corriendo (pirueta de dos tajos); deslizamiento desde el dash conservando velocidad, que ahora tumba a los enemigos y permite rebotar en ellos; gancho (`Hook`) a bordes y enemigos con patada y golpe fuerte; animaciones nuevas (`ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` y `derribado` de cada enemigo).
 - 18/12/2026 — Tanda nivel, fase 1: cámara (`Camera`) que sigue al jugador o al punto medio en coop con suavizado (14/s), limitada a los bordes del nivel, zonas de cámara fija con transición suave y API de cinemáticas; el temblor se suma a ella y el HUD no se mueve. Supervivencia es una pantalla de cámara fija. `isOnScreen` mira la vista de la cámara (200 px de margen).
-- 18/12/2026 — Tanda nivel, fase 2: los niveles salen de `World` a ficheros de texto en `res/niveles/` (`juego.level`), con sólidos, material, agarre, salida, zonas de cámara, tramos, salas, enemigos, ascensor, fondos y decorado; reglas de cada modo aparte (`SurvivalRules`, `StoryRules`); la arena de Supervivencia es un nivel más; `World.isGrabbable`; enemigos sin activar (`Enemy.Awareness`) que despiertan por sala, distancia o al recibir un golpe.
+- 18/12/2026 — Tanda nivel, fase 2: los niveles salen de `World` a ficheros de texto en `res/niveles/` (`lost.level`), con sólidos, material, agarre, salida, zonas de cámara, tramos, salas, enemigos, ascensor, fondos y decorado; reglas de cada modo aparte (`SurvivalRules`, `StoryRules`); la arena de Supervivencia es un nivel más; `World.isGrabbable`; enemigos sin activar (`Enemy.Awareness`) que despiertan por sala, distancia o al recibir un golpe.
 - 18/12/2026 — Tanda nivel, fase 3: modo Historia en el menú y Pantalla 1 (atrio, tres oficinas de cámara fija, pasillo con un ninja y sala final), puntos de control con reintento, pantalla de fin propia de Historia, ascensor que se abre al limpiar la sala final y fin de la demo con el glifo de confirmar; coop en Historia con revivir cuando nadie persigue.
 - 18/12/2026 — Tanda nivel, fase 4: escenarios en tres capas con parallax (ciudad con el eclipse, interior de la torre por tramos, sólidos con textura y neón en los bordes agarrables) y decorado, generados en `.sim/escenarios/make.py`; la cámara mira 110 px por encima del jugador; plataformas ajustadas para subirse de un salto (el salto llega a 146 px).
 - 18/12/2026 — Fusión de las ramas de la noche (controles, jugador, nivel): el gancho usa el `World.isGrabbable` del nivel (respeta `noagarre`) y `World.enemies()` (fuera el `getEnemies()` duplicado); derribar a un enemigo dormido deslizándose lo despierta, a él y a su sala, como cualquier golpe.
@@ -1012,7 +1012,9 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Tanda efectos: balas como trazadores con estela, destello de boca y chispas al impactar (la devuelta, en cian; hitbox igual); `Effects` con pools de partículas (polvo al deslizarse, aterrizar, frenar y en la onda; sangre por golpes que quitan vida, más en el 3.º del combo y la muerte, con manchas que se desvanecen; chispas contra la guardia); opción «Sangre: Sí/No» guardada (`core/OptionsStore`, `world/GameOptions`); capa de luz `Lighting` (ambiente por zona, luces radiales y de techo en cono, parpadeo, API `addLight`/`addCone`) con formato nuevo `ambiente`/`luz` en los niveles; Pantalla 1 y arena iluminadas; neón de los bordes, ascensor y brillo de jugadores emiten luz; el cable y la marca del gancho se pintan sobre la luz. `GameRules.collectLights` y `Player.renderHook` (ahora visible) son los dos puntos de contacto con código ajeno.
 - 18/12/2026 — Fusión de la rama efectos: el cono de visión ilumina en la capa de luz, recortado por los sólidos (`Lighting.addCone` con recorte); la porra eléctrica da luz en la punta, más fuerte en el aviso y el golpe (`Sprite.electricTip`); el destello del disparo ya la daba; barras, «!» y línea de puntería se pintan sobre la luz (`Enemy.renderOverlay`); tirar a un enemigo mientras escala también sangra; la mezcla de la luz va en 8 tiras (antes 4) para seguir en ≤ 2 ms.
 - 18/12/2026 — Pantalla 2 (rama pantalla2): encadenado de pantallas (`siguiente`, fundido a negro, rótulo con `subtitulo`, carga con vida —mínimo la mitad—, poder, lanzamiento y coop conservados; sin siguiente o sin fichero, fin de la demo); Pantalla 1 → Pantalla 2 → `pantalla3`; Pantalla 2 con 4 zonas (laboratorios de cámara fija, hueco de servicio vertical, sala de servidores a oscuras, patio de combate con ascensor), 22 enemigos con sigilo e iluminación por zona, fondos y decorados nuevos.
-- 18/12/2026 — Pantalla 3 (plantas ejecutivas, ático, fachada, azotea y helipuerto) y cinemática final de la demo (`EscapeCutscene`): llaves, emboscada, transporte blindado y huida hacia el eclipse; se puede saltar. Órdenes nuevas del nivel: `oleada`, `salida` y `lluvia`. Variable `JUEGO_PANTALLA` para empezar Historia en una pantalla. La pantalla de fin de la demo ya no dice que Eclipse sube al siguiente piso.
-- 18/12/2026 — Fusión de las ramas pantalla2 y pantalla3: Historia encadena las tres pantallas, la cinemática final y el fin de la demo; `JUEGO_PANTALLA` empieza de cero (sin estado de una pantalla anterior); rótulo de la Pantalla 3.
+- 18/12/2026 — Pantalla 3 (plantas ejecutivas, ático, fachada, azotea y helipuerto) y cinemática final de la demo (`EscapeCutscene`): llaves, emboscada, transporte blindado y huida hacia el eclipse; se puede saltar. Órdenes nuevas del nivel: `oleada`, `salida` y `lluvia`. Variable `LOST_PANTALLA` para empezar Historia en una pantalla. La pantalla de fin de la demo ya no dice que Eclipse sube al siguiente piso.
+- 18/12/2026 — Fusión de las ramas pantalla2 y pantalla3: Historia encadena las tres pantallas, la cinemática final y el fin de la demo; `LOST_PANTALLA` empieza de cero (sin estado de una pantalla anterior); rótulo de la Pantalla 3.
 - 18/12/2026 — Tanda pantalla 1: la Pantalla 1 pasa de 9800 a 17840 px con cuatro zonas nuevas intercaladas (inicio sin enemigos con salto, túnel y muro; mantenimiento vertical con gancho; almacén de sigilo con dos caminos; galería con carrera y combate), puntos de control a mitad de las zonas largas, foso del atrio con escalones, sala final con escalones de 110 px (antes 130), temas y decorado nuevos en `make.py` y comprobaciones de recorrido en la Sim. *Propuestas*: todas las cifras y la colocación de enemigos.
 - 18/12/2026 — Fusión de la rama pantalla1: la Pantalla 1 ampliada abre la cadena de Historia (1 → 2 → 3 → cinemática → fin de la demo) y conserva su rótulo; su valla de obra pasa a ser el decorado `vallaobra`, porque `valla` es el cartel de neón de la azotea de la Pantalla 3.
+- 18/12/2026 — `run.sh` dibuja con el OpenGL de Java2D (`-Dsun.java2d.opengl=true`): en XWayland, ampliar el lienzo por software se comía la CPU (Xwayland al 89 %) y el juego iba a tirones.
+- 18/12/2026 — El juego pasa a llamarse **Lost** (antes, JUEGO), como la historia de la que viene el personaje: paquete `lost`, repositorio, título de la ventana y del menú, datos en `~/.local/share/lost/` y variable `LOST_PANTALLA`.
