@@ -1,5 +1,6 @@
 package juego.world;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
@@ -50,6 +51,8 @@ import juego.sprite.Sprite;
  * <b>Barra de poder</b>: se llena golpeando y, mucho más, con parrys y
  * esquivas perfectas. Se gasta en el dash especial y en curarse; la vida no
  * se recupera de ninguna otra forma.
+ * <b>Gancho</b>: tira hacia un borde o un enemigo (ver {@link Hook}); al
+ * enemigo llega dando una patada.
  * <b>Barra de lanzamiento</b>: se llena a la vez y con lo mismo; la gasta
  * lanzar a un enemigo.
  */
@@ -195,6 +198,36 @@ final class Player extends Entity {
     private static final double SLIDE_TIME = 0.42;
     /** Velocidad mínima hacia delante al saltar desde el deslizamiento (si ya iba más rápido, se conserva). */
     private static final double SLIDE_JUMP_SPEED = 1000;
+    /** Tras pasar por debajo de un enemigo, saltar en este margen rebota en él. */
+    private static final double REBOUND_WINDOW = 0.25;
+
+    // Ataque corriendo: una pirueta con dos tajos hacia delante.
+    private static final double RUN_ATTACK_TIME = 0.48;
+    /** Cuándo empieza y acaba de cortar cada uno de los dos tajos. */
+    private static final double[] RUN_SLASH_START = { 0.06, 0.26 };
+    private static final double[] RUN_SLASH_END = { 0.18, 0.38 };
+    /** Entre los dos tajos: aquí el segundo vuelve a poder dar a quien ya dio el primero. */
+    private static final double RUN_SECOND_SLASH = 0.22;
+
+    // Gancho.
+    private static final double HOOK_COOLDOWN = 0.8;
+    /** Lo que tarda el cable en llegar; mientras, flota. */
+    private static final double HOOK_THROW_TIME = 0.07;
+    private static final double HOOK_SPEED = 1600;
+    /** Tope de seguridad: un tirón que no llega (el enemigo se aleja) se suelta. */
+    private static final double HOOK_MAX_TIME = 1;
+    /** Saltito al llegar a un borde, para quedar encima y poder seguir. */
+    private static final double HOOK_LEDGE_POP = 450;
+    private static final double HOOK_LEDGE_PUSH = 220;
+    private static final double KICK_STAMINA_LOSS = 20;
+    private static final double KICK_PUSH = 450;
+    /** Atacar en este margen tras la patada lanza el golpe fuerte (el último del combo). */
+    private static final double KICK_FOLLOW_WINDOW = 0.3;
+    private static final double KICK_HOP = 220;
+    private static final double KICK_DRIFT = 150;
+    private static final double KICK_POSE_TIME = 0.25;
+    private static final Color HOOK_MARK = new Color(185, 90, 255);
+    private static final Color HOOK_CABLE = new Color(205, 190, 235);
 
     // Paredes.
     /** Subiendo pegado a la pared (arriba + hacia la pared). */
@@ -278,7 +311,9 @@ final class Player extends Entity {
     private static final Color LOCKED_TINT = new Color(110, 110, 125, 200);
     private static final Color HEAL_BAR = new Color(90, 230, 120);
 
-    private enum State { NORMAL, CROUCH, ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HEAL, DEAD }
+    private enum State {
+        NORMAL, CROUCH, ATTACK, RUN_ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HOOK, HEAL, DEAD
+    }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
     enum HitOutcome { HIT, PERFECT_DODGE, AVOIDED }
@@ -338,6 +373,24 @@ final class Player extends Entity {
     /** El deslizamiento viene del dash especial: atraviesa enemigos haciendo daño. */
     private boolean slideDamaging;
 
+    /** Velocidad con la que empezó el deslizamiento: la del dash si salió de él. */
+    private double slideSpeed;
+    /** Enemigos ya derribados en este deslizamiento. */
+    private final Set<Enemy> tripped = new HashSet<>();
+    /** El último por debajo del que ha pasado y cuánto queda para rebotar en él. */
+    private Enemy reboundTarget;
+    private double reboundTimer;
+
+    /** Adónde iría el gancho si se lanzara ahora; {@code null} si no hay agarre. Solo para el círculo. */
+    private Hook.Target hookAim;
+    /** El agarre del gancho en curso. */
+    private Hook.Target hookTarget;
+    /** Lado del enemigo por el que se llega: -1 izquierda, 1 derecha. */
+    private int hookSide;
+    private double hookCooldown;
+    private double kickWindow;
+    private double kickPose;
+
     /** Acaba de caer y {@link World} aún no lo ha recogido. */
     private boolean justFell;
 
@@ -393,8 +446,13 @@ final class Player extends Entity {
         throwPose -= dt;
         turnPose -= dt;
         backflip -= dt;
+        reboundTimer -= dt;
+        hookCooldown -= dt;
+        kickWindow -= dt;
+        kickPose -= dt;
 
         if (state == State.DEAD) {
+            hookAim = null;
             vx = approach(vx, 0, GROUND_ACCELERATION * dt);
             applyGravity(dt);
             move(world, dt);
@@ -413,7 +471,10 @@ final class Player extends Entity {
         }
 
         // Si hay contraataque, sustituye a lo que haría ese botón normalmente.
-        if (!(isCounterAvailable() && tryCounter(input, moveX, moveY))) {
+        boolean handled = isCounterAvailable() && tryCounter(input, moveX, moveY)
+                || tryRebound(moveX)
+                || input.wasPressed(Action.HOOK) && canHook() && startHook(world, moveX, moveY);
+        if (!handled) {
             switch (state) {
                 case NORMAL -> {
                     if (tryStickToWall(world, moveX)) {
@@ -467,6 +528,8 @@ final class Player extends Entity {
                         setState(State.NORMAL);
                     }
                 }
+                case RUN_ATTACK -> updateRunAttack(input, moveX, moveY);
+                case HOOK -> updateHook(input, world, moveX, moveY, dt);
                 case CHARGE -> {
                     // Plantado y flotando: ni se mueve ni cae mientras carga.
                     vx = approach(vx, 0, GROUND_ACCELERATION * dt);
@@ -518,7 +581,7 @@ final class Player extends Entity {
                 }
                 case SLIDE -> {
                     // Frena poco a poco: sale disparado y termina a media velocidad.
-                    vx = facing * SLIDE_SPEED * (1 - 0.5 * stateTime / SLIDE_TIME);
+                    vx = facing * (slideSpeed + (SLIDE_SPEED / 2 - slideSpeed) * stateTime / SLIDE_TIME);
                     if (input.wasPressed(Action.JUMP)) {
                         // Cancele: el salto sale del deslizamiento conservando la velocidad.
                         endSlide();
@@ -574,11 +637,16 @@ final class Player extends Entity {
             }
         }
         boolean wasOnGround = onGround;
-        move(world, dt);
+        if (state == State.HOOK) {
+            onGround = false; // El tirón lo mueve el gancho, sin chocar con nada.
+        } else {
+            move(world, dt);
+        }
         justLanded = onGround && !wasOnGround;
         if (justLanded) {
             backflip = 0; // La voltereta acaba al tocar el suelo.
         }
+        hookAim = canHook() ? findHook(world, moveX, moveY) : null;
     }
 
     /**
@@ -621,6 +689,7 @@ final class Player extends Entity {
         health -= damage;
         sounds.play(Sound.HIT);
         invulnerability = HURT_INVULNERABILITY;
+        kickWindow = 0; // Y la ocasión de rematar una patada.
         comboStep = 0; // El golpe recibido rompe el combo.
         comboTimer = 0;
         parryChain = false; // Y gasta el extra de encadenado del parry.
@@ -657,7 +726,7 @@ final class Player extends Entity {
     void attackParried() {
         sounds.play(Sound.PARRY);
         attackLock = ATTACK_LOCK_TIME;
-        if (state == State.ATTACK) {
+        if (state == State.ATTACK || state == State.RUN_ATTACK) {
             comboStep = 0;
             comboTimer = 0;
             parryChain = false;
@@ -680,8 +749,22 @@ final class Player extends Entity {
 
     /** Zona de golpe del ataque normal en este paso, o {@code null} si no está golpeando. */
     Rectangle2D.Double attackHitbox() {
-        return state == State.ATTACK && stateTime >= HIT_START && stateTime <= HIT_END
-                ? attackZone() : null;
+        return slashProgress() >= 0 ? attackZone() : null;
+    }
+
+    /** Por dónde va el tajo que está cortando, de 0 a 1; -1 si la katana no corta ahora. */
+    private double slashProgress() {
+        if (state == State.ATTACK && stateTime >= HIT_START && stateTime <= HIT_END) {
+            return (stateTime - HIT_START) / (HIT_END - HIT_START);
+        }
+        if (state == State.RUN_ATTACK) {
+            for (int i = 0; i < RUN_SLASH_START.length; i++) {
+                if (stateTime >= RUN_SLASH_START[i] && stateTime <= RUN_SLASH_END[i]) {
+                    return (stateTime - RUN_SLASH_START[i]) / (RUN_SLASH_END[i] - RUN_SLASH_START[i]);
+                }
+            }
+        }
+        return -1;
     }
 
     /** Daño del golpe normal en curso, según el paso del combo (×1, ×1,25 o ×1,5). */
@@ -743,7 +826,7 @@ final class Player extends Entity {
         if (!hitThisAttack.add(enemy)) {
             return false;
         }
-        if (state == State.ATTACK) {
+        if (state == State.ATTACK || state == State.RUN_ATTACK) {
             gainPower(POWER_PER_HIT);
         }
         return true;
@@ -819,6 +902,7 @@ final class Player extends Entity {
     }
 
     void render(Graphics2D g) {
+        renderHook(g);
         // Parpadea mientras es invulnerable tras recibir daño.
         if (invulnerability > 0 && state != State.DEAD && (int) (invulnerability * 20) % 2 == 0) {
             return;
@@ -827,8 +911,7 @@ final class Player extends Entity {
 
         Rectangle2D.Double hitbox = attackHitbox();
         if (hitbox != null) {
-            BufferedImage slash = PlayerAnimations.slash(attackDirX, attackDirY)
-                    .during((stateTime - HIT_START) / (HIT_END - HIT_START));
+            BufferedImage slash = PlayerAnimations.slash(attackDirX, attackDirY).during(slashProgress());
             double bottom = hitbox.getCenterY() + slash.getHeight() * Sprite.SCALE / 2.0;
             Sprite.draw(g, slash, hitbox.getCenterX(), bottom, facing, null);
         }
@@ -853,6 +936,9 @@ final class Player extends Entity {
                     : PlayerAnimations.CROUCH.during(stateTime / CROUCH_POSE_TIME);
             case ATTACK -> PlayerAnimations.attack(comboStep, attackDirX, attackDirY, attackFromWall, onGround)
                     .during(stateTime / attackTime());
+            case RUN_ATTACK -> PlayerAnimations.RUN_ATTACK.during(stateTime / RUN_ATTACK_TIME);
+            case HOOK -> stateTime < HOOK_THROW_TIME ? PlayerAnimations.HOOK_THROW.during(stateTime / HOOK_THROW_TIME)
+                    : PlayerAnimations.HOOK_PULL.loop(stateTime, 12);
             case CHARGE -> PlayerAnimations.CHARGE.loop(stateTime, 10);
             case DASH -> PlayerAnimations.dash(dashDirX, dashDirY, backDash).during(stateTime / DASH_TIME);
             case SPECIAL_DASH -> PlayerAnimations.dash(dashDirX, dashDirY, false).during(stateTime / SPECIAL_DASH_TIME);
@@ -873,6 +959,9 @@ final class Player extends Entity {
         }
         if (throwPose > 0) {
             return PlayerAnimations.THROW.during(1 - throwPose / THROW_POSE_TIME);
+        }
+        if (kickPose > 0) {
+            return PlayerAnimations.KICK.during(1 - kickPose / KICK_POSE_TIME);
         }
         if (!onGround) {
             if (backflip > 0) {
@@ -933,10 +1022,12 @@ final class Player extends Entity {
                 shockwaveCooldown = SHOCKWAVE_COOLDOWN;
             }
             endDash();
-        } else if (justLanded && dashDirX != 0 && input.isDown(Action.CROUCH)) {
-            // Toca el suelo con agacharse mantenido: se convierte en deslizamiento.
-            endDash();
+        } else if (onGround && dashDirX != 0 && input.isDown(Action.CROUCH)) {
+            // Agacharse en pleno dash (o al tocar el suelo con él): se desliza ya,
+            // con la velocidad que llevaba, para cubrir más en menos tiempo.
+            double carried = Math.abs(vx);
             startSlide(dashDirX > 0 ? 1 : -1, false);
+            slideSpeed = Math.max(carried, SLIDE_SPEED);
         } else if (stateTime >= DASH_TIME) {
             endDash();
         }
@@ -1022,7 +1113,11 @@ final class Player extends Entity {
         } else if (input.wasPressed(Action.DASH)) {
             startDash(input, moveX, moveY);
         } else if (attackPressed(input)) {
-            startAttack(moveX, moveY);
+            if (isRunning(input, moveY) && kickWindow <= 0) {
+                startRunAttack();
+            } else {
+                startAttack(moveX, moveY);
+            }
         } else if (input.wasPressed(Action.SPECIAL) && power >= SPECIAL_COST) {
             startCharge();
         } else if (input.wasPressed(Action.HEAL)) {
@@ -1141,6 +1236,10 @@ final class Player extends Entity {
     private void startAttack(double moveX, double moveY) {
         // Con el combo caliente se encadena el siguiente golpe; si no, empieza de cero.
         comboStep = comboTimer > 0 ? (comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
+        if (kickWindow > 0) {
+            comboStep = COMBO_MULTIPLIERS.length - 1; // Tras la patada sale directamente el golpe fuerte.
+            kickWindow = 0;
+        }
         comboTimer = attackTime() + COMBO_CHAIN_WINDOW;
         attackFromWall = isClingingToWall(); // Antes de apuntar: espeja el ataque.
         if (attackFromWall) {
@@ -1150,6 +1249,212 @@ final class Player extends Entity {
         hitThisAttack.clear();
         sounds.play(Sound.SWING); // Siempre, acierte o no: si da, suena además el golpe.
         setState(State.ATTACK);
+    }
+
+    /** ¿Va corriendo por el suelo? El dash recién pulsado aún no es correr. */
+    private boolean isRunning(PlayerInput input, double moveY) {
+        return onGround && input.isDown(Action.DASH) && !input.wasPressed(Action.DASH)
+                && Math.abs(vx) > WALK_SPEED && Math.abs(moveY) < FAST_FALL_INPUT;
+    }
+
+    private void startRunAttack() {
+        facing = vx > 0 ? 1 : -1;
+        attackDirX = facing;
+        attackDirY = 0;
+        attackFromWall = false;
+        comboStep = 0; // El daño de cada tajo es el de los dos primeros golpes del combo.
+        comboTimer = 0;
+        hitThisAttack.clear();
+        sounds.play(Sound.SWING);
+        setState(State.RUN_ATTACK);
+    }
+
+    /** Avanza frenando poco a poco mientras gira; solo el dash lo corta. */
+    private void updateRunAttack(PlayerInput input, double moveX, double moveY) {
+        vx = facing * RUN_SPEED * (1 - 0.5 * stateTime / RUN_ATTACK_TIME);
+        if (input.wasPressed(Action.DASH)) {
+            startDash(input, moveX, moveY);
+        }
+        if (state != State.RUN_ATTACK) {
+            return;
+        }
+        if (comboStep == 0 && stateTime >= RUN_SECOND_SLASH) {
+            comboStep = 1;
+            hitThisAttack.clear();
+            sounds.play(Sound.SWING);
+        }
+        if (stateTime >= RUN_ATTACK_TIME) {
+            comboStep = 0;
+            setState(State.NORMAL);
+        }
+    }
+
+    /** El gancho sale de pie, agachado o desde la pared, y con la recarga lista. */
+    private boolean canHook() {
+        return hookCooldown <= 0 && (state == State.NORMAL || state == State.CROUCH || state == State.WALL);
+    }
+
+    /** El agarre hacia donde se apunta; sin marcar nada, en diagonal hacia delante y arriba. */
+    private Hook.Target findHook(World world, double moveX, double moveY) {
+        boolean aiming = Math.hypot(moveX, moveY) >= AIM_THRESHOLD;
+        return Hook.find(world.getSolids(), world::isGrabbable, world.getEnemies(), centerX(), centerY(),
+                aiming ? moveX : facing, aiming ? moveY : -1, width, height);
+    }
+
+    /** @return si había dónde agarrarse; si no, el botón no hace nada. */
+    private boolean startHook(World world, double moveX, double moveY) {
+        Hook.Target target = findHook(world, moveX, moveY);
+        if (target == null) {
+            return false;
+        }
+        hookTarget = target;
+        hookSide = centerX() <= target.x() ? -1 : 1;
+        facing = -hookSide;
+        hookCooldown = HOOK_COOLDOWN;
+        vx = 0;
+        vy = 0;
+        jumpHeld = false;
+        jumpBuffer = 0;
+        coyoteTimer = 0;
+        wallCoyoteTimer = 0;
+        sounds.play(Sound.SWING); // El cable cortando el aire: no hay un sonido propio.
+        setState(State.HOOK);
+        return true;
+    }
+
+    /** Tira en línea recta hasta el agarre. El dash y el ataque lo cancelan. */
+    private void updateHook(PlayerInput input, World world, double moveX, double moveY, double dt) {
+        if (input.wasPressed(Action.DASH)) {
+            startDash(input, moveX, moveY);
+            if (state != State.HOOK) {
+                return;
+            }
+        }
+        if (attackPressed(input)) {
+            vx *= DASH_END_SPEED_KEPT;
+            vy *= DASH_END_SPEED_KEPT;
+            startAttack(moveX, moveY);
+            return;
+        }
+        Enemy enemy = hookTarget.enemy();
+        if (stateTime >= HOOK_MAX_TIME || (enemy != null && (!enemy.isAlive() || enemy.isThrown()))) {
+            setState(State.NORMAL);
+            return;
+        }
+        if (stateTime < HOOK_THROW_TIME) {
+            return;
+        }
+        // Donde tiene que acabar: a caballo del borde, o pegado al costado del enemigo y a su altura.
+        double goalX = enemy == null ? hookTarget.x() - width / 2
+                : hookSide < 0 ? enemy.x - width : enemy.x + enemy.width;
+        double goalY = enemy == null ? hookTarget.y() - height : enemy.y + enemy.height - height;
+        double distance = Math.hypot(goalX - x, goalY - y);
+        boolean touching = enemy != null && bounds().intersects(enemy.bounds());
+        if (distance > HOOK_SPEED * dt && !touching) {
+            vx = (goalX - x) / distance * HOOK_SPEED;
+            vy = (goalY - y) / distance * HOOK_SPEED;
+            x += vx * dt;
+            y += vy * dt;
+            return;
+        }
+        x = goalX;
+        y = goalY;
+        airDashAvailable = true;
+        dashCooldown = 0;
+        setState(State.NORMAL);
+        if (enemy == null) {
+            vx = hookTarget.inward() * HOOK_LEDGE_PUSH;
+            vy = -HOOK_LEDGE_POP;
+        } else {
+            facing = -hookSide;
+            enemy.kicked(facing, KICK_STAMINA_LOSS, KICK_PUSH);
+            vx = facing * KICK_DRIFT;
+            vy = -KICK_HOP;
+            comboTimer = 0;
+            kickWindow = KICK_FOLLOW_WINDOW;
+            kickPose = KICK_POSE_TIME;
+        }
+    }
+
+    /** Punto del agarre ahora mismo: el enemigo se mueve y el cable lo sigue. */
+    private double hookPointX(Hook.Target target) {
+        return target.enemy() == null ? target.x() : target.enemy().centerX();
+    }
+
+    private double hookPointY(Hook.Target target) {
+        return target.enemy() == null ? target.y() : target.enemy().centerY();
+    }
+
+    /** El cable mientras tira y, si no, el círculo sobre lo que se está apuntando (el apuntado no se dibuja). */
+    private void renderHook(Graphics2D g) {
+        if (state == State.HOOK) {
+            double reach = Math.min(stateTime / HOOK_THROW_TIME, 1);
+            double fromX = centerX() + facing * 8;
+            double fromY = y + 22;
+            g.setColor(HOOK_CABLE);
+            g.setStroke(new BasicStroke(2));
+            g.drawLine((int) fromX, (int) fromY, (int) (fromX + (hookPointX(hookTarget) - fromX) * reach),
+                    (int) (fromY + (hookPointY(hookTarget) - fromY) * reach));
+        } else if (hookAim != null && state != State.DEAD) {
+            int cx = (int) hookPointX(hookAim);
+            int cy = (int) hookPointY(hookAim);
+            g.setColor(HOOK_MARK);
+            g.setStroke(new BasicStroke(3));
+            g.drawOval(cx - 9, cy - 9, 18, 18);
+            g.fillOval(cx - 3, cy - 3, 6, 6);
+        }
+        g.setStroke(new BasicStroke());
+    }
+
+    /** Saltar justo después de pasar por debajo de un enemigo: rebota en él y lo vuelve a tumbar. */
+    private boolean tryRebound(double moveX) {
+        boolean able = state == State.SLIDE || state == State.NORMAL || state == State.CROUCH;
+        if (jumpBuffer <= 0 || reboundTimer <= 0 || !able || !reboundTarget.isAlive() || reboundTarget.isThrown()
+                || distanceTo(reboundTarget) > COUNTER_REACH) {
+            return false;
+        }
+        leaveCurrentState();
+        reboundTimer = 0;
+        reboundTarget.trip(0);
+        bounceOn(reboundTarget, moveX);
+        return true;
+    }
+
+    /** Se sube encima del enemigo, lo empuja y sale disparado hacia arriba con el dash del aire. */
+    private void bounceOn(Enemy target, double moveX) {
+        // Empuja hacia donde marca el stick o, sin marcar nada, hacia donde mira.
+        target.knockBack(Math.abs(moveX) > AIM_THRESHOLD ? (int) Math.signum(moveX) : facing, BOUNCE_PUSH);
+        x = target.centerX() - width / 2;
+        y = target.y - height;
+        vx = moveX * RUN_SPEED;
+        // No usa jump(): el rebote siempre es completo, aunque se suelte el botón.
+        vy = -BOUNCE_SPEED;
+        onGround = false;
+        jumpBuffer = 0;
+        airDashAvailable = true;
+        dashCooldown = 0;
+    }
+
+    /** ¿Va deslizándose? Entonces pasa por debajo de los enemigos y los tumba. */
+    boolean isSliding() {
+        return state == State.SLIDE;
+    }
+
+    /** ¿Va colgado del cable? Atraviesa lo que haya por el camino. */
+    boolean isHooking() {
+        return state == State.HOOK;
+    }
+
+    /**
+     * El deslizamiento está pasando por debajo de {@code enemy}: queda la
+     * opción de rebotar en él.
+     *
+     * @return si toca tumbarlo (una vez por deslizamiento).
+     */
+    boolean passUnder(Enemy enemy) {
+        reboundTarget = enemy;
+        reboundTimer = REBOUND_WINDOW;
+        return tripped.add(enemy);
     }
 
     /**
@@ -1339,7 +1644,9 @@ final class Player extends Entity {
     private void startSlide(int direction, boolean damaging) {
         facing = direction;
         slideDamaging = damaging;
+        slideSpeed = SLIDE_SPEED;
         hitThisAttack.clear();
+        tripped.clear();
         setState(State.SLIDE);
     }
 
@@ -1383,17 +1690,7 @@ final class Player extends Entity {
             leaveCurrentState();
             target.takeHit(BOUNCE_DAMAGE, 0, 0);
             target.stagger(BOUNCE_STAMINA_LOSS);
-            // Empuja hacia donde marca el stick o, sin marcar nada, hacia donde mira.
-            target.knockBack(Math.abs(moveX) > AIM_THRESHOLD ? (int) Math.signum(moveX) : facing, BOUNCE_PUSH);
-            x = target.centerX() - width / 2;
-            y = target.y - height;
-            vx = moveX * RUN_SPEED;
-            // No usa jump(): el rebote siempre es completo, aunque se suelte el botón.
-            vy = -BOUNCE_SPEED;
-            onGround = false;
-            jumpBuffer = 0;
-            airDashAvailable = true;
-            dashCooldown = 0;
+            bounceOn(target, moveX);
         } else if (input.wasPressed(Action.THROW) && canThrow()) {
             leaveCurrentState();
             throwPower -= THROW_COST;
