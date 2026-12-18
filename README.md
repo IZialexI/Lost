@@ -1,6 +1,6 @@
 # Lost
 
-> El nombre es el de la historia de la que viene el personaje.
+> El nombre es el de la historia de la que viene Eclipse, la protagonista.
 
 Juego 2D en Java hecho a mano con Java2D/Swing, sin motores ni librerías externas.
 
