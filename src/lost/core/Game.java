@@ -3,6 +3,10 @@ package lost.core;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import lost.audio.Mixer;
 import lost.audio.Sound;
@@ -11,16 +15,20 @@ import lost.input.DeviceType;
 import lost.input.Input;
 import lost.input.Keyboard;
 import lost.input.PlayerInput;
+import lost.level.Level;
 import lost.level.LevelParser;
 import lost.ui.ControlsScreen;
 import lost.ui.DemoEndScreen;
 import lost.ui.GameOverScreen;
 import lost.ui.InputTestScreen;
+import lost.ui.LevelSelectScreen;
 import lost.ui.LevelTransition;
 import lost.ui.MenuScreen;
 import lost.ui.OptionsScreen;
 import lost.ui.PauseScreen;
+import lost.ui.StoryMenuScreen;
 import lost.ui.StoryOverScreen;
+import lost.ui.TrainingScreen;
 import lost.world.GameOptions;
 import lost.world.World;
 
@@ -61,7 +69,8 @@ public final class Game implements Runnable {
      * Estados de la sesión completa: el juego empieza en el menú. Cada pantalla
      * es una clase de {@code lost.ui}; aquí solo se decide a cuál se pasa.
      */
-    private enum State { MENU, OPTIONS, CONTROLS, INPUT_TEST, PLAYING, TRANSITION, PAUSED, GAMEOVER, STORY_OVER, DEMO_END }
+    private enum State { MENU, OPTIONS, CONTROLS, INPUT_TEST, PLAYING, TRANSITION, PAUSED, GAMEOVER, STORY_OVER, DEMO_END,
+            STORY_MENU, LEVEL_SELECT, TRAINING, TRAINING_MENU }
 
     /** Primera pantalla de Historia; las demás se encadenan con «siguiente» en cada fichero. */
     private static final String FIRST_STORY_LEVEL = "pantalla1";
@@ -74,6 +83,7 @@ public final class Game implements Runnable {
     private final RecordStore records = RecordStore.defaults();
     private final BindingsStore bindings = BindingsStore.defaults();
     private final OptionsStore optionsStore = OptionsStore.defaults();
+    private final ProgressStore progressStore = ProgressStore.defaults();
     private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT, mixer);
     private final Window window;
 
@@ -103,6 +113,19 @@ public final class Game implements Runnable {
     private InputTestScreen inputTest;
     /** Desde dónde se abrieron las opciones (menú o pausa): a donde se vuelve con «Volver». */
     private State optionsReturn = State.MENU;
+    /** Pantallas de la cadena de Historia que se pueden elegir, con su etiqueta; se rellenan al abrir el menú de historia. */
+    private List<String> storyLevelFiles;
+    private List<String> storyLevelLabels;
+    private StoryMenuScreen storyMenu;
+    private LevelSelectScreen levelSelect;
+    /** Menú de enemigos del Entrenamiento: se conserva entre reintentos para no perder las cantidades. */
+    private TrainingScreen trainingScreen;
+    /** Si la partida en curso es de Historia: en Supervivencia no hay progreso que guardar. */
+    private boolean inStory;
+    /** Si la partida en curso es de Entrenamiento: su botón de menú de enemigos solo funciona ahí. */
+    private boolean inTraining;
+    /** Punto de control guardado la última vez; el siguiente guardado es el que cambie respecto a este. */
+    private int savedCheckpoint = -1;
     private State state = State.MENU;
 
     // volatile: se escribe desde el hilo de Swing (al cerrar la ventana) y se
@@ -177,25 +200,97 @@ public final class Game implements Runnable {
             case CONTROLS -> updateControls();
             case INPUT_TEST -> updateInputTest();
             case PLAYING -> updatePlaying();
+            case TRAINING -> updatePlaying();
+            case TRAINING_MENU -> updateTrainingMenu();
             case TRANSITION -> updateTransition();
             case PAUSED -> updatePaused();
             case GAMEOVER -> updateGameOver();
             case STORY_OVER -> updateStoryOver();
             case DEMO_END -> updateDemoEnd();
+            case STORY_MENU -> updateStoryMenu();
+            case LEVEL_SELECT -> updateLevelSelect();
         }
         // Solo jugando: en la pausa los menús suenan normales aunque el mundo esté a cámara lenta.
-        mixer.setSpeed(state == State.PLAYING ? world.soundSpeed() : 1);
+        mixer.setSpeed(state == State.PLAYING || state == State.TRAINING ? world.soundSpeed() : 1);
     }
 
-    /** El menú decide: «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
+    /** El menú decide: «Modo Historia» abre su menú (o entra directo, probando); «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
     private void updateMenu() {
         switch (menu.update(input, keyboard, SECONDS_PER_UPDATE)) {
-            case STORY -> startStory(firstStoryLevel(System.getenv(LEVEL_VARIABLE)), 0, null);
+            case STORY -> {
+                String requested = System.getenv(LEVEL_VARIABLE);
+                if (requested != null && !requested.isBlank()) {
+                    startStory(firstStoryLevel(requested), 0, null); // Probando: directo a esa pantalla.
+                } else {
+                    openStoryMenu();
+                }
+            }
             case SURVIVAL -> startSurvival();
+            case TRAINING -> startTraining();
             case OPTIONS -> openOptions(State.MENU);
             case QUIT -> stop();
             case NONE -> {
             }
+        }
+    }
+
+    /**
+     * Abre el menú del Modo Historia. Aquí, no en cada fotograma, se calcula la
+     * lista de pantallas siguiendo la cadena «siguiente» (sin repetir, por si un
+     * fichero se apunta a sí mismo) y el texto de dónde se quedó la partida.
+     */
+    private void openStoryMenu() {
+        storyLevelFiles = new ArrayList<>();
+        storyLevelLabels = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        String file = FIRST_STORY_LEVEL;
+        while (file != null && LevelParser.exists(file) && seen.add(file)) {
+            Level level = LevelParser.load(file);
+            storyLevelFiles.add(file);
+            storyLevelLabels.add(storyLabel(level));
+            file = level.next();
+        }
+        // load() ya garantiza que la pantalla guardada existe: cargarla para su etiqueta no falla.
+        ProgressStore.Progress progress = progressStore.load();
+        storyMenu = new StoryMenuScreen(WIDTH, HEIGHT, mixer,
+                progress == null ? null : storyLabel(LevelParser.load(progress.level())));
+        state = State.STORY_MENU;
+    }
+
+    /** Etiqueta de una pantalla en los menús: su nombre y, si lo tiene, su subtítulo. */
+    private static String storyLabel(Level level) {
+        return level.subtitle().isEmpty() ? level.name() : level.name() + " · " + level.subtitle();
+    }
+
+    private void updateStoryMenu() {
+        switch (storyMenu.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case CONTINUE -> {
+                // El botón solo se puede confirmar con partida guardada; se vuelve a leer por si el fichero cambió.
+                ProgressStore.Progress progress = progressStore.load();
+                if (progress != null) {
+                    startStory(progress.level(), progress.checkpoint(), null);
+                }
+            }
+            case NEW_GAME -> {
+                progressStore.clear(); // Empezar de cero manda sobre lo guardado.
+                startStory(FIRST_STORY_LEVEL, 0, null);
+            }
+            case LEVEL_SELECT -> {
+                levelSelect = new LevelSelectScreen(WIDTH, HEIGHT, mixer, storyLevelLabels);
+                state = State.LEVEL_SELECT;
+            }
+            case BACK -> state = State.MENU;
+            case NONE -> {
+            }
+        }
+    }
+
+    private void updateLevelSelect() {
+        int chosen = levelSelect.update(input, keyboard, SECONDS_PER_UPDATE);
+        if (chosen >= 0) {
+            startStory(storyLevelFiles.get(chosen), 0, null); // La pantalla elegida, de cero.
+        } else if (chosen == LevelSelectScreen.BACK) {
+            state = State.STORY_MENU;
         }
     }
 
@@ -251,10 +346,16 @@ public final class Game implements Runnable {
             state = State.PAUSED;
             return;
         }
+        if (inTraining && input.wasPressed(Action.ENEMY_MENU)) {
+            // El menú de enemigos solo existe en Entrenamiento; la partida queda congelada debajo.
+            state = State.TRAINING_MENU;
+            return;
+        }
         advanceTransition();
         tryJoinSecondPlayer();
         // En coop, el mando del jugador 2 deja de contar para el 1.
         world.update(world.hasSecondPlayer() ? input.firstPlayerInput() : input, SECONDS_PER_UPDATE);
+        saveStoryProgress();
         if (world.hasStopped()) {
             mixer.cut();
             endScreen.run();
@@ -278,6 +379,7 @@ public final class Game implements Runnable {
         }
         mixer.cut();
         world = null;
+        progressStore.clear(); // Fin de la demo: ya no hay partida que continuar.
         demoEnd = new DemoEndScreen(WIDTH, HEIGHT, mixer);
         state = State.DEMO_END;
     }
@@ -335,6 +437,7 @@ public final class Game implements Runnable {
             case OPTIONS -> openOptions(State.PAUSED);
             case MAIN_MENU -> {
                 world = null; // Se abandona la partida.
+                trainingScreen = null; // Al volver a entrar en Entrenamiento, cantidades por defecto.
                 state = State.MENU;
             }
             case NONE -> {
@@ -369,7 +472,39 @@ public final class Game implements Runnable {
         }
     }
 
+    /**
+     * Menú de enemigos encima del Entrenamiento congelado: «Generar» pide los
+     * enemigos elegidos y ambos estados vuelven a la partida.
+     */
+    private void updateTrainingMenu() {
+        switch (trainingScreen.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case SPAWN -> {
+                world.requestEnemies(trainingScreen.counts());
+                state = State.TRAINING;
+            }
+            case CLOSE -> state = State.TRAINING;
+            case NONE -> {
+            }
+        }
+    }
+
+    /**
+     * Entrenamiento: arena de práctica sin fin. Al caer todos se empieza
+     * otra vez directamente; el menú de enemigos se conserva entre reintentos
+     * para que las cantidades elegidas no se pierdan.
+     */
+    private void startTraining() {
+        inStory = false;
+        inTraining = true;
+        if (trainingScreen == null) {
+            trainingScreen = new TrainingScreen(WIDTH, HEIGHT, mixer); // Entrando desde el menú principal: cantidades por defecto.
+        }
+        startGame(World.training(WIDTH, HEIGHT, mixer), this::startTraining);
+    }
+
     private void startSurvival() {
+        inStory = false; // En Supervivencia no hay progreso que guardar.
+        inTraining = false;
         startGame(new World(WIDTH, HEIGHT, mixer), this::showSurvivalEnd);
     }
 
@@ -382,9 +517,30 @@ public final class Game implements Runnable {
         storyLevel = level;
         storyEntry = carry;
         transition = null; // Un reintento o una pantalla nueva no heredan un fundido a medias.
+        inStory = true;
+        inTraining = false;
+        savedCheckpoint = -1; // Pantalla nueva: sea cual sea su punto de partida, hay que guardarlo.
         // El compañero sigue si estaba y su mando está conectado; si no, entra luego como siempre.
         PlayerInput second = carry != null && input.hasSecondGamepad() ? input.secondPlayerInput() : null;
         startGame(World.story(WIDTH, HEIGHT, level, checkpoint, mixer, carry, second), this::showStoryEnd);
+        saveStoryProgress(); // Al empezar ya se guarda: si el juego se cierra luego, «Continuar» trae esto.
+    }
+
+    /**
+     * Guarda el punto de control de la pantalla en curso, solo si cambió
+     * respecto al último guardado: no vale escribir el fichero en cada paso.
+     * Solo en Historia ({@link #inStory}); Supervivencia no tiene progreso.
+     */
+    private void saveStoryProgress() {
+        if (!inStory || world == null) {
+            return;
+        }
+        int checkpoint = world.checkpoint();
+        if (checkpoint == savedCheckpoint) {
+            return;
+        }
+        progressStore.save(new ProgressStore.Progress(storyLevel, checkpoint));
+        savedCheckpoint = checkpoint;
     }
 
     /**
@@ -447,6 +603,11 @@ public final class Game implements Runnable {
                     transition.render(g); // El fundido desde negro.
                 }
             }
+            case TRAINING -> world.render(g, device);
+            case TRAINING_MENU -> {
+                world.render(g, device);
+                trainingScreen.render(g, device);
+            }
             case TRANSITION -> {
                 world.render(g, device);
                 transition.render(g);
@@ -458,6 +619,8 @@ public final class Game implements Runnable {
             case GAMEOVER -> gameOver.render(g, device);
             case STORY_OVER -> storyOver.render(g, device);
             case DEMO_END -> demoEnd.render(g, device);
+            case STORY_MENU -> storyMenu.render(g, device);
+            case LEVEL_SELECT -> levelSelect.render(g, device);
         }
     }
 

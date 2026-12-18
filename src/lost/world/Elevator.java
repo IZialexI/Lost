@@ -29,15 +29,29 @@ final class Elevator {
     private static final Color OPEN = new Color(60, 255, 170);
 
     private final Rectangle2D.Double area;
+    /** Si invita a entrar con una flecha: en la arena de Entrenamiento los enemigos salen de ella y no hace falta. */
+    private final boolean entrance;
     private boolean open;
+    /** Cuánto lleva la puerta de abierta (0 cerrada, OPEN_TIME del todo abierta); al cerrar, baja con la misma animación al revés. */
     private double openTime;
 
     Elevator(Rectangle2D.Double area) {
+        this(area, true);
+    }
+
+    /** @param entrance si la flecha que invita a entrar se dibuja o no. */
+    Elevator(Rectangle2D.Double area, boolean entrance) {
         this.area = area;
+        this.entrance = entrance;
     }
 
     void open() {
         open = true;
+    }
+
+    /** Cierra la puerta: la animación sigue desde donde estaba, sin saltos. */
+    void close() {
+        open = false;
     }
 
     boolean isOpen() {
@@ -46,7 +60,9 @@ final class Elevator {
 
     void update(double dt) {
         if (open) {
-            openTime += dt;
+            openTime = Math.min(OPEN_TIME, openTime + dt);
+        } else if (openTime > 0) {
+            openTime = Math.max(0, openTime - dt);
         }
     }
 
@@ -89,8 +105,9 @@ final class Elevator {
         g.setColor(INSIDE);
         g.fillRect(x, y, w, h);
 
-        // Las dos hojas de la puerta se separan desde el centro.
-        double opening = open ? Math.min(1, openTime / OPEN_TIME) : 0;
+        // Las dos hojas de la puerta se separan desde el centro; al cerrar,
+        // openTime baja y hacen el mismo recorrido al revés.
+        double opening = Math.min(1, openTime / OPEN_TIME);
         int leaf = (int) (w / 2.0 * (1 - opening));
         g.setColor(DOOR);
         g.fillRect(x, y, leaf, h);
@@ -108,7 +125,7 @@ final class Elevator {
         g.fillRect(x + w / 2 - 20, y - frame - 12, 40, 6);
         g.setColor(new Color(light.getRed(), light.getGreen(), light.getBlue(), 40));
         g.fillRect(x - frame, y - frame - 18, w + 2 * frame, h + frame + 18); // Reflejo tenue en el marco.
-        if (!open) {
+        if (!open || !entrance) {
             return;
         }
         // Flecha hacia arriba sobre la puerta: aquí se entra pulsando arriba.

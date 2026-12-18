@@ -2,6 +2,10 @@ package lost.world;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
+import java.util.Map;
+
+import lost.input.DeviceType;
+import lost.level.Level;
 
 /**
  * Lo que cambia de un modo de juego a otro dentro de la partida: qué
@@ -22,6 +26,14 @@ interface GameRules {
 
     /** Texto del HUD arriba a la derecha («Ronda 3», el nombre de la zona...). */
     String hudText();
+
+    /**
+     * Avisos extra del HUD que pinta el modo (en Entrenamiento, el botón que
+     * abre su menú), después del texto del modo. La mayoría de los modos no
+     * pinta nada.
+     */
+    default void renderHud(Graphics2D g, DeviceType device, int width) {
+    }
 
     /** Lo que estas reglas pintan en el mundo (el ascensor), ya con la cámara aplicada. */
     default void renderScene(Graphics2D g, double clock) {
@@ -52,5 +64,9 @@ interface GameRules {
     /** Tramo del último punto de control alcanzado: desde ahí se reintenta. */
     default int checkpoint() {
         return 0;
+    }
+
+    /** Enemigos pedidos desde fuera; solo el modo Entrenamiento los encola, el resto lo ignora. */
+    default void request(Map<Level.EnemyType, Integer> counts) {
     }
 }

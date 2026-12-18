@@ -20,11 +20,18 @@ final class MenuList {
 
     private final String[] labels;
     private final boolean[] enabled;
+    private final String disabledSuffix;
     private final MenuNav nav;
 
     MenuList(SoundPlayer sounds, String[] labels, boolean[] enabled) {
+        this(sounds, labels, enabled, SOON);
+    }
+
+    /** Lista con las opciones deshabilitadas marcadas con {@code disabledSuffix} en vez de «Próximamente». */
+    MenuList(SoundPlayer sounds, String[] labels, boolean[] enabled, String disabledSuffix) {
         this.labels = labels;
         this.enabled = enabled;
+        this.disabledSuffix = disabledSuffix;
         this.nav = new MenuNav(labels.length, sounds);
     }
 
@@ -39,6 +46,11 @@ final class MenuList {
 
     int selected() {
         return nav.selected();
+    }
+
+    /** Marca esa opción sin sonar: para fijar la selección inicial de un menú. */
+    void select(int index) {
+        nav.select(index);
     }
 
     /**
@@ -58,7 +70,7 @@ final class MenuList {
         for (int i = 0; i < labels.length; i++) {
             boolean selected = i == nav.selected();
             g.setColor(!enabled[i] ? MenuPainter.DIM : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
-            String text = (selected ? "▶ " : "") + labels[i] + (enabled[i] ? "" : SOON);
+            String text = (selected ? "▶ " : "") + labels[i] + (enabled[i] ? "" : disabledSuffix);
             MenuPainter.centered(g, width, text, firstBaselineY + i * SPACING);
         }
     }

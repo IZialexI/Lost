@@ -38,7 +38,7 @@ public final class ControlsScreen {
 
     private static final String RESET_LABEL = "Restablecer predeterminados";
     private static final int FIRST_ROW_Y = 148;
-    private static final int ROW_HEIGHT = 38;
+    private static final int ROW_HEIGHT = 35;
     private static final int GLYPH_SIZE = 26;
     /** La fila que espera pulsación se avisa en dorado, como la barra de la prueba de entrada. */
     private static final Color PENDING = new Color(240, 200, 60);

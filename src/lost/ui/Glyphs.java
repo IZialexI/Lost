@@ -99,6 +99,24 @@ public final class Glyphs {
         }
     }
 
+    /**
+     * El texto de un aviso, como el de {@link #drawPrompt} pero sin glifo: para
+     * poder agrupar varios glifos bajo una sola etiqueta.
+     *
+     * @return el ancho dibujado.
+     */
+    public static int drawPromptText(Graphics2D g, String text, int x, int y, int size) {
+        Graphics2D copy = (Graphics2D) g.create();
+        try {
+            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, size * 0.5f));
+            int textWidth = copy.getFontMetrics().stringWidth(text);
+            drawCenteredText(copy, text, PROMPT_TEXT, x, y, textWidth, size);
+            return textWidth;
+        } finally {
+            copy.dispose();
+        }
+    }
+
     /** Botones principales: círculo con la letra (Xbox) o el símbolo (PlayStation). */
     private static int drawFaceButton(Graphics2D g, Button button, DeviceType device, int x, int y, int size) {
         g.setColor(BUTTON_FILL);

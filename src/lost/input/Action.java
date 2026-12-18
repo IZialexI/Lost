@@ -34,6 +34,9 @@ public enum Action {
     THROW("Lanzar", KeyEvent.VK_Q, Button.NORTH),
     // Gancho: se apunta con la dirección y tira hacia un borde o un enemigo.
     HOOK("Gancho", KeyEvent.VK_E, Button.LEFT_TRIGGER),
+    // Abre el menú de enemigos de Entrenamiento. En el teclado es Tab: Swing se
+    // lo queda para cambiar de foco, así que la ventana le quita esa travesía.
+    ENEMY_MENU("Menú de enemigos", KeyEvent.VK_TAB, Button.BACK),
     // En el menú sale del juego; en el juego, vuelve al menú.
     EXIT("Salir", KeyEvent.VK_ESCAPE, Button.START);
 
