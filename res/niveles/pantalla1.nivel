@@ -27,7 +27,7 @@ solido 920 1060 220 20 plataforma
 solido 1180 1060 520 440 pared
 solido 1700 1400 700 100 suelo
 solido 1800 960 180 20 plataforma
-solido 2080 1130 180 20 plataforma
+solido 2080 1280 180 20 plataforma
 solido 2190 900 150 20 plataforma
 # Bloque de la planta de oficinas: su cara izquierda (580 px) también se corre.
 solido 2400 820 600 680 pared
@@ -40,20 +40,20 @@ solido 3000 260 40 420 pared
 solido 4240 260 40 420 pared
 solido 5480 260 40 420 pared
 solido 6720 260 40 420 pared
-# Mobiliario alto en las salas: plataformas para pelear en dos alturas.
-solido 3260 680 220 20 plataforma
-solido 4560 660 240 20 plataforma
-solido 5120 680 200 20 plataforma
-solido 6200 660 240 20 plataforma
+# Mobiliario alto en las salas: plataformas para pelear en dos alturas (120 px: se suben de un salto).
+solido 3260 700 220 20 plataforma
+solido 4560 700 240 20 plataforma
+solido 5120 700 200 20 plataforma
+solido 6200 700 240 20 plataforma
 # Techo del pasillo: una losa (por encima se ve el interior de la torre).
 solido 6760 380 1240 40 techo
 
-# --- 4. Sala final ---
+# --- 4. Sala final (escalones de 130 px: suelo, plataformas bajas, plataformas altas) ---
 solido 8000 1300 1760 200 suelo
-solido 8150 1110 240 20 plataforma
-solido 9370 1110 240 20 plataforma
-solido 8560 920 220 20 plataforma
-solido 9000 920 220 20 plataforma
+solido 8150 1170 240 20 plataforma
+solido 9370 1170 240 20 plataforma
+solido 8560 1040 220 20 plataforma
+solido 9000 1040 220 20 plataforma
 # Lucernario de cristal: no se agarra.
 solido 8000 0 1760 120 techo noagarre
 
@@ -69,16 +69,16 @@ seccion oficinas
 control 2880 660 120 160
 sala 3040 260 1200 560
 camara 3040 260 1200 560 3640 520
-enemigo ligero 3370 680 1
+enemigo ligero 3370 700 1
 enemigo pesado 3980 820
 sala 4280 260 1200 560
 camara 4280 260 1200 560 4880 520
-enemigo ligero 4680 660
+enemigo ligero 4680 700
 enemigo pesado 5300 820
 sala 5520 260 1200 560
 camara 5520 260 1200 560 6120 520
 enemigo pesado 5800 820
-enemigo ligero 6320 660
+enemigo ligero 6320 700
 enemigo ligero 6600 820
 
 seccion pasillo
@@ -90,9 +90,9 @@ enemigo ninja 7560 820
 seccion sala_final
 control 7860 600 140 220
 sala 8000 120 1760 1180
-enemigo ligero 8270 1110 1
-enemigo ligero 9490 1110
-enemigo ligero 8670 920 1
+enemigo ligero 8270 1170 1
+enemigo ligero 9490 1170
+enemigo ligero 8670 1040 1
 enemigo pesado 8500 1300 1
 enemigo pesado 9300 1300
 enemigo ninja 9100 1300
