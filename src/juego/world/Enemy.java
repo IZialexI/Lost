@@ -59,6 +59,14 @@ abstract class Enemy extends Entity {
     private static final int VISION_RAYS = 28;
     private static final Color VISION_LIGHT = new Color(255, 236, 170, 34);
     private static final Color VISION_NOTICING = new Color(255, 120, 60, 60);
+    /**
+     * La luz del cono en la capa de luz. Se pide más larga y abierta de lo que ve y se recorta a lo que ve:
+     * así llega con fuerza hasta los bordes en vez de apagarse justo donde aún te pueden ver.
+     */
+    private static final double VISION_GLOW_LENGTH = VISION_RANGE * 1.3;
+    private static final double VISION_GLOW_HALF_ANGLE = Math.toRadians(45);
+    private static final double VISION_GLOW = 0.6;
+    private static final double VISION_GLOW_NOTICING = 0.85;
     private static final Color EXCLAIM_COLOR = new Color(255, 70, 50);
     /** Patrulla sin activar: despacio, y se para un momento en cada punta antes de girarse. */
     private static final double PATROL_SPEED = 70;
@@ -875,13 +883,7 @@ abstract class Enemy extends Entity {
     }
 
     void render(Graphics2D g) {
-        BufferedImage frame = traversal != null ? traversalFrame()
-                : thrown ? thrownAnimation.loop(age, 14)
-                : knockdown > 0 ? knockedAnimation.during(1 - knockdown / KNOCKDOWN_TIME)
-                : stun > 0 ? stunnedAnimation.loop(age, 6) : currentFrame();
-        // Corriendo pared arriba se pinta de espaldas a la pared, como el jugador pegado a ella.
-        int drawFacing = traversal != null && traversal.isWallRunning() ? -traversal.side() : facing;
-        Sprite.draw(g, frame, centerX(), y + height, drawFacing, hurtFlash > 0 ? HURT_TINT : warningTint());
+        Sprite.draw(g, visibleFrame(), centerX(), y + height, drawFacing(), hurtFlash > 0 ? HURT_TINT : warningTint());
 
         if (stun > 0 && !thrown) {
             // Estrellitas girando sobre la cabeza: aturdido.
@@ -894,10 +896,38 @@ abstract class Enemy extends Entity {
                 g.fillOval(sx - 4, sy - 4, 8, 8);
             }
         }
+    }
+
+    /** Lo que es información y no mundo (barras, «!»): se pinta sobre la luz, para leerlo también a oscuras. */
+    void renderOverlay(Graphics2D g) {
         if (isAlert()) {
             renderBars(g); // Sin activar no hay barras: muere de un golpe.
         }
         renderExclaim(g);
+    }
+
+    /** El fotograma que se ve ahora mismo. */
+    protected final BufferedImage visibleFrame() {
+        return traversal != null ? traversalFrame()
+                : thrown ? thrownAnimation.loop(age, 14)
+                : knockdown > 0 ? knockedAnimation.during(1 - knockdown / KNOCKDOWN_TIME)
+                : stun > 0 ? stunnedAnimation.loop(age, 6) : currentFrame();
+    }
+
+    /** Hacia dónde se pinta: corriendo pared arriba, de espaldas a la pared, como el jugador pegado a ella. */
+    protected final int drawFacing() {
+        return traversal != null && traversal.isWallRunning() ? -traversal.side() : facing;
+    }
+
+    /** Las luces que da en este fotograma: sin activar, su cono de visión (recortado por los sólidos, como la vista). */
+    void collectLights(World world, Lighting lighting) {
+        if (isAlert() || !isAlive()) {
+            return;
+        }
+        boolean noticing = awareness == Awareness.NOTICING;
+        Color color = noticing ? VISION_NOTICING : VISION_LIGHT;
+        lighting.addCone(centerX(), eyeY(), VISION_GLOW_LENGTH, facing > 0 ? 0 : Math.PI, VISION_GLOW_HALF_ANGLE,
+                color.getRGB() & 0xFFFFFF, noticing ? VISION_GLOW_NOTICING : VISION_GLOW, visionShape(world));
     }
 
     /** El «!» sobre la cabeza: crece mientras se da cuenta y se queda un momento al entrar en combate. */
@@ -924,6 +954,15 @@ abstract class Enemy extends Entity {
         if (isAlert() || !isAlive()) {
             return;
         }
+        Color light = awareness == Awareness.NOTICING ? VISION_NOTICING : VISION_LIGHT;
+        // Más intensa cerca de los ojos y apagándose hacia el final del alcance.
+        g.setPaint(new java.awt.RadialGradientPaint((float) centerX(), (float) eyeY(), (float) VISION_RANGE,
+                new float[] { 0, 1 }, new Color[] { light, new Color(light.getRed(), light.getGreen(), light.getBlue(), 0) }));
+        g.fill(visionShape(world));
+    }
+
+    /** Lo que ve, como forma: el cono con cada rayo cortado en el primer sólido. */
+    private java.awt.geom.Path2D.Double visionShape(World world) {
         double eyeX = centerX();
         double eyeY = eyeY();
         java.awt.geom.Path2D.Double cone = new java.awt.geom.Path2D.Double();
@@ -936,11 +975,7 @@ abstract class Enemy extends Entity {
             cone.lineTo(eyeX + dx * reach, eyeY + dy * reach);
         }
         cone.closePath();
-        Color light = awareness == Awareness.NOTICING ? VISION_NOTICING : VISION_LIGHT;
-        // Más intensa cerca de los ojos y apagándose hacia el final del alcance.
-        g.setPaint(new java.awt.RadialGradientPaint((float) eyeX, (float) eyeY, (float) VISION_RANGE,
-                new float[] { 0, 1 }, new Color[] { light, new Color(light.getRed(), light.getGreen(), light.getBlue(), 0) }));
-        g.fill(cone);
+        return cone;
     }
 
     /** El dibujo de subir (o correr por la pared) y de saltar. */

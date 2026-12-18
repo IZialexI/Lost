@@ -2,11 +2,13 @@ package juego.world;
 
 import java.awt.Color;
 import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 import juego.audio.SoundPlayer;
 import juego.sprite.Animation;
+import juego.sprite.Sprite;
 import juego.sprite.WeaponTrack;
 
 /**
@@ -119,6 +121,16 @@ final class Brute extends Enemy {
 
     /** Aviso de la estocada eléctrica: la porra chispea en azul en vez de en naranja. */
     private static final Color ELECTRIC_TINT = new Color(120, 190, 255, 200);
+
+    /**
+     * Luz de la punta de la porra (radio en px y fuerza): tenue en la mano, crece en el aviso y es un
+     * fogonazo en el golpe. Ámbar como su dibujo; azul en la estocada, como su aviso.
+     */
+    private static final double CLUB_LIGHT_RADIUS = 90;
+    private static final double CLUB_LIGHT_STRIKE_RADIUS = 190;
+    private static final double CLUB_LIGHT = 0.45;
+    private static final int CLUB_LIGHT_RGB = 0xFFD650;
+    private static final int CLUB_LIGHT_THRUST_RGB = 0x78BEFF;
 
     private Phase phase = Phase.CHASE;
     private double phaseTime;
@@ -300,6 +312,23 @@ final class Brute extends Enemy {
             case SWING -> attack.strike.during(swingProgress());
             case RECOVER -> RECOVERING.during(phaseTime / RECOVER_TIME);
         };
+    }
+
+    @Override
+    void collectLights(World world, Lighting lighting) {
+        super.collectLights(world, lighting);
+        Point2D.Double tip = isAlive() ? Sprite.electricTip(visibleFrame()) : null;
+        if (tip == null) {
+            return;
+        }
+        // Aturdido o lanzado, el ataque ya está cortado (cancelAttack): la fase no es de golpe.
+        double charge = phase == Phase.SWING ? 1 : phase == Phase.WINDUP ? 0.6 * Math.min(1, phaseTime / windupTime()) : 0;
+        // Los arcos chisporrotean: la luz tiembla un poco, sin llegar a apagarse.
+        double crackle = 0.88 + 0.12 * Math.sin(age * 37) * Math.sin(age * 23);
+        lighting.addLight(centerX() + drawFacing() * tip.x, y + height + tip.y,
+                CLUB_LIGHT_RADIUS + (CLUB_LIGHT_STRIKE_RADIUS - CLUB_LIGHT_RADIUS) * charge,
+                charge > 0 && attack == Attack.THRUST ? CLUB_LIGHT_THRUST_RGB : CLUB_LIGHT_RGB,
+                (CLUB_LIGHT + (1 - CLUB_LIGHT) * charge) * crackle);
     }
 
     /** Durante el aviso parpadea para que se vea venir. */

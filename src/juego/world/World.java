@@ -130,6 +130,8 @@ public final class World {
     private static final double NEON_INTENSITY = 0.42;
     private static final double NEON_REACH = 160;
     private static final int MAX_NEON_LIGHTS = 16;
+    /** Un enemigo más lejos de la vista que esto (px) no puede iluminarla: su cono de visión es lo que más llega. */
+    private static final double ENEMY_LIGHT_REACH = Enemy.VISION_RANGE + 40;
     /** Brillo mínimo alrededor de cada jugador. */
     private static final double PLAYER_GLOW_RADIUS = 150;
     private static final double PLAYER_GLOW = 0.5;
@@ -364,6 +366,9 @@ public final class World {
         effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
         for (Enemy enemy : enemies) {
+            if (!camera.sees(enemy.bounds(), ENEMY_LIGHT_REACH)) {
+                continue;
+            }
             // Los conos de visión, detrás de todos los personajes.
             Graphics2D copy = (Graphics2D) g.create();
             enemy.renderVision(copy, this);
@@ -396,6 +401,12 @@ public final class World {
             player.renderHook(copy);
             copy.dispose();
         }
+        // Las barras, el «!» y la línea de puntería avisan: tampoco los tapa la oscuridad.
+        for (Enemy enemy : enemies) {
+            Graphics2D copy = (Graphics2D) g.create();
+            enemy.renderOverlay(copy);
+            copy.dispose();
+        }
         effects.renderEmissive(g, camera.view());
         renderSparks(g);
         renderPopups(g);
@@ -403,8 +414,9 @@ public final class World {
 
     /**
      * Reúne las luces de este fotograma: las del nivel y las de todo lo que
-     * brilla (balas, destellos, chispas de choque, el ascensor, los neones de
-     * los bordes agarrables y un brillo mínimo alrededor de cada jugador).
+     * brilla (balas, destellos, chispas de choque, el ascensor, los conos de
+     * visión y las porras de los enemigos, los neones de los bordes agarrables
+     * y un brillo mínimo alrededor de cada jugador).
      */
     private void collectLights() {
         Rectangle2D.Double view = camera.view();
@@ -417,6 +429,11 @@ public final class World {
         }
         effects.emitLights(lighting);
         rules.collectLights(lighting, clock);
+        for (Enemy enemy : enemies) {
+            if (camera.sees(enemy.bounds(), ENEMY_LIGHT_REACH)) {
+                enemy.collectLights(this, lighting); // Su cono de visión y la porra eléctrica.
+            }
+        }
         int neon = 0;
         for (Rectangle2D.Double solid : solids) {
             Level.Material material = materials.get(solid);

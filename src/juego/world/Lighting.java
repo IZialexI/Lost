@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.GraphicsDevice;
+import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -36,7 +37,8 @@ import juego.level.Level;
  * <li>{@link #addCone}: un cono con vértice en un punto, dirección y apertura
  *     cualesquiera (hacia abajo = {@code Math.PI / 2}). El cono de visión
  *     horizontal de un enemigo es {@code angle = 0} (o {@code Math.PI}) y la
- *     mitad de su apertura como {@code halfAngle}.
+ *     mitad de su apertura como {@code halfAngle}. Con un recorte, la luz no
+ *     sale de esa forma: así los sólidos tapan el cono de visión.
  * </ul>
  * Las luces dinámicas se olvidan al pintar: hay que repetirlas cada fotograma.
  * {@link World#lighting()} da la instancia; en {@code World.update} cada
@@ -50,7 +52,7 @@ final class Lighting {
     private static final int SPRITE = 128;
     private static final int MAX_DYNAMIC = 96;
     /** Tiras en que se reparte el último paso (ver {@link #blit}). */
-    private static final int STRIPS = 4;
+    private static final int STRIPS = 8;
     /** Lo que dura el degradado entre dos zonas de ambiente (px de mundo). */
     private static final double ZONE_BLEND = 240;
     /** Fuerza del velo de color que deja una luz sobre la escena. */
@@ -84,6 +86,8 @@ final class Lighting {
     private final double[] dIntensity = new double[MAX_DYNAMIC];
     private final int[] dRgb = new int[MAX_DYNAMIC];
     private final boolean[] dCone = new boolean[MAX_DYNAMIC];
+    /** Forma (en el mundo) de la que esa luz no puede salir, o {@code null}. */
+    private final Shape[] dClip = new Shape[MAX_DYNAMIC];
     private int dynamic;
 
     private final AffineTransform transform = new AffineTransform();
@@ -108,6 +112,7 @@ final class Lighting {
         if (dynamic >= MAX_DYNAMIC || intensity <= 0) {
             return;
         }
+        dClip[dynamic] = null;
         set(dynamic++, x, y, radius, 0, 0, rgb, intensity, false);
     }
 
@@ -118,9 +123,18 @@ final class Lighting {
      * @param halfAngle mitad de su apertura (radianes, menos de π/2).
      */
     void addCone(double x, double y, double length, double angle, double halfAngle, int rgb, double intensity) {
+        addCone(x, y, length, angle, halfAngle, rgb, intensity, null);
+    }
+
+    /**
+     * Como el otro cono, pero sin salirse de {@code clip} (en coordenadas de mundo).
+     * Las demás luces atraviesan los sólidos; esta no, si el recorte ya los tiene en cuenta.
+     */
+    void addCone(double x, double y, double length, double angle, double halfAngle, int rgb, double intensity, Shape clip) {
         if (dynamic >= MAX_DYNAMIC || intensity <= 0) {
             return;
         }
+        dClip[dynamic] = clip;
         set(dynamic++, x, y, length, angle, halfAngle, rgb, intensity, true);
     }
 
@@ -301,12 +315,18 @@ final class Lighting {
         }
         m.setComposite(pass == 0 ? STRENGTH[(int) Math.round(dIntensity[i] * 32)] : TINT_STRENGTH[(int) Math.round(dIntensity[i] * 32)]);
         BufferedImage sprite = coneSprites.computeIfAbsent(quantize(dRgb[i]), Lighting::coneSprite);
+        if (dClip[i] != null) {
+            transform.setToScale(1.0 / SCALE, 1.0 / SCALE);
+            transform.translate(-camX, -camY);
+            m.setClip(transform.createTransformedShape(dClip[i]));
+        }
         // El sprite apunta a +x con el vértice en el medio del borde izquierdo y ancho completo = alto.
         transform.setToTranslation(cx, cy);
         transform.rotate(dAngle[i]);
         transform.scale(length / SPRITE, length * Math.tan(dHalf[i]) * 2 / SPRITE);
         transform.translate(0, -SPRITE / 2.0);
         m.drawImage(sprite, transform, null);
+        m.setClip(null);
     }
 
     /** Colores parecidos comparten sprite (4 bits por canal): el caché no crece con cada luz nueva. */

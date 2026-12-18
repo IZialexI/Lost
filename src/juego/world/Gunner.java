@@ -285,10 +285,10 @@ final class Gunner extends Enemy {
         };
     }
 
-    /** Además del cuerpo, la línea que avisa de adónde va a disparar. */
+    /** Además de las barras, la línea que avisa de adónde va a disparar: es un aviso y se tiene que ver a oscuras. */
     @Override
-    void render(Graphics2D g) {
-        super.render(g);
+    void renderOverlay(Graphics2D g) {
+        super.renderOverlay(g);
         if (phase == Phase.AIM || phase == Phase.BURST) {
             boolean locked = phase == Phase.BURST || phaseTime >= AIM_TIME - AIM_LOCK_TIME;
             g.setColor(locked ? AIM_LOCKED : AIM);

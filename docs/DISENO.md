@@ -584,7 +584,8 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - **Campo de visión**: un cono hacia donde miran de **520 px** de alcance y **±32°**, desde los ojos.
   **Los sólidos lo tapan**: no ven a través de paredes ni plataformas, ni detrás de ellos. Se ve como
   una **luz tenue** (crema, más intensa cerca de los ojos) recortada por los mismos sólidos (rayos
-  contra los sólidos, `World.rayLength`); se tiñe de naranja mientras se dan cuenta.
+  contra los sólidos, `World.rayLength`); se tiñe de naranja mientras se dan cuenta. Ese cono **ilumina
+  de verdad** en la capa de luz: en las oficinas a oscuras se ve lo que ellos ven (ver «Efectos y luz»).
 - **Al ver a un jugador** pasan a `NOTICING`: se quedan mirando con un **«!»** rojo que crece encima
   de la cabeza y a los **0,35 s** (`Enemy.NOTICE_TIME`) entran en combate (`ALERT`; el «!» se queda
   0,5 s). Un golpe que no los mata (derribo, onda, patada del gancho) los mete en combate al momento.
@@ -664,16 +665,25 @@ desplaza. Se pintan en dos pasadas: *suelo* (manchas, polvo y sangre, que la luz
 **Iluminación** (`Lighting`): capa **encima del mundo y debajo de lo emisivo y el HUD**. Es un lienzo a un
 **tercio de resolución** (3×3 px de pantalla) que se rellena con la oscuridad ambiente de la zona; cada luz es
 un sprite pre-calculado (radial o cono, por color) que **quita oscuridad** (se suman) y deja un velo de su
-color (32 %). Presupuesto ≤ 2 ms: medido, **~1,7–1,9 ms** a 1280×720 sin tarjeta gráfica (la mezcla final
-se reparte en 4 tiras en paralelo cuando se pinta en memoria; con ventana se hace de una vez). A media
+color (32 %). Presupuesto ≤ 2 ms: medido, **~1,4–1,8 ms** a 1280×720 sin tarjeta gráfica (la mezcla final
+se reparte en 8 tiras en paralelo cuando se pinta en memoria; con ventana se hace de una vez). A media
 resolución (2×2) pasaba de 2,8 ms, de ahí el tercio.
 - **API para otros sistemas**, cada fotograma, en `World.collectLights()` (o desde `GameRules.collectLights`):
   `lighting.addLight(x, y, radio, 0xRRGGBB, intensidad)` y
   `lighting.addCone(x, y, largo, ángulo, mitadDeApertura, 0xRRGGBB, intensidad)` (ángulo 0 = derecha,
-  π/2 = abajo). **Cono de visión de los enemigos**: el integrador llama a `addCone` con el vértice en los ojos,
-  `ángulo` 0 o π según hacia dónde mira y `mitadDeApertura` la mitad del cono pintado. Las luces dinámicas se
-  olvidan al pintar. Acceso: `World.lighting()` (y `World.effects()` para chispas/sangre/polvo).
-- **Luces propias del mundo**: destello del disparo, balas (radio 90), chispas de choque, el ascensor (rojo
+  π/2 = abajo). Con un `Shape` de más (en coordenadas de mundo), el cono **se recorta** a esa forma.
+  Las luces dinámicas se olvidan al pintar. Acceso: `World.lighting()` (y `World.effects()` para chispas/sangre/polvo).
+- **Luces de los enemigos** (`Enemy.collectLights`, 18/12, *propuesta* de números):
+  - **Cono de visión** (solo sin activar): intensidad 0,6, y 0,85 mientras se dan cuenta. Recortado a la misma
+    forma que se pinta, así que los sólidos lo tapan y solo ilumina lo que ven (520 px, ±32°). Se pide más largo
+    (×1,3) y abierto (±45°) de lo que ven para que el borde de la zona de peligro se distinga.
+  - **Porra eléctrica** del pesado: luz en la punta, que tiembla un poco. Radio 90 e intensidad 0,45 en la mano,
+    crece durante el aviso y llega a 190 y 1 en el golpe. Ámbar; azul en la estocada, como su aviso. La punta se
+    busca en el propio dibujo (`Sprite.electricTip`, por los colores `ELEC` de `make.py`): vale para todas las
+    animaciones. Consecuencia: en la oscuridad al pesado se le localiza por la porra.
+- **Sobre la luz** se pintan también las barras de los enemigos, el «!» y la línea de puntería del ligero
+  (`Enemy.renderOverlay`): son avisos y a oscuras no se leían.
+- **Luces propias del mundo**: destello del disparo (radio 150, 0,09 s), balas (radio 90), chispas de choque, el ascensor (rojo
   fijo / verde que late, con un haz hacia abajo al abrirse), **neón de los bordes agarrables** (una luz cada
   260 px, cian arriba y magenta en las caras de pared, máx. 16 por fotograma) y un **brillo mínimo de 150 px
   alrededor de cada jugador** (Eclipse se lee siempre).
@@ -681,7 +691,7 @@ resolución (2×2) pasaba de 2,8 ms, de ahí el tercio.
   **solo con las lámparas de techo** (dos por sala, una titila y otra tiene avería); pasillo del ninja en
   penumbra (0,78) con neones magenta/cian y una lámpara roja con avería; sala final (0,64) con lucernarios y
   la luz del ascensor. **Supervivencia**: arena a 0,08, dos lámparas de techo y un foco central.
-- Propuesta, no hecho: mapa de normales / sombras proyectadas por los sólidos (las luces atraviesan paredes).
+- Propuesta, no hecho: mapa de normales / sombras proyectadas por los sólidos (las luces, salvo el cono de visión, atraviesan paredes).
 
 Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
@@ -897,3 +907,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Tanda enemigos, fase 4: ataques variados que se alternan y se pueden parar todos: pesado (porrazo, estocada eléctrica, barrido), ligero (ráfaga de pie, de rodilla en tierra y culatazo), ninja (dos órdenes de combo, tajo en salto, estocada tras el dash); el ninja salta como el jugador, rebota en las paredes y hace el dash en cualquier dirección; Eclipse alterna dos versiones de su combo.
 - 18/12/2026 — Fusión de las ramas sprites y enemigos: las posturas nuevas (trepar, saltar, ataques variados, combo alternativo) salen ya con los diseños; con la porra corta, la estocada del pesado baja a 80 px de alcance (empieza a 70) y el barrido a 64; todas las armas del pesado con grosor 2,0 para el parry.
 - 18/12/2026 — Tanda efectos: balas como trazadores con estela, destello de boca y chispas al impactar (la devuelta, en cian; hitbox igual); `Effects` con pools de partículas (polvo al deslizarse, aterrizar, frenar y en la onda; sangre por golpes que quitan vida, más en el 3.º del combo y la muerte, con manchas que se desvanecen; chispas contra la guardia); opción «Sangre: Sí/No» guardada (`core/OptionsStore`, `world/GameOptions`); capa de luz `Lighting` (ambiente por zona, luces radiales y de techo en cono, parpadeo, API `addLight`/`addCone`) con formato nuevo `ambiente`/`luz` en los niveles; Pantalla 1 y arena iluminadas; neón de los bordes, ascensor y brillo de jugadores emiten luz; el cable y la marca del gancho se pintan sobre la luz. `GameRules.collectLights` y `Player.renderHook` (ahora visible) son los dos puntos de contacto con código ajeno.
+- 18/12/2026 — Fusión de la rama efectos: el cono de visión ilumina en la capa de luz, recortado por los sólidos (`Lighting.addCone` con recorte); la porra eléctrica da luz en la punta, más fuerte en el aviso y el golpe (`Sprite.electricTip`); el destello del disparo ya la daba; barras, «!» y línea de puntería se pintan sobre la luz (`Enemy.renderOverlay`); tirar a un enemigo mientras escala también sangra; la mezcla de la luz va en 8 tiras (antes 4) para seguir en ≤ 2 ms.

@@ -4,6 +4,7 @@ import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -27,7 +28,45 @@ public final class Sprite {
     /** Copias ya recoloradas: un fotograma se recolorea una vez, no en cada pintado. */
     private static final Map<BufferedImage, BufferedImage> RECOLORED = new IdentityHashMap<>();
 
+    /**
+     * Los tonos de la punta de la porra eléctrica: los exactos de {@code ELEC} en {@code .sim/sprites/make.py}
+     * (si se cambian allí, hay que cambiarlos aquí). Ningún otro dibujo los usa. Formato 0xRRGGBB.
+     */
+    private static final int[] ELECTRIC = { 0xFFFABE, 0xFFD650, 0xC88C1E };
+
+    /** La punta eléctrica de cada fotograma, ya buscada; {@code null} si no se ve. */
+    private static final Map<BufferedImage, Point2D.Double> ELECTRIC_TIPS = new IdentityHashMap<>();
+
     private Sprite() {
+    }
+
+    /**
+     * Dónde brilla la porra eléctrica en ese fotograma: el centro de sus píxeles, en pantalla y medido desde los
+     * pies (x hacia delante, y hacia abajo), o {@code null} si no se ve. Sale del propio dibujo, así que sirve
+     * para cualquier animación, también las que no tienen recorrido del arma ({@link WeaponTrack}).
+     */
+    public static Point2D.Double electricTip(BufferedImage frame) {
+        return ELECTRIC_TIPS.computeIfAbsent(frame, Sprite::findElectricTip);
+    }
+
+    private static Point2D.Double findElectricTip(BufferedImage frame) {
+        double sumX = 0;
+        double sumY = 0;
+        int count = 0;
+        for (int y = 0; y < frame.getHeight(); y++) {
+            for (int x = 0; x < frame.getWidth(); x++) {
+                int argb = frame.getRGB(x, y);
+                for (int tone : ELECTRIC) {
+                    if ((argb >>> 24) != 0 && (argb & 0xFFFFFF) == tone) {
+                        sumX += x + 0.5;
+                        sumY += y + 0.5;
+                        count++;
+                    }
+                }
+            }
+        }
+        return count == 0 ? null : new Point2D.Double((sumX / count - frame.getWidth() / 2.0) * SCALE,
+                (sumY / count - frame.getHeight()) * SCALE);
     }
 
     /** El fotograma con el acento del jugador 2 (naranja) en lugar del de Eclipse; el resto, igual. */
