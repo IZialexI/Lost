@@ -16,4 +16,6 @@ rm -rf out
 $JDK javac -d out $(find src -name '*.java')
 # res: los sonidos y los dibujos, que el juego lee como recursos.
 # --enable-native-access: permiso para llamar a SDL3 (código nativo).
-$JDK java --enable-native-access=ALL-UNNAMED -cp out:res juego.Main
+# -Dsun.java2d.opengl=true: pipeline OpenGL en vez del blit de software XRender
+# (en XWayland el escalado por software se comía la CPU y clava el rendimiento).
+$JDK java --enable-native-access=ALL-UNNAMED -Dsun.java2d.opengl=true -cp out:res juego.Main
