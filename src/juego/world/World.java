@@ -131,7 +131,7 @@ public final class World {
     private static final double NEON_RADIUS = 110;
     private static final double NEON_INTENSITY = 0.42;
     private static final double NEON_REACH = 160;
-    private static final int MAX_NEON_LIGHTS = 28;
+    private static final int MAX_NEON_LIGHTS = 16;
     /** Brillo mínimo alrededor de cada jugador. */
     private static final double PLAYER_GLOW_RADIUS = 150;
     private static final double PLAYER_GLOW = 0.5;
@@ -382,6 +382,12 @@ public final class World {
     private void renderEmissive(Graphics2D g) {
         for (Bullet bullet : bullets) {
             bullet.render(g);
+        }
+        // El cable y la marca del gancho son guía para el jugador: se ven siempre, aunque la sala esté a oscuras.
+        for (Player player : players) {
+            Graphics2D copy = (Graphics2D) g.create();
+            player.renderHook(copy);
+            copy.dispose();
         }
         effects.renderEmissive(g, camera.view());
         renderSparks(g);

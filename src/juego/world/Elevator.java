@@ -67,11 +67,11 @@ final class Elevator {
         int rgb = open ? 0x3CFFAA : 0xFF325A;
         double pulse = open ? 0.8 + 0.2 * Math.sin(clock * 6) : 1;
         double cx = area.getCenterX();
-        lighting.addLight(cx, area.y - 30, 360, rgb, 0.9 * pulse);
-        lighting.addLight(cx, area.getCenterY(), 240, rgb, 0.7 * pulse);
+        lighting.addLight(cx, area.y - 30, 300, rgb, 0.9 * pulse);
+        lighting.addLight(cx, area.getCenterY(), 200, rgb, 0.7 * pulse);
         if (open) {
             // Un haz que sale por la puerta abierta hacia el suelo de delante.
-            lighting.addCone(cx, area.y + 10, 420, Math.PI / 2, Math.toRadians(50), rgb, 0.6 * pulse);
+            lighting.addCone(cx, area.y + 10, 340, Math.PI / 2, Math.toRadians(50), rgb, 0.6 * pulse);
         }
     }
 

@@ -358,6 +358,17 @@ final class Effects {
         return n;
     }
 
+    /** Destellos de boca de arma vivos. */
+    int flashes() {
+        int n = 0;
+        for (int i = 0; i < FLASH_CAPACITY; i++) {
+            if (fLife[i] > 0) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     int stains() {
         int n = 0;
         for (int i = 0; i < STAIN_CAPACITY; i++) {

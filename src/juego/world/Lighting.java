@@ -4,6 +4,7 @@ import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
+import java.awt.GraphicsDevice;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -12,6 +13,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import juego.level.Level;
 
@@ -20,8 +22,8 @@ import juego.level.Level;
  * <b>quitan</b> oscuridad (se suman: dos luces juntas iluminan más) y le
  * dejan un velo de su color. Se pinta encima del mundo y debajo del HUD.
  * <p>
- * Para que cueste poco, la capa es un único lienzo a <b>media resolución</b>
- * (cada píxel suyo son 2×2 de pantalla, que además casa con el pixel art) y
+ * Para que cueste poco, la capa es un único lienzo a <b>un tercio de resolución</b>
+ * (cada píxel suyo son 3×3 de pantalla: más fino no cabe en el presupuesto de 2 ms) y
  * cada luz es un sprite pre-calculado que se estira: nada de recorrer píxeles
  * en cada fotograma.
  *
@@ -42,11 +44,13 @@ import juego.level.Level;
  */
 final class Lighting {
 
-    /** Cada píxel de la capa son 2×2 de pantalla. */
-    private static final int SCALE = 2;
+    /** Cada píxel de la capa son 3×3 de pantalla (con 2×2 la luz costaba más de 2 ms). */
+    private static final int SCALE = 3;
     /** Lado del sprite de una luz (se estira al tamaño pedido). */
     private static final int SPRITE = 128;
     private static final int MAX_DYNAMIC = 96;
+    /** Tiras en que se reparte el último paso (ver {@link #blit}). */
+    private static final int STRIPS = 4;
     /** Lo que dura el degradado entre dos zonas de ambiente (px de mundo). */
     private static final double ZONE_BLEND = 240;
     /** Fuerza del velo de color que deja una luz sobre la escena. */
@@ -87,7 +91,7 @@ final class Lighting {
     Lighting(Level level, int viewWidth, int viewHeight) {
         this.viewWidth = viewWidth;
         this.viewHeight = viewHeight;
-        this.map = new BufferedImage(viewWidth / SCALE, viewHeight / SCALE, BufferedImage.TYPE_INT_ARGB_PRE);
+        this.map = new BufferedImage((viewWidth + SCALE - 1) / SCALE, (viewHeight + SCALE - 1) / SCALE, BufferedImage.TYPE_INT_ARGB_PRE);
         List<Level.Ambient> sorted = new ArrayList<>(level.ambients());
         sorted.sort(Comparator.comparingDouble(Level.Ambient::fromX));
         this.zones = sorted;
@@ -210,7 +214,32 @@ final class Lighting {
             m.dispose();
         }
         dynamic = 0;
-        g.drawImage(map, 0, 0, viewWidth, viewHeight, null);
+        blit(g);
+    }
+
+    /**
+     * Estira la capa sobre la pantalla. Mezclar con transparencia 1280×720 píxeles
+     * es lo más caro de la luz (~2 ms con el pintado por software), así que, si el
+     * destino es una imagen en memoria (pintado por software), se reparte en
+     * tiras que se mezclan a la vez: franjas disjuntas, sin pisarse. Con una
+     * ventana (superficie del sistema, que ya acelera la mezcla) se hace de una vez.
+     */
+    private void blit(Graphics2D g) {
+        boolean software = g.getDeviceConfiguration().getDevice().getType() == GraphicsDevice.TYPE_IMAGE_BUFFER;
+        if (!software) {
+            g.drawImage(map, 0, 0, map.getWidth() * SCALE, map.getHeight() * SCALE, null);
+            return;
+        }
+        int stripHeight = viewHeight / STRIPS;
+        Graphics2D[] parts = new Graphics2D[STRIPS];
+        for (int i = 0; i < STRIPS; i++) {
+            parts[i] = (Graphics2D) g.create();
+            parts[i].clipRect(0, i * stripHeight, viewWidth, i == STRIPS - 1 ? viewHeight - i * stripHeight : stripHeight);
+        }
+        IntStream.range(0, STRIPS).parallel().forEach(i -> parts[i].drawImage(map, 0, 0, map.getWidth() * SCALE, map.getHeight() * SCALE, null));
+        for (Graphics2D part : parts) {
+            part.dispose();
+        }
     }
 
     /** Rellena el ambiente: cada zona su color y, entre zonas, un degradado. */

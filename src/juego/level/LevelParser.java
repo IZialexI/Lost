@@ -147,7 +147,7 @@ public final class LevelParser {
         return new Level.Block(box, material, grabbable);
     }
 
-    /** {@code luz radial|techo x y radio #color intensidad [neon|averia]}. */
+    /** {@code luz radial|techo x y radio rrggbb intensidad [neon|averia]}. */
     private static Level.Light light(String[] words) {
         Level.LightType type = switch (words[1]) {
             case "radial" -> Level.LightType.RADIAL;
@@ -169,12 +169,12 @@ public final class LevelParser {
         return new Level.Light(type, number(words, 2), number(words, 3), number(words, 4), color(words[5]), intensity, flicker);
     }
 
-    /** Un color como {@code #rrggbb}. */
+    /** Un color como {@code rrggbb} (sin «#»: en el fichero eso empieza un comentario). */
     private static int color(String word) {
-        if (!word.matches("#[0-9a-fA-F]{6}")) {
-            throw new IllegalArgumentException("color «" + word + "»: se espera #rrggbb");
+        if (!word.matches("[0-9a-fA-F]{6}")) {
+            throw new IllegalArgumentException("color «" + word + "»: se espera rrggbb, p. ej. ffc080");
         }
-        return Integer.parseInt(word.substring(1), 16);
+        return Integer.parseInt(word, 16);
     }
 
     private static Level.EnemyType enemyType(String word) {

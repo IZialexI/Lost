@@ -902,7 +902,6 @@ final class Player extends Entity {
     }
 
     void render(Graphics2D g) {
-        renderHook(g);
         // Parpadea mientras es invulnerable tras recibir daño.
         if (invulnerability > 0 && state != State.DEAD && (int) (invulnerability * 20) % 2 == 0) {
             return;
@@ -1386,7 +1385,7 @@ final class Player extends Entity {
     }
 
     /** El cable mientras tira y, si no, el círculo sobre lo que se está apuntando (el apuntado no se dibuja). */
-    private void renderHook(Graphics2D g) {
+    void renderHook(Graphics2D g) {
         if (state == State.HOOK) {
             double reach = Math.min(stateTime / HOOK_THROW_TIME, 1);
             double fromX = centerX() + facing * 8;
