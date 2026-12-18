@@ -286,7 +286,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   Salir, con el récord bajo el título. **Historia** empieza la Pantalla 1. Entrenamiento sale
   en gris con «Próximamente» y confirmarlo no hace nada. Esc / Start salen directo.
 - **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
-  Controles · Pantalla completa (sí/no) · Sonido · Volver. El sonido sigue en
+  Controles · Pantalla completa (sí/no) · **Sangre (sí/no)** · Sonido · Volver. El sonido sigue en
   gris «Próximamente». Esc también vuelve. «Volver»
   regresa a donde se abrieron.
 - **Controles**: una fila por acción (todas menos Salir, que siempre vuelve y
@@ -477,8 +477,10 @@ pies**.
 | `ascensor <x> <y> <ancho> <alto>` | Ascensor que termina la pantalla; se abre al limpiar su tramo |
 | `fondo <desde x> <hasta x> <tema> [suelo]` | Fondo medio de ese tramo horizontal; se alinea con su suelo (por defecto, el de la salida) |
 | `decorado <tipo> <x> <pies>` | Decorado sin colisión (`res/escenarios/deco_<tipo>.png`) |
+| `ambiente <desde x> <hasta x> <oscuridad> [rrggbb]` | Oscuridad ambiente de ese tramo horizontal: 0 = a plena luz, 1 = negro; el color (por defecto `080a18`) es el tono de la sombra. Entre dos zonas se funde en 240 px. Sin ninguna orden `ambiente` ni `luz`, el nivel no se oscurece |
+| `luz radial\|techo <x> <y> <radio> <rrggbb> <intensidad> [neon\|averia]` | Luz fija. `radial`: foco redondo de ese radio. `techo`: cono hacia abajo de ese largo (apertura de 76°) con una lámpara dibujada en (x, y). Intensidad 0–1. `neon`: titila; `averia`: se apaga a rachas |
 
-Un error dice el fichero y la línea. La arena de Supervivencia es `supervivencia.nivel`: mismos sólidos
+Los colores se escriben **sin `#`** (en el fichero eso empieza un comentario). Un error dice el fichero y la línea. La arena de Supervivencia es `supervivencia.nivel`: mismos sólidos
 de siempre, cámara fija y el techo invisible marcado `noagarre`.
 
 - **Agarre**: `World.isGrabbable(sólido)` dice si sus bordes se pueden agarrar (por defecto sí). Los
@@ -535,6 +537,50 @@ PNG se commitean). 1 píxel de arte = 2 de pantalla.
   fuera de la vista se saltan). Unos **3,3 ms por fotograma** en la sala final, sin tarjeta gráfica.
 - **Propuesta, no hecho**: capa de primer plano (> 1,0) y lluvia; se dejaron fuera para no tapar la
   acción ni meter ruido.
+
+### Efectos y luz (`world/Effects`, `world/Lighting`, `world/GameOptions`)
+Una capa que no toca la jugabilidad (la hitbox de las balas, el parry y la IA siguen igual).
+
+**Balas como trazadores** (`Bullet`): una línea de 34 px orientada según su velocidad (núcleo blanco, cuerpo
+de color, halo), con una **estela** de sus últimas 8 posiciones (cada 1/90 s) que se afina y se desvanece.
+Roja la del enemigo; **cian** (el color del jugador) la devuelta por parry. Hitbox: la misma, 12×12 px.
+Destello de 0,09 s en la boca del arma al disparar (con su luz) y chispas al dar en un sólido.
+
+**Partículas** (`Effects`): pools de **512 partículas** y **96 manchas** (arrays paralelos y cursor circular:
+sin objetos por fotograma; si se llena, se pisan las más viejas). Coordenadas de mundo, así que la cámara las
+desplaza. Se pintan en dos pasadas: *suelo* (manchas, polvo y sangre, que la luz oscurece) y *emisiva*
+(chispas y destellos, que brillan sobre la oscuridad; también las balas, el cable y la marca del gancho).
+- **Polvo**: al deslizarse (cada 0,045 s, atrás), al aterrizar con velocidad > 620 px/s, al frenar corriendo
+  (> 380 px/s y pierde > 90 px/s en un paso) y a los dos lados de la onda expansiva. Se desvanece en ~0,6 s.
+- **Sangre**: solo si el golpe **quita vida sin guardia** (enemigo roto) o mata; `Enemy.consumeBlood()` da la
+  vida perdida. Gotas = 5 + 5 por punto de vida perdida (tope 44); ×1,8 en el último golpe del combo
+  (`HEAVY`) y ×2,6 al matar (`FATAL`); sale en la dirección del golpe. Caen (gravedad 1500) y al tocar un
+  suelo dejan una **mancha** que dura 9 s y se desvanece los últimos 3. Los jugadores heridos sangran
+  igual. Contra la guardia (estamina) salen **chispas**; el parry ya tiene las suyas.
+- **Opciones → «Sangre: Sí/No»** (`GameOptions.blood()`, guardada en `~/.local/share/juego/opciones` por
+  `core/OptionsStore`). Con «No» la sangre se sustituye por chispas.
+
+**Iluminación** (`Lighting`): capa **encima del mundo y debajo de lo emisivo y el HUD**. Es un lienzo a un
+**tercio de resolución** (3×3 px de pantalla) que se rellena con la oscuridad ambiente de la zona; cada luz es
+un sprite pre-calculado (radial o cono, por color) que **quita oscuridad** (se suman) y deja un velo de su
+color (32 %). Presupuesto ≤ 2 ms: medido, **~1,7–1,9 ms** a 1280×720 sin tarjeta gráfica (la mezcla final
+se reparte en 4 tiras en paralelo cuando se pinta en memoria; con ventana se hace de una vez). A media
+resolución (2×2) pasaba de 2,8 ms, de ahí el tercio.
+- **API para otros sistemas**, cada fotograma, en `World.collectLights()` (o desde `GameRules.collectLights`):
+  `lighting.addLight(x, y, radio, 0xRRGGBB, intensidad)` y
+  `lighting.addCone(x, y, largo, ángulo, mitadDeApertura, 0xRRGGBB, intensidad)` (ángulo 0 = derecha,
+  π/2 = abajo). **Cono de visión de los enemigos**: el integrador llama a `addCone` con el vértice en los ojos,
+  `ángulo` 0 o π según hacia dónde mira y `mitadDeApertura` la mitad del cono pintado. Las luces dinámicas se
+  olvidan al pintar. Acceso: `World.lighting()` (y `World.effects()` para chispas/sangre/polvo).
+- **Luces propias del mundo**: destello del disparo, balas (radio 90), chispas de choque, el ascensor (rojo
+  fijo / verde que late, con un haz hacia abajo al abrirse), **neón de los bordes agarrables** (una luz cada
+  260 px, cian arriba y magenta en las caras de pared, máx. 16 por fotograma) y un **brillo mínimo de 150 px
+  alrededor de cada jugador** (Eclipse se lee siempre).
+- **Pantalla 1** (ver `pantalla1.nivel`): atrio claro (0,10, focos blancos fríos); oficinas casi negras (0,88)
+  **solo con las lámparas de techo** (dos por sala, una titila y otra tiene avería); pasillo del ninja en
+  penumbra (0,78) con neones magenta/cian y una lámpara roja con avería; sala final (0,64) con lucernarios y
+  la luz del ascensor. **Supervivencia**: arena a 0,08, dos lámparas de techo y un foco central.
+- Propuesta, no hecho: mapa de normales / sombras proyectadas por los sólidos (las luces atraviesan paredes).
 
 Todos los números están como constantes al principio de cada clase, para
 ajustarlos al probar.
@@ -720,3 +766,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 18/12/2026 — Tanda nivel, fase 3: modo Historia en el menú y Pantalla 1 (atrio, tres oficinas de cámara fija, pasillo con un ninja y sala final), puntos de control con reintento, pantalla de fin propia de Historia, ascensor que se abre al limpiar la sala final y fin de la demo con el glifo de confirmar; coop en Historia con revivir cuando nadie persigue.
 - 18/12/2026 — Tanda nivel, fase 4: escenarios en tres capas con parallax (ciudad con el eclipse, interior de la torre por tramos, sólidos con textura y neón en los bordes agarrables) y decorado, generados en `.sim/escenarios/make.py`; la cámara mira 110 px por encima del jugador; plataformas ajustadas para subirse de un salto (el salto llega a 146 px).
 - 18/12/2026 — Fusión de las ramas de la noche (controles, jugador, nivel): el gancho usa el `World.isGrabbable` del nivel (respeta `noagarre`) y `World.enemies()` (fuera el `getEnemies()` duplicado); derribar a un enemigo dormido deslizándose lo despierta, a él y a su sala, como cualquier golpe.
+- 18/12/2026 — Tanda efectos: balas como trazadores con estela, destello de boca y chispas al impactar (la devuelta, en cian; hitbox igual); `Effects` con pools de partículas (polvo al deslizarse, aterrizar, frenar y en la onda; sangre por golpes que quitan vida, más en el 3.º del combo y la muerte, con manchas que se desvanecen; chispas contra la guardia); opción «Sangre: Sí/No» guardada (`core/OptionsStore`, `world/GameOptions`); capa de luz `Lighting` (ambiente por zona, luces radiales y de techo en cono, parpadeo, API `addLight`/`addCone`) con formato nuevo `ambiente`/`luz` en los niveles; Pantalla 1 y arena iluminadas; neón de los bordes, ascensor y brillo de jugadores emiten luz; el cable y la marca del gancho se pintan sobre la luz. `GameRules.collectLights` y `Player.renderHook` (ahora visible) son los dos puntos de contacto con código ajeno.
