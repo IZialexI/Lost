@@ -15,7 +15,7 @@ import java.util.Locale;
  * orden por línea, para poder hacer pantallas sin tocar código. El formato
  * está documentado en {@code docs/DISENO.md} («Formato de los niveles»).
  * <p>
- * Las órdenes {@code sala}, {@code enemigo} y {@code ascensor} se refieren al
+ * Las órdenes {@code sala}, {@code oleada}, {@code enemigo}, {@code ascensor} y {@code salida} se refieren al
  * último {@code seccion} (y los enemigos, a la última {@code sala}), así el
  * fichero se lee de arriba abajo como se juega. Un error dice la línea.
  */
@@ -40,6 +40,10 @@ public final class LevelParser {
     private final List<Level.Decor> decor = new ArrayList<>();
     private final List<Level.Ambient> ambients = new ArrayList<>();
     private final List<Level.Light> lights = new ArrayList<>();
+    private Level.Exit exit;
+    private final List<Level.Rain> rains = new ArrayList<>();
+    /** Oleada en curso: los enemigos que vengan son de ella. Vuelve a 1 al empezar otra sección. */
+    private int wave = 1;
     /** Sala en curso: los enemigos que vengan son de ella. Se cierra al empezar otra sección. */
     private int room = -1;
 
@@ -100,6 +104,7 @@ public final class LevelParser {
                 // El punto de control llega con «control»; hasta entonces, el de la sección anterior.
                 sections.add(new Level.Section(words[1], null, null));
                 room = -1;
+                wave = 1;
             }
             case "control" -> {
                 Level.Section last = currentSection(words[0]);
@@ -117,6 +122,15 @@ public final class LevelParser {
                 currentSection(words[0]);
                 elevator = new Level.Elevator(rect(words, 1), sections.size() - 1);
             }
+            case "oleada" -> {
+                currentSection(words[0]);
+                wave = (int) number(words, 1);
+            }
+            case "salida" -> {
+                currentSection(words[0]);
+                exit = new Level.Exit(rect(words, 1), sections.size() - 1);
+            }
+            case "lluvia" -> rains.add(new Level.Rain(number(words, 1), number(words, 2)));
             case "fondo" -> backdrops.add(new Level.Backdrop(number(words, 1), number(words, 2), words[3],
                     words.length > 4 ? number(words, 4) : Double.NaN));
             case "ambiente" -> ambients.add(new Level.Ambient(number(words, 1), number(words, 2), number(words, 3),
@@ -169,7 +183,7 @@ public final class LevelParser {
             right = Math.max(number(words, i + 1), number(words, i + 2));
         }
         return new Level.EnemySpawn(enemyType(words[1]), number(words, 2), number(words, 3), sections.size() - 1, room,
-                facing, left, right);
+                facing, left, right, wave);
     }
 
     /** {@code luz radial|techo x y radio rrggbb intensidad [neon|averia]}. */
@@ -243,6 +257,6 @@ public final class LevelParser {
         backdrops.replaceAll(b -> Double.isNaN(b.floorY()) ? new Level.Backdrop(b.fromX(), b.toX(), b.theme(), start.y) : b);
         return new Level(name, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
-                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights));
+                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains));
     }
 }

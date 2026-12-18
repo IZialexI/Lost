@@ -567,6 +567,9 @@ pies**.
 | `control <x> <y> <ancho> <alto>` | Punto de control del tramo: se guarda al entrar; se reaparece en el centro de su borde de abajo |
 | `sala <x> <y> <ancho> <alto>` | Habitación del tramo; los enemigos que siguen son de ella |
 | `enemigo ligero\|pesado\|ninja <x> <pies> [mira] [patrulla <x1> <x2>]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x |
+| `oleada <n>` | Los enemigos que siguen son de la oleada n de su tramo (por defecto, la 1). De la 2 en adelante no están al empezar: llegan, ya en combate y con el aviso «REFUERZOS», al caer la anterior |
+| `salida <x> <y> <ancho> <alto>` | Salida al aire libre: se abre al limpiar su tramo (todas sus oleadas) y, al entrar, lanza la cinemática final |
+| `lluvia <desde x> <hasta x>` | Tramo a la intemperie: llueve |
 | `ascensor <x> <y> <ancho> <alto>` | Ascensor que termina la pantalla; se abre al limpiar su tramo |
 | `fondo <desde x> <hasta x> <tema> [suelo]` | Fondo medio de ese tramo horizontal; se alinea con su suelo (por defecto, el de la salida) |
 | `decorado <tipo> <x> <pies>` | Decorado sin colisión (`res/escenarios/deco_<tipo>.png`) |
@@ -626,6 +629,43 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
   siguientes; los de tramos anteriores no vuelven. El HUD dice «Pantalla 1 · <tramo>».
 - Al terminar: si el nivel tiene `siguiente`, empieza esa pantalla; si no, el fin de la demo.
 
+### Pantalla 3: plantas ejecutivas y azotea (`res/niveles/pantalla3.nivel`)
+Última de la demo: **11400 × 2100 px**, 40 enemigos normales (34 colocados y 6 de refuerzo), **sin jefe** y sin
+`siguiente`: su salida lanza la cinemática final. Todo son *propuestas*. Un punto de control por tramo:
+1. **Planta ejecutiva** (x 40–3780): recepción, despachos y sala de juntas; tres salas de 1200 × 560 de
+   **cámara fija** para el sigilo, con 2, 4 y 4 enemigos (aquí ya hay ninjas de ronda).
+2. **Ático** (x 3820–5560): una sala de 800 px de alto con altillos a 120 y 240 px; 6 enemigos.
+3. **Fachada** (x 5600–6900): se sale a una terraza con lluvia y se sube de y 2000 a 760 por fuera: pasarelas
+   de limpiacristales de 120 en 120 px y, al final, 400 px corriendo por la pared. Una cornisa a y 1300 impide
+   subirla entera corriendo desde abajo. Caerse es volver a la terraza, no morir. 6 enemigos.
+4. **Azotea** (x 6900–8900): maquinaria, vallas de neón y un patio hundido entre paredes de 340 px; 6 enemigos.
+5. **Helipuerto** (x 8900–10860): **dos oleadas de 6** (2 pesados, 2 ligeros y 2 ninjas; después 1, 2 y 3). Los
+   refuerzos salen por las puertas de las casetas y los ninjas caen del cielo. Al limpiarlo, «HELIPUERTO DESPEJADO» y la
+   salida (`world/RooftopExit`) pasa de rojo a verde: basta con entrar.
+
+El borde derecho de la azotea lo cierran sólidos invisibles apilados de **menos de 120 px**, que así no cuentan como
+pared a la que pegarse. **Ambiente**: interiores a 0,52 y 0,48 con luz cálida; exterior a 0,26–0,34 con la luz del
+eclipse y neones. **Lluvia** (`world/Rain`): dos capas inclinadas por el viento, solo dibujo (~0,5 ms).
+
+### Cinemática final (`world/EscapeCutscene`)
+Al entrar en la salida se quita el control y, en **22 s**, con el propio motor: bandas negras y el eclipse → plano corto
+de **las llaves del jefe** en la mano de Eclipse, que aprieta el mando (no se explica cómo las tiene) → llegan 13
+guardias y ninjas por la izquierda, desde arriba y por el borde → baja el transporte blindado (foco, polvo,
+temblor) → corre y salta dentro mientras disparan → despega entre chispas → se aleja sobre la ciudad hacia el
+eclipse → fundido y «FIN DE LA DEMO». Sin diálogos.
+- **Todo va con un solo reloj**: cada plano tiene su segundo, así que siempre acaba. Los jugadores se mueven con su
+  física y una entrada escrita; quien no haya subido en el segundo 13 sube igual. Los enemigos son figurantes
+  y nadie hiere a nadie.
+- **Saltarla**: confirmar, Esc/Start o Intro (en ella Start no pausa). No hace caso en los primeros 0,8 s, por si se llega
+  machacando el salto.
+- **Coop**: suben los dos; a 0,4 s, en negro, cada uno se coloca en su marca, entero y en pie aunque estuviera abatido. El
+  jugador 2 no puede entrar a mitad.
+- **Enganche del jefe**: en `pantalla3.nivel`, un tramo nuevo con él antes de la `salida` y la línea `salida` debajo de
+  ese tramo; se abrirá al caer y la cinemática no cambia.
+- **Dibujos**: `cine_transporte…` (cerrado, abierto, inclinado y dos tamaños de lejos) y `cine_llaves…`, en
+  `make.py` (`images_cine`). Los personajes usan las animaciones que ya había.
+- Se probó fuera de la ventana: las capturas las hace `.sim/juego/world/CapturasP3.java` en `/tmp/pantalla3-*.png`.
+
 ### Escenarios (`world/Scenery`, `res/escenarios/`)
 Tres capas con parallax, pixel art generado por código (`.sim/escenarios/make.py`, numpy + Pillow; los
 PNG se commitean). 1 píxel de arte = 2 de pantalla.
@@ -641,8 +681,9 @@ PNG se commitean). 1 píxel de arte = 2 de pantalla.
 - **Rendimiento**: las imágenes se amplían ×2 una sola vez al cargarlas, a formato compatible con la
   pantalla; cada fotograma solo copia lo visible (fondos recortados al tramo, sólidos y decorado
   fuera de la vista se saltan). Unos **3,3 ms por fotograma** en la sala final, sin tarjeta gráfica.
-- **Propuesta, no hecho**: capa de primer plano (> 1,0) y lluvia; se dejaron fuera para no tapar la
-  acción ni meter ruido.
+- **Pantalla 3**: fondo lejano `cima` (la ciudad desde arriba, con el eclipse grande) y medios `ejecutiva`, `atico`,
+  `fachada` y `azotea` (los dos últimos, torres vecinas con el cielo transparente).
+- **Propuesta, no hecho**: capa de primer plano (> 1,0); se dejó fuera para no tapar la acción.
 
 ### Efectos y luz (`world/Effects`, `world/Lighting`, `world/GameOptions`)
 Una capa que no toca la jugabilidad (la hitbox de las balas, el parry y la IA siguen igual).
@@ -912,3 +953,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Fusión de las ramas sprites y enemigos: las posturas nuevas (trepar, saltar, ataques variados, combo alternativo) salen ya con los diseños; con la porra corta, la estocada del pesado baja a 80 px de alcance (empieza a 70) y el barrido a 64; todas las armas del pesado con grosor 2,0 para el parry.
 - 18/12/2026 — Tanda efectos: balas como trazadores con estela, destello de boca y chispas al impactar (la devuelta, en cian; hitbox igual); `Effects` con pools de partículas (polvo al deslizarse, aterrizar, frenar y en la onda; sangre por golpes que quitan vida, más en el 3.º del combo y la muerte, con manchas que se desvanecen; chispas contra la guardia); opción «Sangre: Sí/No» guardada (`core/OptionsStore`, `world/GameOptions`); capa de luz `Lighting` (ambiente por zona, luces radiales y de techo en cono, parpadeo, API `addLight`/`addCone`) con formato nuevo `ambiente`/`luz` en los niveles; Pantalla 1 y arena iluminadas; neón de los bordes, ascensor y brillo de jugadores emiten luz; el cable y la marca del gancho se pintan sobre la luz. `GameRules.collectLights` y `Player.renderHook` (ahora visible) son los dos puntos de contacto con código ajeno.
 - 18/12/2026 — Fusión de la rama efectos: el cono de visión ilumina en la capa de luz, recortado por los sólidos (`Lighting.addCone` con recorte); la porra eléctrica da luz en la punta, más fuerte en el aviso y el golpe (`Sprite.electricTip`); el destello del disparo ya la daba; barras, «!» y línea de puntería se pintan sobre la luz (`Enemy.renderOverlay`); tirar a un enemigo mientras escala también sangra; la mezcla de la luz va en 8 tiras (antes 4) para seguir en ≤ 2 ms.
+- 18/12/2026 — Pantalla 3 (plantas ejecutivas, ático, fachada, azotea y helipuerto) y cinemática final de la demo (`EscapeCutscene`): llaves, emboscada, transporte blindado y huida hacia el eclipse; se puede saltar. Órdenes nuevas del nivel: `oleada`, `salida` y `lluvia`. Variable `JUEGO_PANTALLA` para empezar Historia en una pantalla. La pantalla de fin de la demo ya no dice que Eclipse sube al siguiente piso.

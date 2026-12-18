@@ -1,0 +1,252 @@
+# Pantalla 3: las plantas ejecutivas, la fachada y la azotea. Solo enemigos normales, sin jefe.
+# Formato: docs/DISENO.md, «Niveles». Posiciones de enemigos y decorados = centro de los pies.
+# No lleva «siguiente»: su salida (el helipuerto) lanza la cinemática final y después, el fin de la demo.
+#
+# Recorrido, de izquierda a derecha:
+#   1. planta ejecutiva  x 40-3780     tres salas de cámara fija, para el sigilo (suelo a y 2000)
+#   2. ático             x 3820-5560   sala de dos alturas con altillos
+#   3. fachada           x 5600-6900   terraza a la intemperie y subida por fuera (de y 2000 a 760)
+#   4. azotea            x 6900-8900   cubierta con maquinaria y un patio hundido
+#   5. helipuerto        x 8900-10860  dos oleadas y la salida
+#
+# PARA METER EL JEFE: una «seccion» nueva entre las dos oleadas y la «salida», con su «control» y el
+# jefe como enemigo, y la línea «salida» debajo de ella: se abrirá al caer él, y la cinemática no cambia.
+nombre Pantalla 3
+tamano 11400 2100
+lejano cima
+jugador 130 2000
+
+# --- Bordes del nivel ---
+solido 0 -40 11400 40 invisible noagarre
+solido 0 1440 40 560 pared
+# El borde de la azotea: no se cae nadie. En trozos de menos de 120 px para que no cuente como pared
+# a la que pegarse (no se ve).
+solido 10860 660 40 100 invisible noagarre
+solido 10860 560 40 100 invisible noagarre
+solido 10860 460 40 100 invisible noagarre
+solido 10860 360 40 100 invisible noagarre
+solido 10860 260 40 100 invisible noagarre
+solido 10860 160 40 100 invisible noagarre
+solido 10860 60 40 100 invisible noagarre
+solido 10860 0 40 60 invisible noagarre
+
+# --- 1. Planta ejecutiva ---
+solido 0 2000 6900 100 suelo
+solido 0 0 3820 1440 techo noagarre
+solido 1300 1440 40 420 pared
+solido 2540 1440 40 420 pared
+solido 3780 1440 40 420 pared
+solido 560 1880 220 20 plataforma
+solido 1620 1880 220 20 plataforma
+solido 2120 1760 220 20 plataforma
+solido 1900 1880 160 20 plataforma
+solido 2860 1880 220 20 plataforma
+solido 3320 1880 220 20 plataforma
+
+# --- 2. Ático: más alto, con altillos a 120 y 240 px ---
+solido 3820 0 1740 1200 techo noagarre
+solido 3780 1200 40 240 pared
+solido 4080 1880 260 20 plataforma
+solido 4420 1760 300 20 plataforma
+solido 4820 1880 220 20 plataforma
+solido 5120 1760 260 20 plataforma
+# La cristalera de salida, con la puerta abajo.
+solido 5560 0 40 1860 pared noagarre
+
+# --- 3. Terraza y fachada ---
+# Pasarelas de limpiacristales, de 120 en 120 px. La cornisa corta la carrera por la pared: hay que rodearla.
+solido 6480 1880 220 20 plataforma
+solido 6220 1760 200 20 plataforma
+solido 6480 1640 200 20 plataforma
+solido 6220 1520 200 20 plataforma
+solido 6480 1400 220 20 plataforma
+solido 6800 1300 100 24 plataforma
+solido 6160 1280 200 20 plataforma
+solido 6480 1160 300 20 plataforma
+# La parte alta de la torre: su cara izquierda es la fachada.
+solido 6900 760 1300 1340 pared
+
+# --- 4. Azotea ---
+solido 7240 640 220 120 suelo
+solido 7560 540 200 20 plataforma
+solido 7880 640 200 20 plataforma
+# Patio hundido: 300 px entre paredes de 340.
+solido 8200 1100 300 1000 suelo
+solido 8500 760 2360 1340 pared
+solido 8260 980 120 20 plataforma
+solido 8680 640 180 20 plataforma
+
+# --- 5. Helipuerto ---
+solido 9180 640 240 20 plataforma
+solido 9500 520 240 20 plataforma
+solido 9820 640 240 20 plataforma
+
+# --- Tramos, salas, enemigos y cámara ---
+seccion planta_ejecutiva
+control 40 1800 300 200
+sala 40 1440 1260 560
+camara 0 1440 1300 560 650 1700
+enemigo ligero 690 1880 1
+enemigo pesado 980 2000 1 patrulla 760 1200
+sala 1340 1440 1200 560
+camara 1340 1440 1200 560 1940 1700
+enemigo ligero 1740 1880 1
+enemigo ninja 2000 2000 1 patrulla 1800 2300
+enemigo ligero 2230 1760 1
+enemigo ligero 2480 2000
+sala 2580 1440 1200 560
+camara 2580 1440 1200 560 3180 1700
+enemigo pesado 2960 2000 1 patrulla 2860 3200
+enemigo ligero 2970 1880 1
+enemigo ninja 3440 1880
+enemigo pesado 3600 2000 -1 patrulla 3400 3700
+
+seccion ático
+control 3780 1840 160 160
+sala 3820 1200 1740 800
+enemigo ligero 4250 1880 1
+enemigo pesado 4600 2000 -1 patrulla 4400 4900
+enemigo ninja 4570 1760 1
+enemigo ligero 4930 1880
+enemigo ninja 5200 2000
+enemigo ligero 5290 1760
+
+seccion fachada
+control 5600 1840 200 160
+enemigo ninja 6100 2000 1
+enemigo ligero 6320 1760
+enemigo ligero 6560 1640
+enemigo ligero 6260 1280 1
+enemigo ninja 6670 1160
+enemigo ligero 7020 760
+
+seccion azotea
+control 6910 600 220 160
+enemigo ligero 7350 640 1
+enemigo pesado 7700 760 1 patrulla 7560 8100
+enemigo ligero 7980 640 1
+enemigo ninja 8350 1100
+enemigo pesado 8800 760 -1 patrulla 8560 8860
+enemigo ligero 8770 640
+
+seccion helipuerto
+control 8900 560 160 200
+enemigo ligero 9340 640 1
+enemigo pesado 9500 760 -1 patrulla 9360 9700
+enemigo ninja 9640 520
+enemigo ligero 9960 640
+enemigo pesado 10150 760 -1
+enemigo ninja 10350 760
+# Refuerzos: los guardias salen por las puertas de la caseta y los ninjas caen de arriba (fuera de la vista).
+oleada 2
+enemigo pesado 8980 760 1
+enemigo ligero 9060 760 1
+enemigo ninja 9300 120 1
+enemigo ninja 9900 100 -1
+enemigo ligero 10780 760 -1
+enemigo ninja 10640 80 -1
+salida 10300 600 200 160
+
+# --- Fondos ---
+fondo 0 3800 ejecutiva 2000
+fondo 3800 5580 atico 2000
+fondo 5580 6900 fachada 2000
+fondo 6900 11400 azotea 760
+
+# --- Decorado ---
+decorado escultura 230 2000
+decorado planta 90 2000
+decorado sofa 420 2000
+decorado lampara 500 2000
+decorado bar 1000 2000
+decorado puerta 1260 2000
+decorado planta 1390 2000
+decorado escritorio 1560 2000
+decorado lampara 1640 2000
+decorado escritorio 1960 2000
+decorado sofa 2360 2000
+decorado escultura 2470 2000
+decorado planta 2620 2000
+decorado mesa 3060 2000
+decorado lampara 3250 2000
+decorado mesa 3440 2000
+decorado bar 3670 2000
+decorado escultura 3960 2000
+decorado sofa 4200 2000
+decorado lampara 4290 2000
+decorado bar 4560 2000
+decorado planta 4760 2000
+decorado sofa 4960 2000
+decorado escritorio 5240 2000
+decorado planta 5500 2000
+decorado climatizador 5760 2000
+decorado barandilla 5900 2000
+decorado barandilla 6028 2000
+decorado andamio 6590 2000
+decorado andamio 6320 2000
+decorado andamio 6320 1880
+decorado andamio 6590 1760
+decorado andamio 6320 1640
+decorado andamio 6590 1520
+decorado andamio 6260 1400
+decorado andamio 6600 1260
+decorado cajas 6790 2000
+decorado antena 6960 760
+decorado parabolica 7160 760
+decorado climatizador 7350 760
+decorado valla 7660 540
+decorado climatizador 8000 760
+decorado baliza 8170 760
+decorado terminal 8440 1100
+decorado baliza 8530 760
+decorado antena 8620 760
+decorado puerta 8980 760
+decorado puerta 9060 760
+decorado parabolica 9160 760
+decorado climatizador 9300 760
+decorado valla 9940 640
+decorado climatizador 9620 760
+decorado baliza 10120 760
+decorado baliza 10840 760
+decorado puerta 10780 760
+
+# --- Lluvia: solo a la intemperie ---
+lluvia 5600 11400
+
+# --- Iluminación: interiores cálidos; fuera, la luz del eclipse y los neones de la ciudad ---
+ambiente 0 3800 0.52 140a10
+luz techo 330 1442 600 ffd9a0 0.95
+luz techo 960 1442 600 ffd9a0 0.95
+luz radial 1000 1930 180 ffb060 0.6
+luz techo 1640 1442 600 ffd9a0 0.95
+luz techo 2260 1442 600 ffd9a0 0.8 neon
+luz radial 1640 1940 170 ffc880 0.7
+luz techo 2880 1442 600 ffd9a0 0.95
+luz techo 3480 1442 600 ffd9a0 0.9 averia
+luz radial 3250 1940 170 ffc880 0.7
+luz radial 3670 1930 180 ffb060 0.6
+ambiente 3800 5580 0.48 120a16
+luz radial 4040 1600 420 ffcf90 0.7
+luz radial 4560 1560 440 ffcf90 0.7
+luz radial 4560 1930 200 ffb060 0.6
+luz radial 5120 1600 420 ffcf90 0.7
+luz radial 4290 1940 170 ffc880 0.7
+ambiente 5580 6900 0.34 120a20
+luz radial 6000 1500 620 ffb08a 0.35
+luz radial 6320 1800 260 ff40c0 0.5 neon
+luz radial 6600 1440 260 40f0ff 0.5
+luz radial 6340 1200 280 ff40c0 0.45 neon
+luz radial 6400 860 520 ffb08a 0.35
+ambiente 6900 8900 0.28 120a20
+luz radial 7200 440 560 ffb08a 0.35
+luz radial 7660 470 300 ff40c0 0.65 neon
+luz radial 8000 460 520 ffb08a 0.35
+luz radial 8350 1060 240 ff5030 0.6 averia
+luz radial 8700 480 480 ffb08a 0.35
+ambiente 8900 11400 0.26 120a20
+luz radial 9020 660 220 ff5030 0.5
+luz radial 9420 420 560 ffb08a 0.35
+luz radial 9940 570 320 ff40c0 0.65 neon
+luz radial 10120 730 120 ffaa46 0.8 neon
+luz radial 10840 730 120 ffaa46 0.8 neon
+luz radial 10480 440 620 ffb08a 0.35

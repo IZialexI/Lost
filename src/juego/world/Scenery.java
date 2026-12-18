@@ -299,6 +299,11 @@ final class Scenery {
                 : solid.height <= 24 ? Level.Material.PLATFORM : Level.Material.FLOOR;
     }
 
+    /** Un dibujo suelto de {@code res/escenarios/}, ya ampliado: las cinemáticas usan los suyos. */
+    static BufferedImage image(String name) {
+        return load(name);
+    }
+
     /** Carga {@code res/escenarios/<name>.png} ampliado ×2 en una imagen compatible. Se lee una vez. */
     private static BufferedImage load(String name) {
         return CACHE.computeIfAbsent(name, Scenery::read);

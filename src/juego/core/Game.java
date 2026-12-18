@@ -1,6 +1,7 @@
 package juego.core;
 
 import java.awt.Graphics2D;
+import java.awt.event.KeyEvent;
 import java.time.Duration;
 
 import juego.audio.Mixer;
@@ -231,7 +232,10 @@ public final class Game implements Runnable {
     }
 
     private void updatePlaying() {
-        if (input.wasPressed(Action.EXIT)) {
+        if (world.isCutscene() && keyboard.wasPressed(KeyEvent.VK_ENTER)) {
+            world.skipCutscene(); // Intro también confirma en los menús; saltar y Start los mira la propia escena.
+        }
+        if (input.wasPressed(Action.EXIT) && !world.isCutscene()) {
             // Esc / Start de cualquier jugador: pausa. El mundo no se toca, así queda congelado.
             pause = new PauseScreen(WIDTH, HEIGHT, mixer);
             state = State.PAUSED;
