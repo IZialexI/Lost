@@ -46,6 +46,11 @@ public final class LevelParser {
     private LevelParser() {
     }
 
+    /** ¿Hay un fichero {@code res/niveles/<file>.nivel}? */
+    public static boolean exists(String file) {
+        return LevelParser.class.getResource(FOLDER + file + ".nivel") != null;
+    }
+
     /** Carga el nivel {@code res/niveles/<file>.nivel}. */
     public static Level load(String file) {
         String path = FOLDER + file + ".nivel";

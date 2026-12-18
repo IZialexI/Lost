@@ -9,6 +9,7 @@ import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Input;
 import juego.input.Keyboard;
+import juego.level.LevelParser;
 import juego.ui.ControlsScreen;
 import juego.ui.DemoEndScreen;
 import juego.ui.GameOverScreen;
@@ -61,6 +62,8 @@ public final class Game implements Runnable {
 
     /** Primera pantalla de Historia; las demás se encadenan con «siguiente» en cada fichero. */
     private static final String FIRST_STORY_LEVEL = "pantalla1";
+    /** Variable de entorno para probar: Historia empieza en esa pantalla (nombre del fichero, sin extensión). */
+    private static final String LEVEL_VARIABLE = "JUEGO_PANTALLA";
 
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
@@ -176,7 +179,7 @@ public final class Game implements Runnable {
     /** El menú decide: «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
     private void updateMenu() {
         switch (menu.update(input, keyboard, SECONDS_PER_UPDATE)) {
-            case STORY -> startStory(FIRST_STORY_LEVEL, 0);
+            case STORY -> startStory(firstStoryLevel(System.getenv(LEVEL_VARIABLE)), 0);
             case SURVIVAL -> startSurvival();
             case OPTIONS -> openOptions(State.MENU);
             case QUIT -> stop();
@@ -316,6 +319,22 @@ public final class Game implements Runnable {
     private void startStory(String level, int checkpoint) {
         storyLevel = level;
         startGame(World.story(WIDTH, HEIGHT, level, checkpoint, mixer), this::showStoryEnd);
+    }
+
+    /**
+     * Por dónde empieza Historia: la primera pantalla o, probando, la que diga
+     * {@code JUEGO_PANTALLA}. Si no existe se avisa y se empieza por la
+     * primera: un nombre mal escrito no debe tirar el juego al confirmar.
+     */
+    static String firstStoryLevel(String requested) {
+        if (requested == null || requested.isBlank()) {
+            return FIRST_STORY_LEVEL;
+        }
+        if (!LevelParser.exists(requested)) {
+            System.err.println(LEVEL_VARIABLE + ": no existe la pantalla «" + requested + "»; se empieza por " + FIRST_STORY_LEVEL);
+            return FIRST_STORY_LEVEL;
+        }
+        return requested;
     }
 
     /** Fin en Historia: reintentar desde el último punto de control o volver al menú. */

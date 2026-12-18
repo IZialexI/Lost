@@ -546,6 +546,10 @@ solo datos). `World` monta el nivel y las reglas de su modo (`GameRules`: `Survi
 rondas, `StoryRules` con lo de Historia). Para añadir una pantalla basta con su fichero y apuntarla
 con `siguiente` desde la anterior.
 
+**Probar una pantalla suelta**: `JUEGO_PANTALLA=<fichero sin extensión> ./run.sh` (p. ej. `pantalla3`) hace que
+«Historia» empiece en ella. Sin la variable (o si el nombre no existe, con un aviso en la consola), empieza en
+la Pantalla 1.
+
 **Formato**: una orden por línea; `#` empieza un comentario. Unidades en píxeles de pantalla, Y hacia
 abajo, (0, 0) arriba a la izquierda del nivel. Personajes y decorados se colocan por el **centro de los
 pies**.
