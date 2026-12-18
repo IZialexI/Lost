@@ -18,6 +18,10 @@ import juego.sprite.WeaponTrack;
  * Ese momento de levantar la porra es el <em>aviso</em>: el jugador tiene
  * tiempo de verlo venir y elegir entre parry, dash o apartarse. El parry
  * corta el combo entero.
+ * <p>
+ * Alterna tres ataques, cada uno con su aviso ({@link Attack}): el combo de
+ * porrazos, la estocada eléctrica (más larga, a la altura del pecho: se
+ * esquiva agachándose) y el barrido (a ras de suelo: se esquiva saltando).
  */
 final class Brute extends Enemy {
 
@@ -70,14 +74,55 @@ final class Brute extends Enemy {
     private static final Animation CLUB_SWING = Animation.load("bruto/porrazo");
     private static final Animation RECOVERING = Animation.load("bruto/recuperar");
     /** Dónde va la porra en cada fotograma del porrazo: la katana puede pararla. */
-    private static final WeaponTrack CLUB = WeaponTrack.load("bruto/porrazo");
+    private static final WeaponTrack CLUB_TRACK = WeaponTrack.load("bruto/porrazo");
     /** Píxeles que recorre en una vuelta completa de la animación de andar. */
     private static final double WALK_CYCLE = 72;
 
     private enum Phase { CHASE, WINDUP, SWING, RECOVER }
 
+    /**
+     * Un ataque: cuándo lo empieza, lo que avisa y lo que dura, su zona de
+     * golpe (alcance hacia delante y franja del cuerpo, desde arriba) y su
+     * dibujo con el recorrido de la porra.
+     */
+    private enum Attack {
+        CLUB(ATTACK_DISTANCE, WINDUP_TIME, SWING_TIME, CLUB_REACH, 10, HEIGHT - 10, RAISE_CLUB, CLUB_SWING, CLUB_TRACK),
+        THRUST(80, 0.6, 0.15, 95, 18, 45, Animation.load("bruto/aviso_estocada"),
+                Animation.load("bruto/estocada"), WeaponTrack.load("bruto/estocada")),
+        SWEEP(ATTACK_DISTANCE, 0.6, 0.15, 80, 50, HEIGHT, Animation.load("bruto/aviso_barrido"),
+                Animation.load("bruto/barrido"), WeaponTrack.load("bruto/barrido"));
+
+        final double distance;
+        final double windup;
+        final double swing;
+        final double reach;
+        final double top;
+        final double bottom;
+        final Animation warning;
+        final Animation strike;
+        final WeaponTrack track;
+
+        Attack(double distance, double windup, double swing, double reach, double top, double bottom,
+                Animation warning, Animation strike, WeaponTrack track) {
+            this.distance = distance;
+            this.windup = windup;
+            this.swing = swing;
+            this.reach = reach;
+            this.top = top;
+            this.bottom = bottom;
+            this.warning = warning;
+            this.strike = strike;
+            this.track = track;
+        }
+    }
+
+    /** Aviso de la estocada eléctrica: la porra chispea en azul en vez de en naranja. */
+    private static final Color ELECTRIC_TINT = new Color(120, 190, 255, 200);
+
     private Phase phase = Phase.CHASE;
     private double phaseTime;
+    /** El ataque en curso (o el que toca): van rotando. */
+    private Attack attack = Attack.CLUB;
     /** Cada porrazo solo puede dar una vez, aunque la zona de golpe dure varios pasos. */
     private boolean swingResolved;
     /** Porrazos ya dados en el combo en curso. */
@@ -117,7 +162,7 @@ final class Brute extends Enemy {
 
                 if (facing != side) {
                     walkSpeed = 0; // Dándose la vuelta: ni anda ni ataca hacia atrás.
-                } else if (gap <= ATTACK_DISTANCE && sameHeight) {
+                } else if (gap <= attack.distance && sameHeight) {
                     walkSpeed = 0;
                     comboHits = 0;
                     comboLanded = false;
@@ -133,14 +178,18 @@ final class Brute extends Enemy {
                 }
             }
             case SWING -> {
-                if (phaseTime >= SWING_TIME) {
+                if (phaseTime >= attack.swing) {
                     comboHits++;
                     // Si aún tiene al jugador al lado, sigue el combo; si no, a recuperarse.
                     double dx = player.centerX() - centerX();
                     double gap = Math.abs(dx) - (width + player.width) / 2;
                     boolean sameHeight = Math.abs(player.centerY() - centerY()) < ATTACK_HEIGHT_TOLERANCE;
-                    boolean keepGoing = comboHits < COMBO_HITS && !comboLanded && gap <= ATTACK_DISTANCE && sameHeight;
-                    setPhase(keepGoing ? Phase.WINDUP : Phase.RECOVER);
+                    boolean keepGoing = attack == Attack.CLUB && comboHits < COMBO_HITS && !comboLanded && gap <= ATTACK_DISTANCE && sameHeight;
+                    if (keepGoing) {
+                        setPhase(Phase.WINDUP);
+                    } else {
+                        finishAttack();
+                    }
                 }
             }
             case RECOVER -> {
@@ -154,7 +203,17 @@ final class Brute extends Enemy {
     @Override
     protected void cancelAttack() {
         // Un parry (o un aturdimiento) corta el combo entero.
+        if (isAttacking()) {
+            finishAttack();
+        } else {
+            setPhase(Phase.RECOVER);
+        }
+    }
+
+    /** Acabado (o cortado) un ataque, se queda expuesto y el próximo será el siguiente de la rueda. */
+    private void finishAttack() {
         comboHits = 0;
+        attack = Attack.values()[(attack.ordinal() + 1) % Attack.values().length];
         setPhase(Phase.RECOVER);
     }
 
@@ -168,22 +227,22 @@ final class Brute extends Enemy {
         if (phase != Phase.SWING || swingResolved) {
             return null;
         }
-        double left = facing > 0 ? x + width : x - CLUB_REACH;
-        return new Rectangle2D.Double(left, y + 10, CLUB_REACH, height - 20);
+        double left = facing > 0 ? x + width : x - attack.reach;
+        return new Rectangle2D.Double(left, y + attack.top, attack.reach, attack.bottom - attack.top);
     }
 
     @Override
     Line2D.Double weapon() {
-        return phase == Phase.SWING && !swingResolved ? CLUB.at(swingProgress(), centerX(), y + height, facing) : null;
+        return phase == Phase.SWING && !swingResolved ? attack.track.at(swingProgress(), centerX(), y + height, facing) : null;
     }
 
     @Override
     double weaponRadius() {
-        return CLUB.radius(swingProgress());
+        return attack.track.radius(swingProgress());
     }
 
     private double swingProgress() {
-        return phaseTime / SWING_TIME;
+        return phaseTime / attack.swing;
     }
 
     @Override
@@ -198,7 +257,7 @@ final class Brute extends Enemy {
 
     /** ¿El porrazo en curso es el que cierra el combo? */
     private boolean isLastHit() {
-        return comboHits == COMBO_HITS - 1;
+        return attack == Attack.CLUB && comboHits == COMBO_HITS - 1;
     }
 
     @Override
@@ -229,15 +288,15 @@ final class Brute extends Enemy {
 
     /** El segundo porrazo se prepara con más calma que el primero. */
     private double windupTime() {
-        return comboHits == 0 ? WINDUP_TIME : COMBO_WINDUP_TIME;
+        return comboHits == 0 ? attack.windup : COMBO_WINDUP_TIME;
     }
 
     @Override
     protected BufferedImage currentFrame() {
         return switch (phase) {
             case CHASE -> walkSpeed == 0 ? IDLE.loop(age, 5) : WALK.travel(x * facing, WALK_CYCLE);
-            case WINDUP -> RAISE_CLUB.during(phaseTime / windupTime());
-            case SWING -> CLUB_SWING.during(swingProgress());
+            case WINDUP -> attack.warning.during(phaseTime / windupTime());
+            case SWING -> attack.strike.during(swingProgress());
             case RECOVER -> RECOVERING.during(phaseTime / RECOVER_TIME);
         };
     }
@@ -245,7 +304,8 @@ final class Brute extends Enemy {
     /** Durante el aviso parpadea para que se vea venir. */
     @Override
     protected Color warningTint() {
-        return phase == Phase.WINDUP && (int) (phaseTime * 12) % 2 == 0 ? WINDUP_TINT : null;
+        return phase == Phase.WINDUP && (int) (phaseTime * 12) % 2 == 0
+                ? attack == Attack.THRUST ? ELECTRIC_TINT : WINDUP_TINT : null;
     }
 
     private void setPhase(Phase next) {

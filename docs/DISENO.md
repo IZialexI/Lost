@@ -413,9 +413,11 @@ aviso de cada ataque es igual o más largo que antes. Todo son *propuestas* para
   y 0,2 s entre tajos (parpadeo naranja como el pesado), tajo de 0,08 s y
   0,3 s de recuperación; **1,5 de daño** por tajo. Un parry corta el
   combo. Se acerca a 330 px/s: más rápido que un jugador andando, menos que uno corriendo.
-  - **Dash**: cada 2–3 s, si el jugador está a 200–600 px, **se ilumina 0,4 s**
-    (cian, distinto del aviso naranja de los tajos) y se
-    lanza hacia él a 1100 px/s durante 0,3 s; hace 1,5 de daño al tocarle.
+  - **Dash en cualquier dirección**: cada 2–3 s, si el jugador está a 200–600 px (en línea recta, sin
+    sólidos en medio), **se ilumina 0,4 s** (cian, distinto del aviso naranja de los tajos) y se
+    lanza hacia él a 1100 px/s durante 0,3 s, sin gravedad; hace 1,5 de daño al tocarle. Con menos de
+    40 px de desnivel va recto por el suelo; hacia abajo desde una plataforma, recto hasta pasar el
+    borde y luego en diagonal.
   - **Parry al jugador**: si un ataque normal del jugador le va a dar de
     frente y no está atacando, dashando, aturdido ni roto, y su parry (1,5 s
     de recarga) está listo, el golpe no le hace nada (destello blanco) y el
@@ -430,6 +432,34 @@ aviso de cada ataque es igual o más largo que antes. Todo son *propuestas* para
     dirección contraria solo se le esquiva.
   - Aparece desde la **ronda 2**, uno de cada tres enemigos de la oleada; el
     buff del coop le aplica igual.
+#### Ataques variados (18/12/2026)
+Cada tipo alterna sus ataques en orden fijo (se aprende). Todos tienen su aviso y **todos se pueden
+parar** con el choque de armas (la Sim prueba cada uno de verdad: entre 3 y 8 pasos de margen). Los
+números son *propuestas*.
+
+| Enemigo | Ataque | Aviso | Daño | Cómo se esquiva |
+|---|---|---|---|---|
+| Pesado | Porrazo (y el segundo, si el primero no da) | 0,55 s (0,7), naranja | 3 | apartarse, dash |
+| | **Estocada eléctrica**: desde más lejos (80 px), alcance 95 | 0,6 s, **azul** | 3 | **agachándose** (va al pecho) |
+| | **Barrido** a ras de suelo, alcance 80 | 0,6 s, naranja, agachado con la porra atrás | 3 | **saltando** |
+| Ligero | Ráfaga de pie, al pecho | línea 0,8 s | 3 | deslizándose por debajo |
+| | **Ráfaga con la rodilla en tierra**, a 20–25 px del suelo (solo a un nivel parecido, 40 px) | línea 0,8 s, más baja | 3 | **saltando** |
+| | **Culatazo** si se le pegan (30 px), cada 3 s como mucho; empuja ×2 | 0,45 s, naranja | 1,5 | apartarse |
+| Ninja | Combo de 3 tajos, en **dos órdenes** que se alternan (siempre acaba en estocada) | 0,42 / 0,2 s, naranja | 1,5 | apartarse, dash |
+| | **Tajo en salto**: cada 2,5–4 s, con el jugador a 130–320 px; cae justo delante y corta al bajar | 0,3 s agachado, naranja | 1,5 | pasar por debajo, apartarse |
+| | **Estocada tras el dash**, si acaba con el jugador al alcance | 0,3 s, naranja | 1,5 | apartarse (es un solo golpe) |
+
+- El pesado pasa al siguiente ataque de la rueda al acabar uno o si se lo cortan.
+- **Salto del ninja**: como el del jugador (820 px/s, 146 px). **Rebota en la pared** (600 px/s hacia
+  fuera y otra vez el salto entero, una vez por salto) si salta o hace el dash por el aire contra ella,
+  y cae dando el tajo.
+- En el tajo en salto, la zona que hace daño acaba 30 px por encima de los pies, para que la espada
+  llegue antes que el golpe y dé tiempo al parry.
+- La pistola es corta: para el parry del culatazo cuenta también el brazo.
+- El cuerpo del ligero no se encoge al disparar agachado: es solo el dibujo y la altura del disparo.
+- **Eclipse** alterna dos versiones de los dos primeros golpes del combo (`ataque1b`, `ataque2b`) cada vez
+  que empieza otro tras haber encadenado. Solo cambia el dibujo: mismos tiempos, alcance y daño.
+
 #### Moverse por el nivel: subir bordes y buscar al jugador (`world/NavGraph`, `world/Traversal`)
 - **Grafo de navegación** sobre los sólidos del nivel, hecho una vez por nivel (`World.navGraph()`).
   Nodos: las **caras de arriba** de los sólidos con sitio encima (60 px), unidas si se tocan a la misma
@@ -629,10 +659,10 @@ se sustituyen los PNG. **No hay que tocar código.**
 
 | Personaje | Alto del cuerpo | Lado del fotograma | Animaciones |
 |---|---|---|---|
-| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
-| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
-| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `parry`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar`, `pared_subir` |
-| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `recuperar`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
+| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque1b`, `ataque2b`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
+| `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `apuntar_agachado`, `disparar_agachado`, `aviso_culatazo`, `culatazo`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
+| `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `dash_arriba`, `dash_abajo`, `dash_diagonal_arriba`, `dash_diagonal_abajo`, `aviso_salto`, `salto_ataque`, `tajo_salto`, `parry`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar`, `pared_subir` |
+| `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `aviso_estocada`, `estocada`, `aviso_barrido`, `barrido`, `recuperar`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
 
 - `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
   direcciones. Mide 96 px de arte y se pinta centrada en la zona de golpe: su arco es cerrado y curvo
@@ -794,3 +824,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 18/12/2026 — Tanda enemigos, fase 1: balance nuevo (tabla en «Enemigos → Balance»): pesado con 16 de vida, menos estamina (×0,9), porrazos de 3, más lento (120), giro de 0,3 s y combo que no sigue si el primer porrazo da; ninja con 10 de vida, estamina ×0,9, tajos de 1,5, 330 px/s, avisos algo más largos y menos pausa; balas de 3 (devueltas, 1); en coop el daño pasa de ×1,5 a ×1,25.
 - 18/12/2026 — Tanda enemigos, fase 2: grafo de navegación (`NavGraph`) sobre los sólidos del nivel; los enemigos suben bordes (`Traversal`, animaciones `trepar` y `saltar`, cada tipo a su ritmo), saltan huecos, se dejan caer y buscan siempre el camino hasta el jugador (ruta recalculada cada 0,4 s); el ninja escala paredes corriendo por ellas; el ligero sin línea de tiro va a buscarla; un golpe al escalar va entero a la vida y los tira (al caer, −30 de estamina), salvo al ninja, que hace parry y aparta al jugador.
 - 18/12/2026 — Tanda enemigos, fase 3: sigilo. Sin activar ven en un cono (520 px, ±32°) que tapan los sólidos y que se pinta como una luz tenue recortada; al ver a alguien, «!» y a los 0,35 s entran en combate avisando a los de su sala a 300 px; sin activar no tienen barras y mueren de un golpe; rondas (`patrulla` en el nivel); entrar en una sala ya no despierta a nadie. Pantalla 1: ligeros de espaldas a la puerta y pesados de ronda en las oficinas.
+- 18/12/2026 — Tanda enemigos, fase 4: ataques variados que se alternan y se pueden parar todos: pesado (porrazo, estocada eléctrica, barrido), ligero (ráfaga de pie, de rodilla en tierra y culatazo), ninja (dos órdenes de combo, tajo en salto, estocada tras el dash); el ninja salta como el jugador, rebota en las paredes y hace el dash en cualquier dirección; Eclipse alterna dos versiones de su combo.
