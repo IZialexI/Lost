@@ -26,7 +26,10 @@ public enum Action {
     SPECIAL("Especial", Keyboard.MOUSE_MIDDLE, Button.RIGHT_SHOULDER),
     HEAL("Curar", KeyEvent.VK_F, Button.LEFT_SHOULDER),
     // Solo sirve tras una esquiva perfecta y gasta barra de lanzamiento.
-    THROW("Lanzar", KeyEvent.VK_E, Button.NORTH),
+    // Pasa de la E a la Q: la E es ahora el gancho (decisión de Zia, 18/12).
+    THROW("Lanzar", KeyEvent.VK_Q, Button.NORTH),
+    // Gancho: se apunta con la dirección y tira hacia un borde o un enemigo.
+    HOOK("Gancho", KeyEvent.VK_E, Button.LEFT_TRIGGER),
     // En el menú sale del juego; en el juego, vuelve al menú.
     EXIT("Salir", KeyEvent.VK_ESCAPE, Button.START);
 
