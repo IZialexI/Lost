@@ -415,12 +415,12 @@ final class Player extends Entity {
     /** El dash en curso va hacia su espalda sin girarse: se ve como una pirueta hacia atrás. */
     private boolean backDash;
 
-    /** Color que distingue a este jugador; {@code null}, el dibujo tal cual. */
-    private final Color playerTint;
+    /** El jugador 2 lleva el mismo dibujo con el acento naranja ({@link Sprite#secondPlayer}). */
+    private final boolean secondPlayer;
 
-    Player(double x, double feetY, Color tint, double health, SoundPlayer sounds) {
+    Player(double x, double feetY, boolean secondPlayer, double health, SoundPlayer sounds) {
         super(x, feetY, WIDTH, HEIGHT, sounds);
-        this.playerTint = tint;
+        this.secondPlayer = secondPlayer;
         this.health = health;
     }
 
@@ -907,7 +907,7 @@ final class Player extends Entity {
         if (invulnerability > 0 && state != State.DEAD && (int) (invulnerability * 20) % 2 == 0) {
             return;
         }
-        Sprite.draw(g, currentFrame(), centerX(), y + height, facing, currentTint());
+        Sprite.draw(g, secondPlayer ? Sprite.secondPlayer(currentFrame()) : currentFrame(), centerX(), y + height, facing, currentTint());
 
         Rectangle2D.Double hitbox = attackHitbox();
         if (hitbox != null) {
@@ -997,14 +997,14 @@ final class Player extends Entity {
             case CHARGE -> chargeTint();
             case HEAL -> HEAL_TINT;
             case DEAD -> DOWNED_TINT;
-            default -> healFlash > 0 ? HEAL_TINT : playerTint;
+            default -> healFlash > 0 ? HEAL_TINT : null;
         };
     }
 
     /** Se va encendiendo con la carga y, al llegar al máximo, parpadea. */
     private Color chargeTint() {
         if (chargeFraction() >= 1 && (int) (stateTime * 12) % 2 == 0) {
-            return playerTint;
+            return null;
         }
         return new Color(SPECIAL_TINT.getRed(), SPECIAL_TINT.getGreen(), SPECIAL_TINT.getBlue(),
                 (int) (SPECIAL_TINT.getAlpha() * chargeFraction()));

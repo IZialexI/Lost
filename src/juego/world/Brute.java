@@ -44,7 +44,8 @@ final class Brute extends Enemy {
     private static final double RECOVER_TIME = 0.55;
     /** Porrazos del combo: tras el último viene la recuperación larga. */
     private static final int COMBO_HITS = 2;
-    private static final double CLUB_REACH = 80;
+    /** La porra eléctrica es corta (15 px de arte, antes 24): el alcance del golpe baja con ella. */
+    private static final double CLUB_REACH = 64;
     private static final int DAMAGE = 2;
     private static final int LAST_HIT_DAMAGE = 3;
     /** El último porrazo empuja al jugador tantas veces el empujón normal. */
