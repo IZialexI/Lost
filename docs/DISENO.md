@@ -227,8 +227,7 @@ lleva el segundos que faltan.
 - Mientras al enemigo le queda estamina, **a su vida solo llega el 25 % del
   daño**; el golpe se lleva sobre todo estamina: 10 un ataque normal, 20 uno
   fuerte (más si está cargado), 35 un parry.
-- Cada enemigo aguanta distinto: el **tirador** pierde ×1,5 y el **bruto**
-  ×0,65 (cuesta más, pero se puede).
+- Cada enemigo aguanta distinto: el **ligero** pierde ×1,5, el **pesado** y el **ninja** ×0,9.
 - La estamina se recupera sola (25/s) tras 1,5 s sin perderla; la vida no.
 - A 0 de estamina el enemigo queda **roto**: 1,6 s aturdido y recibiendo el
   doble de daño. Al salir vuelve con la estamina llena.
@@ -349,7 +348,8 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   (si el mando se desconecta, ese jugador deja de responder: no revienta).
   Mientras está dentro, su mando no cuenta para el jugador 1
   (`FirstPlayerInput`); en los menús y la pausa sirven todos.
-- Al entrar, TODOS los enemigos pasan a ×1,5 de daño, vida y estamina como
+- Al entrar, TODOS los enemigos pasan a ×1,5 de vida y estamina y **×1,25 de daño** (antes ×1,5;
+  *propuesta*: con el daño nuevo, a ×1,5 un combo del guardia pesado mataba de una vez) como
   estado del enemigo (`buffed` en `Enemy`): retroactivo a los existentes
   (escalando lo que tienen, sin curar de más) y a los que nazcan después.
 - Los enemigos apuntan y atacan al jugador vivo más cercano; `World` lleva
@@ -369,26 +369,53 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   jugador 2 entra junto al 1 y la cámara sigue el punto medio de los vivos.
 
 ### Enemigos
-- **Bruto** (`world/Brute`, 12 de vida): va a por el jugador, levanta la porra
-  (0,5 s de aviso parpadeando en naranja) y golpea (2 de daño). Si el jugador
-  sigue cerca, **encadena un segundo porrazo** con más pausa (0,7 s de aviso)
-  que hace **3 de daño y empuja al jugador ×2,5**; luego se queda 0,55 s
-  expuesto. La pausa supera los 0,8 s de invulnerabilidad del jugador, así que
-  pueden dar los dos. Un parry corta el combo entero.
-- **Tirador** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
+En los textos, el bruto es el **guardia pesado**, el tirador el **guardia ligero** y el espadachín el
+**ninja** (las clases conservan su nombre).
+
+#### Balance (18/12/2026)
+Que salud, daño, estamina, velocidad y agresividad pesen más sin que sea injusto: cada enemigo pega
+fuerte, pero cada combo quita como mucho un golpe (la invulnerabilidad de 0,8 s tapa el resto) y el
+aviso de cada ataque es igual o más largo que antes. Todo son *propuestas* para probar.
+
+| | Antes | Ahora |
+|---|---|---|
+| **Pesado**: vida | 12 | **16** |
+| estamina (debilidad; efectiva = 100 / debilidad) | ×0,65 (154) | **×0,9 (111)**: se rompe antes; roto es cuando se le quita la vida |
+| daño (porrazo / último del combo) | 2 / 3 | **3 / 3** |
+| combo | los dos porrazos podían dar (5 de 6; en coop, 7,5: mataba) | **si el 1.º da, no sigue**: el 2.º solo llega al que esquivó el 1.º |
+| velocidad | 150 | **120** |
+| aviso / recuperación tras el combo | 0,5 (0,7 el 2.º) / 0,55 s | **0,55** (0,7) / **0,8 s** |
+| giro | al instante | **0,3 s** (mientras, ni anda ni ataca) |
+| **Ninja**: vida | 7 | **10** |
+| estamina | ×1,0 (100) | **×0,9 (111)**, como el pesado |
+| daño (tajo, dash) | 1 | **1,5** |
+| velocidad | 280 | **330** |
+| aviso 1.er tajo / entre tajos | 0,35 / 0,16 s | **0,42 / 0,2 s** (ataca algo más lento) |
+| recuperación / espera entre dashes | 0,4 s / 3–4 s | **0,3 s / 2–3 s** (más agresivo) |
+| **Ligero**: daño por bala | 1 | **3** (como el pesado; de la ráfaga solo puede dar una) |
+| vida, estamina, velocidad, agresividad | 4, ×1,5, 120, apunta 0,8 s | igual |
+| bala devuelta al tirador | 1 | 1 (`Bullet.REFLECTED_DAMAGE`: con 3 moriría de una) |
+| **Coop**: daño | ×1,5 | **×1,25** (vida y estamina siguen a ×1,5) |
+
+- **Guardia pesado** (`world/Brute`, 16 de vida): va a por el jugador, levanta la porra
+  (0,55 s de aviso parpadeando en naranja) y golpea (3 de daño). Si el porrazo **no** ha dado y el
+  jugador sigue cerca, **encadena un segundo porrazo** con más pausa (0,7 s de aviso)
+  que hace **3 de daño y empuja al jugador ×2,5**; luego se queda 0,8 s
+  expuesto. Un parry corta el combo entero.
+- **Guardia ligero** (`world/Gunner`, 4 de vida): se mantiene a 280–520 px, apunta
   0,8 s con una línea que sigue al jugador y que se fija en los últimos 0,25 s,
   y suelta una **ráfaga de 3 balas** (una cada 0,18 s, todas hacia el mismo
-  punto fijado; 1 de daño cada una, 1150 px/s). Apunta a la altura del pecho,
+  punto fijado; 3 de daño cada una, 1150 px/s). Apunta a la altura del pecho,
   por eso el deslizamiento la esquiva.
-- **Espadachín** (`world/Swordsman`, 7 de vida, 44×70, estamina ×1,0): más
-  vida que el tirador y menos que el bruto, y más alcance que el bruto
-  (**120 px**). **Combo de 3 tajos** rápidos: preparación de 0,35 s el primero
-  y 0,16 s entre tajos (parpadeo naranja como el bruto), tajo de 0,08 s y
-  0,4 s de recuperación; **1 de daño** por tajo (bruto 2). Un parry corta el
-  combo. Se acerca a 280 px/s: más rápido que un jugador andando, menos que uno corriendo.
-  - **Dash**: cada 3–4 s, si el jugador está a 200–600 px, **se ilumina 0,4 s**
+- **Ninja** (`world/Swordsman`, 10 de vida, 44×70, estamina ×0,9): más
+  vida que el ligero y menos que el pesado, y más alcance que el pesado
+  (**120 px**). **Combo de 3 tajos** rápidos: preparación de 0,42 s el primero
+  y 0,2 s entre tajos (parpadeo naranja como el pesado), tajo de 0,08 s y
+  0,3 s de recuperación; **1,5 de daño** por tajo. Un parry corta el
+  combo. Se acerca a 330 px/s: más rápido que un jugador andando, menos que uno corriendo.
+  - **Dash**: cada 2–3 s, si el jugador está a 200–600 px, **se ilumina 0,4 s**
     (cian, distinto del aviso naranja de los tajos) y se
-    lanza hacia él a 1100 px/s durante 0,3 s; hace 1 de daño al tocarle.
+    lanza hacia él a 1100 px/s durante 0,3 s; hace 1,5 de daño al tocarle.
   - **Parry al jugador**: si un ataque normal del jugador le va a dar de
     frente y no está atacando, dashando, aturdido ni roto, y su parry (1,5 s
     de recarga) está listo, el golpe no le hace nada (destello blanco) y el
@@ -720,3 +747,4 @@ se sustituyen los PNG. **No hay que tocar código.**
 - 18/12/2026 — Tanda nivel, fase 3: modo Historia en el menú y Pantalla 1 (atrio, tres oficinas de cámara fija, pasillo con un ninja y sala final), puntos de control con reintento, pantalla de fin propia de Historia, ascensor que se abre al limpiar la sala final y fin de la demo con el glifo de confirmar; coop en Historia con revivir cuando nadie persigue.
 - 18/12/2026 — Tanda nivel, fase 4: escenarios en tres capas con parallax (ciudad con el eclipse, interior de la torre por tramos, sólidos con textura y neón en los bordes agarrables) y decorado, generados en `.sim/escenarios/make.py`; la cámara mira 110 px por encima del jugador; plataformas ajustadas para subirse de un salto (el salto llega a 146 px).
 - 18/12/2026 — Fusión de las ramas de la noche (controles, jugador, nivel): el gancho usa el `World.isGrabbable` del nivel (respeta `noagarre`) y `World.enemies()` (fuera el `getEnemies()` duplicado); derribar a un enemigo dormido deslizándose lo despierta, a él y a su sala, como cualquier golpe.
+- 18/12/2026 — Tanda enemigos, fase 1: balance nuevo (tabla en «Enemigos → Balance»): pesado con 16 de vida, menos estamina (×0,9), porrazos de 3, más lento (120), giro de 0,3 s y combo que no sigue si el primer porrazo da; ninja con 10 de vida, estamina ×0,9, tajos de 1,5, 330 px/s, avisos algo más largos y menos pausa; balas de 3 (devueltas, 1); en coop el daño pasa de ×1,5 a ×1,25.
