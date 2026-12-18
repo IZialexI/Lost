@@ -11,17 +11,17 @@ import juego.input.PlayerInput;
 
 /**
  * Submenú de opciones, el mismo desde el menú principal y desde la pausa.
- * Los controles y el sonido están a la vista, pero en gris: aún no se pueden
- * cambiar.
+ * Controles abre la pantalla de reasignación; el sonido sigue en gris: aún
+ * no se puede cambiar.
  */
 public final class OptionsScreen {
 
     /** Lo que decidió el jugador en este submenú. */
-    public enum Result { INPUT_TEST, FULLSCREEN, BACK, NONE }
+    public enum Result { INPUT_TEST, CONTROLS, FULLSCREEN, BACK, NONE }
 
     private static final String[] LABELS = { "Prueba de entrada", "Controles", "Pantalla completa", "Sonido", "Volver" };
-    private static final boolean[] ENABLED = { true, false, true, false, true };
-    private static final Result[] RESULTS = { Result.INPUT_TEST, Result.NONE, Result.FULLSCREEN, Result.NONE, Result.BACK };
+    private static final boolean[] ENABLED = { true, true, true, false, true };
+    private static final Result[] RESULTS = { Result.INPUT_TEST, Result.CONTROLS, Result.FULLSCREEN, Result.NONE, Result.BACK };
     private static final int FULLSCREEN_INDEX = 2;
 
     private final int width;
