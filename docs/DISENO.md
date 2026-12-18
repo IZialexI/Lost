@@ -554,7 +554,8 @@ pies**.
 |---|---|
 | `nombre <texto>` | Nombre para el HUD |
 | `tamano <ancho> <alto>` | Límites del nivel (la cámara no pasa de aquí) |
-| `siguiente <fichero>` / `siguiente fin` | Pantalla que viene después; `fin` = última hecha (fin de la demo) |
+| `subtitulo <texto>` | Línea pequeña del rótulo que sale al entrar en la pantalla desde otra |
+| `siguiente <fichero>` / `siguiente fin` | Pantalla que viene después (nombre sin `.nivel`); `fin` o sin la orden = última hecha (fin de la demo). Si el fichero no existe, también cae al fin de la demo |
 | `lejano <tema>` | Fondo lejano (`res/escenarios/lejano_<tema>.png`) |
 | `jugador <x> <pies>` | Salida del jugador |
 | `solido <x> <y> <ancho> <alto> [material] [noagarre]` | Sólido. Material: `suelo`, `pared`, `plataforma`, `techo` o `invisible`; sin él, sale de la forma (≥ 120 de alto pared, ≤ 24 plataforma, si no suelo). `noagarre`: sus bordes no se agarran con el gancho |
@@ -620,7 +621,41 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - **Puntos de control**: se guarda el tramo más avanzado cuya área de control pisa un jugador vivo
   («PUNTO DE CONTROL» sobre él). Al reintentar, se empieza allí con los enemigos de ese tramo y los
   siguientes; los de tramos anteriores no vuelven. El HUD dice «Pantalla 1 · <tramo>».
-- Al terminar: si el nivel tiene `siguiente`, empieza esa pantalla; si no, el fin de la demo.
+- Al terminar: si el nivel tiene `siguiente` (y existe), pasa a esa pantalla; si no, el fin de la demo.
+
+#### Encadenado de pantallas (`ui/LevelTransition`, `World.Carry`, 18/12/2026)
+- **Fundido**: 0,8 s a negro con el mundo congelado; 2,2 s de rótulo (nombre de la pantalla que llega en
+  grande y su `subtitulo` debajo, con 0,4 s de entrada y salida), durante el cual se carga la pantalla nueva;
+  0,8 s desde negro, ya jugando. Tiempos *propuestas*. Pausa y fin de partida no se mezclan con él.
+- **Se conserva** (`World.carry()`): la **vida** de cada jugador con un mínimo de **la mitad** (3 de 6; el
+  abatido llega también con media), las barras de **poder** y de **lanzamiento**, y el **coop**: si el jugador 2
+  estaba y su mando sigue conectado entra con el 1 (enemigos reforzados). Todo lo demás (recargas de onda y
+  cura, combo, gancho) empieza de cero. *Propuestas.*
+- Se empieza en el tramo 0 de la nueva pantalla (el punto de control es el principio). **Reintentar** vuelve
+  al punto de control con el estado con el que se entró a la pantalla (y con el compañero si entró en medio).
+- Cadena actual: Pantalla 1 → Pantalla 2 → `pantalla3`. Sin ese fichero, el fin de la demo.
+
+### Pantalla 2: las plantas de I+D (`res/niveles/pantalla2.nivel`)
+**10 900 × 1800 px**, 4 zonas (punto de control al entrar en cada una), solo guardias ligeros, pesados y ninjas
+(11 / 6 / 5 = 22 enemigos, frente a 20 de la Pantalla 1), todos sin activar y colocados para el sigilo.
+1. **Laboratorios** (x 40–4200, suelo a y 1600): tres salas de 1360 × 560 con **cámara fija** y puerta abajo
+   (140 px), mesas a 120 px y pasarelas a 240. Fríos y bien iluminados (0,16, lámparas de techo; una titila).
+   Sala 1: ligero de espaldas en su mesa y pesado de ronda; sala 2: ligero en la pasarela mirando a la
+   puerta, otro de espaldas y pesado de ronda; sala 3: ninja de ronda y dos ligeros.
+2. **Hueco de servicio** (x 4200–5040): pozo de 840 px hasta la losa de arriba. Se sube con **6 plataformas en
+   zigzag** (cada 120 px, huecos de 90 px, alcanzables de un salto) o corriendo por la pared izquierda
+   (1260 px). Penumbra (0,80) con neón cian y lámpara roja con avería. Un ninja en la plataforma de
+   1000 y un ligero vigilando el borde de arriba.
+3. **Sala de servidores** (x 5040–7600, suelo a y 760): casi a oscuras (0,92), solo LED de los racks y una
+   lámpara rota. Seis **racks de 120 px** (cobertura: tapan el cono de visión y sirven de plataforma):
+   2 pesados de ronda por los pasillos, ligeros sobre los racks y un ninja al fondo.
+4. **Patio de servicio** (x 7600–10860, suelo a y 1000; se baja de un salto de 240, y se vuelve a subir por
+   la pared): combate abierto con plataformas a 120, 240 y 360 px, focos en el lucernario (0,42) y el
+   **ascensor** al centro (se abre al limpiarlo; `siguiente pantalla3`). 3 ligeros en alturas, 2 pesados y
+   2 ninjas (uno de ronda).
+- Escenario nuevo en `make.py` (funciones propias, con su propio generador de azar para no alterar lo ya
+  hecho): fondos medios `laboratorio`, `hueco` y `patio` (la sala de servidores reutiliza `servidores`) y
+  decorados `mesalab`, `tanque`, `brazo` y `rackled`. Fondo lejano: la ciudad de siempre.
 
 ### Escenarios (`world/Scenery`, `res/escenarios/`)
 Tres capas con parallax, pixel art generado por código (`.sim/escenarios/make.py`, numpy + Pillow; los
@@ -908,3 +943,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Fusión de las ramas sprites y enemigos: las posturas nuevas (trepar, saltar, ataques variados, combo alternativo) salen ya con los diseños; con la porra corta, la estocada del pesado baja a 80 px de alcance (empieza a 70) y el barrido a 64; todas las armas del pesado con grosor 2,0 para el parry.
 - 18/12/2026 — Tanda efectos: balas como trazadores con estela, destello de boca y chispas al impactar (la devuelta, en cian; hitbox igual); `Effects` con pools de partículas (polvo al deslizarse, aterrizar, frenar y en la onda; sangre por golpes que quitan vida, más en el 3.º del combo y la muerte, con manchas que se desvanecen; chispas contra la guardia); opción «Sangre: Sí/No» guardada (`core/OptionsStore`, `world/GameOptions`); capa de luz `Lighting` (ambiente por zona, luces radiales y de techo en cono, parpadeo, API `addLight`/`addCone`) con formato nuevo `ambiente`/`luz` en los niveles; Pantalla 1 y arena iluminadas; neón de los bordes, ascensor y brillo de jugadores emiten luz; el cable y la marca del gancho se pintan sobre la luz. `GameRules.collectLights` y `Player.renderHook` (ahora visible) son los dos puntos de contacto con código ajeno.
 - 18/12/2026 — Fusión de la rama efectos: el cono de visión ilumina en la capa de luz, recortado por los sólidos (`Lighting.addCone` con recorte); la porra eléctrica da luz en la punta, más fuerte en el aviso y el golpe (`Sprite.electricTip`); el destello del disparo ya la daba; barras, «!» y línea de puntería se pintan sobre la luz (`Enemy.renderOverlay`); tirar a un enemigo mientras escala también sangra; la mezcla de la luz va en 8 tiras (antes 4) para seguir en ≤ 2 ms.
+- 18/12/2026 — Pantalla 2 (rama pantalla2): encadenado de pantallas (`siguiente`, fundido a negro, rótulo con `subtitulo`, carga con vida —mínimo la mitad—, poder, lanzamiento y coop conservados; sin siguiente o sin fichero, fin de la demo); Pantalla 1 → Pantalla 2 → `pantalla3`; Pantalla 2 con 4 zonas (laboratorios de cámara fija, hueco de servicio vertical, sala de servidores a oscuras, patio de combate con ascensor), 22 enemigos con sigilo e iluminación por zona, fondos y decorados nuevos.
