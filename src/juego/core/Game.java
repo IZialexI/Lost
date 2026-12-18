@@ -59,6 +59,7 @@ public final class Game implements Runnable {
     private final Input input = new Input(keyboard);
     private final Mixer mixer = new Mixer();
     private final RecordStore records = RecordStore.defaults();
+    private final BindingsStore bindings = BindingsStore.defaults();
     private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT, mixer);
     private final Window window;
 
@@ -86,6 +87,7 @@ public final class Game implements Runnable {
         window = new Window(TITLE, WIDTH, HEIGHT, keyboard, this::stop);
         record = records.load(); // El récord se muestra ya en el menú.
         menu.setRecord(record);
+        bindings.load(); // Los controles guardados, si los hay; si no, los predeterminados.
     }
 
     /** Arranca el bucle en un hilo propio para no bloquear el de Swing. */
