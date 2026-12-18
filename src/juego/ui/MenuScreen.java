@@ -11,18 +11,18 @@ import juego.input.PlayerInput;
 
 /**
  * Menú principal: título, récord y las cinco opciones del juego completo.
- * Por ahora solo funcionan Supervivencia, Opciones y Salir; Historia y
- * Entrenamiento salen en gris para que se vea ya cómo será el menú entero.
+ * Funcionan Historia, Supervivencia, Opciones y Salir; Entrenamiento sale
+ * en gris para que se vea ya cómo será el menú entero.
  */
 public final class MenuScreen {
 
     /** Lo que decidió el jugador en este menú. */
-    public enum Result { SURVIVAL, OPTIONS, QUIT, NONE }
+    public enum Result { STORY, SURVIVAL, OPTIONS, QUIT, NONE }
 
     private static final String TITLE = "JUEGO";
     private static final String[] LABELS = { "Historia", "Supervivencia", "Entrenamiento", "Opciones", "Salir" };
-    private static final boolean[] ENABLED = { false, true, false, true, true };
-    private static final Result[] RESULTS = { Result.NONE, Result.SURVIVAL, Result.NONE, Result.OPTIONS, Result.QUIT };
+    private static final boolean[] ENABLED = { true, true, false, true, true };
+    private static final Result[] RESULTS = { Result.STORY, Result.SURVIVAL, Result.NONE, Result.OPTIONS, Result.QUIT };
 
     private final int width;
     private final int height;

@@ -9,11 +9,13 @@ import juego.input.Action;
 import juego.input.DeviceType;
 import juego.input.Input;
 import juego.input.Keyboard;
+import juego.ui.DemoEndScreen;
 import juego.ui.GameOverScreen;
 import juego.ui.InputTestScreen;
 import juego.ui.MenuScreen;
 import juego.ui.OptionsScreen;
 import juego.ui.PauseScreen;
+import juego.ui.StoryOverScreen;
 import juego.world.World;
 
 /**
@@ -53,7 +55,10 @@ public final class Game implements Runnable {
      * Estados de la sesión completa: el juego empieza en el menú. Cada pantalla
      * es una clase de {@code juego.ui}; aquí solo se decide a cuál se pasa.
      */
-    private enum State { MENU, OPTIONS, INPUT_TEST, PLAYING, PAUSED, GAMEOVER }
+    private enum State { MENU, OPTIONS, INPUT_TEST, PLAYING, PAUSED, GAMEOVER, STORY_OVER, DEMO_END }
+
+    /** Primera pantalla de Historia; las demás se encadenan con «siguiente» en cada fichero. */
+    private static final String FIRST_STORY_LEVEL = "pantalla1";
 
     private final Keyboard keyboard = new Keyboard();
     private final Input input = new Input(keyboard);
@@ -70,6 +75,10 @@ public final class Game implements Runnable {
     /** Qué enseñar cuando caen todos: lo decide el modo de juego al empezar la partida. */
     private Runnable endScreen;
     private GameOverScreen gameOver;
+    private StoryOverScreen storyOver;
+    private DemoEndScreen demoEnd;
+    /** Pantalla de Historia en juego, para reintentarla desde su punto de control. */
+    private String storyLevel;
     /** Pantallas que se crean al abrirlas, para que empiecen sin selección ni cuentas a medias. */
     private PauseScreen pause;
     private OptionsScreen options;
@@ -149,6 +158,8 @@ public final class Game implements Runnable {
             case PLAYING -> updatePlaying();
             case PAUSED -> updatePaused();
             case GAMEOVER -> updateGameOver();
+            case STORY_OVER -> updateStoryOver();
+            case DEMO_END -> updateDemoEnd();
         }
         // Solo jugando: en la pausa los menús suenan normales aunque el mundo esté a cámara lenta.
         mixer.setSpeed(state == State.PLAYING ? world.soundSpeed() : 1);
@@ -157,6 +168,7 @@ public final class Game implements Runnable {
     /** El menú decide: «Supervivencia» empieza una partida; «Opciones» las abre; «Salir» termina el juego. */
     private void updateMenu() {
         switch (menu.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            case STORY -> startStory(FIRST_STORY_LEVEL, 0);
             case SURVIVAL -> startSurvival();
             case OPTIONS -> openOptions(State.MENU);
             case QUIT -> stop();
@@ -204,7 +216,22 @@ public final class Game implements Runnable {
         if (world.hasStopped()) {
             mixer.cut();
             endScreen.run();
+        } else if (world.isComplete()) {
+            finishStoryLevel();
         }
+    }
+
+    /** Pantalla de Historia terminada: la siguiente o, si era la última hecha, el fin de la demo. */
+    private void finishStoryLevel() {
+        String next = world.nextLevel();
+        if (next != null) {
+            startStory(next, 0);
+            return;
+        }
+        mixer.cut();
+        world = null;
+        demoEnd = new DemoEndScreen(WIDTH, HEIGHT, mixer);
+        state = State.DEMO_END;
     }
 
     /**
@@ -241,8 +268,36 @@ public final class Game implements Runnable {
         }
     }
 
+    private void updateStoryOver() {
+        StoryOverScreen.Result result = storyOver.update(input, keyboard, SECONDS_PER_UPDATE);
+        if (result == StoryOverScreen.Result.RETRY) {
+            startStory(storyLevel, world.checkpoint());
+        } else if (result == StoryOverScreen.Result.MENU) {
+            world = null;
+            state = State.MENU;
+        }
+    }
+
+    private void updateDemoEnd() {
+        if (demoEnd.update(input, keyboard, SECONDS_PER_UPDATE)) {
+            state = State.MENU;
+        }
+    }
+
     private void startSurvival() {
-        startGame(this::showSurvivalEnd);
+        startGame(new World(WIDTH, HEIGHT, mixer), this::showSurvivalEnd);
+    }
+
+    /** Empieza una pantalla de Historia desde un tramo (0, o el punto de control al reintentar). */
+    private void startStory(String level, int checkpoint) {
+        storyLevel = level;
+        startGame(World.story(WIDTH, HEIGHT, level, checkpoint, mixer), this::showStoryEnd);
+    }
+
+    /** Fin en Historia: reintentar desde el último punto de control o volver al menú. */
+    private void showStoryEnd() {
+        storyOver = new StoryOverScreen(WIDTH, HEIGHT, world.checkpointName(), mixer);
+        state = State.STORY_OVER;
     }
 
     /**
@@ -250,9 +305,9 @@ public final class Game implements Runnable {
      *
      * @param endScreen pantalla del modo de juego para cuando caen todos.
      */
-    private void startGame(Runnable endScreen) {
+    private void startGame(World world, Runnable endScreen) {
         this.endScreen = endScreen;
-        world = new World(WIDTH, HEIGHT, mixer);
+        this.world = world;
         state = State.PLAYING;
     }
 
@@ -282,6 +337,8 @@ public final class Game implements Runnable {
                 pause.render(g, device);
             }
             case GAMEOVER -> gameOver.render(g, device);
+            case STORY_OVER -> storyOver.render(g, device);
+            case DEMO_END -> demoEnd.render(g, device);
         }
     }
 

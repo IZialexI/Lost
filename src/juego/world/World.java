@@ -439,6 +439,12 @@ public final class World {
         return rules.checkpoint();
     }
 
+    /** Nombre del tramo del último punto de control (el del nivel, si no tiene tramos). */
+    public String checkpointName() {
+        return level.sections().isEmpty() ? level.name()
+                : level.sections().get(rules.checkpoint()).name().replace('_', ' ');
+    }
+
     /** Fichero de la pantalla siguiente, o {@code null} si esta es la última hecha. */
     public String nextLevel() {
         return level.next();

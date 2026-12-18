@@ -1,0 +1,105 @@
+# Pantalla 1: una planta de la torre corporativa. Sin boss.
+# Formato: docs/DISENO.md, «Formato de los niveles». Posiciones de enemigos y
+# decorados = centro de los pies.
+#
+# Recorrido, de izquierda a derecha:
+#   1. plataformas   x 40-3000    atrio con plataformas y guardias ligeros (sube de y 1400 a 820)
+#   2. oficinas      x 3000-6760  tres salas de cámara fija con ligeros y pesados
+#   3. pasillo       x 6760-8000  un ninja solo
+#   4. sala final    x 8000-9760  plataformas con ligeros, pesados y ninjas; ascensor en el centro
+nombre Pantalla 1
+tamano 9800 1500
+lejano ciudad
+siguiente fin
+jugador 140 1400
+
+# --- Bordes del nivel ---
+solido 0 0 40 1400 pared
+solido 9760 0 40 1300 pared
+solido 0 -40 9800 40 invisible noagarre
+
+# --- 1. Atrio de plataformas ---
+solido 0 1400 1700 100 suelo
+solido 320 1280 200 20 plataforma
+solido 620 1170 200 20 plataforma
+solido 920 1060 220 20 plataforma
+# Entreplanta: su cara izquierda es una pared para correr por ella.
+solido 1180 1060 520 440 pared
+solido 1700 1400 700 100 suelo
+solido 1800 960 180 20 plataforma
+solido 2080 1130 180 20 plataforma
+solido 2190 900 150 20 plataforma
+# Bloque de la planta de oficinas: su cara izquierda (580 px) también se corre.
+solido 2400 820 600 680 pared
+
+# --- 2-3. Planta de oficinas y pasillo (suelo común a y 820) ---
+solido 3000 820 5000 680 suelo
+solido 3000 0 3760 260 techo
+# Tabiques entre salas, con la puerta abajo (140 px de hueco).
+solido 3000 260 40 420 pared
+solido 4240 260 40 420 pared
+solido 5480 260 40 420 pared
+solido 6720 260 40 420 pared
+# Mobiliario alto en las salas: plataformas para pelear en dos alturas.
+solido 3260 680 220 20 plataforma
+solido 4560 660 240 20 plataforma
+solido 5120 680 200 20 plataforma
+solido 6200 660 240 20 plataforma
+# Techo bajo del pasillo (un bloque macizo hasta el techo de las salas).
+solido 6760 0 1240 600 techo
+
+# --- 4. Sala final ---
+solido 8000 1300 1760 200 suelo
+solido 8150 1110 240 20 plataforma
+solido 9370 1110 240 20 plataforma
+solido 8560 920 220 20 plataforma
+solido 9000 920 220 20 plataforma
+# Lucernario de cristal: no se agarra.
+solido 8000 0 1760 120 techo noagarre
+
+# --- Tramos, salas, enemigos y cámara ---
+seccion plataformas
+control 40 1200 300 200
+enemigo ligero 720 1170
+enemigo ligero 1600 1060
+enemigo ligero 1890 960
+enemigo ligero 2620 820
+
+seccion oficinas
+control 2880 660 120 160
+sala 3040 260 1200 560
+camara 3040 260 1200 560 3640 520
+enemigo ligero 3370 680 1
+enemigo pesado 3980 820
+sala 4280 260 1200 560
+camara 4280 260 1200 560 4880 520
+enemigo ligero 4680 660
+enemigo pesado 5300 820
+sala 5520 260 1200 560
+camara 5520 260 1200 560 6120 520
+enemigo pesado 5800 820
+enemigo ligero 6320 660
+enemigo ligero 6600 820
+
+seccion pasillo
+control 6760 600 160 220
+enemigo ninja 7560 820
+
+seccion sala_final
+control 7860 600 140 220
+sala 8000 120 1760 1180
+enemigo ligero 8270 1110 1
+enemigo ligero 9490 1110
+enemigo ligero 8670 920 1
+enemigo pesado 8500 1300 1
+enemigo pesado 9300 1300
+enemigo ninja 9100 1300
+enemigo ninja 8700 1300 1
+ascensor 8820 1140 120 160
+
+# --- Fondo medio por tramos ---
+fondo 0 3000 atrio
+fondo 3000 4240 oficinas
+fondo 4240 6760 servidores
+fondo 6760 8000 pasillo
+fondo 8000 9800 sala_final
