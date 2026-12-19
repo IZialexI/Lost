@@ -352,7 +352,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 - Arena de 2560×900, el doble de ancha que la de Supervivencia, con ocho plataformas a tres alturas y una pared suelta
   para rebotar. La cámara sigue al jugador. Sin rondas ni récord, y empieza sin enemigos.
 - **Menú de enemigos** (`ui/TrainingScreen`): Create en PlayStation, View en Xbox, Tab en teclado (acción `ENEMY_MENU`,
-  reasignable). Congela la partida. Arriba y abajo eligen el enemigo; izquierda y derecha, cuántos (0 a 6). «Generar» los
+  reasignable). Congela la partida. Cuatro filas (pesado, ligero, ninja y dron). Arriba y abajo eligen el enemigo; izquierda y derecha, cuántos (0 a 6). «Generar» los
   hace salir. Las cantidades se conservan hasta volver al menú principal.
 - **Ascensor**, a la derecha del todo: se abre, salen de uno en uno cada 0,35 s, ya en combate y con los tipos
   mezclados, y se cierra. Se puede pedir más con otros en pie, hasta **20** a la vez; lo que pase de ahí no sale.
@@ -585,7 +585,7 @@ pies**.
 | `seccion <nombre>` | Empieza un tramo (los `_` se leen como espacios) |
 | `control <x> <y> <ancho> <alto>` | Punto de control del tramo: se guarda al entrar; se reaparece en el centro de su borde de abajo |
 | `sala <x> <y> <ancho> <alto>` | Habitación del tramo; los enemigos que siguen son de ella |
-| `enemigo ligero\|pesado\|ninja <x> <pies> [mira] [patrulla <x1> <x2> \| quieto]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x; sin `patrulla` recibe una **ronda automática** (ver «Sigilo → Rondas»); `quieto`: se queda parado y mirando adonde mira |
+| `enemigo ligero\|pesado\|ninja\|dron <x> <pies> [mira] [patrulla <x1> <x2> \| quieto]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x; sin `patrulla` recibe una **ronda automática** (ver «Sigilo → Rondas»); `quieto`: se queda parado y mirando adonde mira. En el `dron`, la segunda cifra no son los pies sino **la altura de su centro** (≈ 215 px sobre el suelo); ver «Dron» |
 | `escondite contenedor\|armario\|taquilla <x> <pies>` | Escondite sin colisión donde Eclipse puede meterse (`res/escenarios/escondite_<tipo>.png` y `escondite_<tipo>_dentro.png`); `x` = centro, `pies` = suelo. Ver «Sigilo → Escondites» |
 | `oleada <n>` | Los enemigos que siguen son de la oleada n de su tramo (por defecto, la 1). De la 2 en adelante no están al empezar: llegan, ya en combate y con el aviso «REFUERZOS», al caer la anterior |
 | `salida <x> <y> <ancho> <alto>` | Salida al aire libre: se abre al limpiar su tramo (todas sus oleadas) y, al entrar, lanza la cinemática final |
@@ -641,7 +641,7 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
   del helipuerto siguen llegando en combate. *Propuesta*: el tope de 6 s y los 48 px.
 
 #### Ruido (`World.noise`, `NoiseKind`, 19/12/2026)
-- Contrato (lo usará el dron): `World.noise(x, y, radio, NoiseKind)`. `STEP`: pasos de Eclipse; `DISTRACTION`: algo que se va a
+- Contrato (lo usa la explosión del dron): `World.noise(x, y, radio, NoiseKind)`. `STEP`: pasos de Eclipse; `DISTRACTION`: algo que se va a
   mirar (una explosión). Con **un sólido en medio** el radio cuenta **la mitad**. Los que pelean no hacen caso.
 - Radios de Eclipse (`Player.noiseRadius`, cada paso en `World.makeFootstepNoise`): **andar 140**, **correr 320**, **deslizarse 140**,
   **caer al suelo de 160 a 300** según la velocidad de caída (por debajo de 350 px/s no suena; a 1100 suena 300). **Agachada no se la
@@ -689,6 +689,40 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - **Colocación provisional** (*propuesta*; la tarea SALAS los recolocará): uno por sala de cámara fija y uno por tramo con enemigos
   —12 en la Pantalla 1, 6 en la 2 y 7 en la 3—, en suelo libre de decorado, a ≥ 130 px de los enemigos de su altura.
 - Supervivencia y Entrenamiento no cambian: todos nacen en combate y no hay escondites.
+
+### Dron (`world/Drone`, 19/12/2026)
+Enemigo que vigila desde arriba: «un ataque directo lo hace caer y explotar, siempre en la dirección del golpe». Las cifras
+son *propuestas*.
+
+- **Vuelo**: 48×28 px, flota a 200-230 px sobre el suelo que tiene debajo (sube y baja con las plataformas) con un balanceo
+  suave (solo en el dibujo). No atraviesa sólidos. Sale a la altura con la que se coloca, ajustada a ese margen.
+- **Ronda**: horizontal a 110 px/s. Vale `patrulla` y `quieto`; sin ellos, ronda automática de hasta **300 px** a cada lado
+  hasta donde haya hueco a su altura.
+- **Vista**: un foco **hacia abajo** de 380 px y ±35° que barre ±20°. Los sólidos lo tapan y alumbra en la capa de luz. Es
+  **sordo**: ni pasos ni explosiones lo alertan (sí el aviso de un compañero).
+- **Al verla**: entra en combate en **0,4 s** y avisa a los cercanos como los demás. La sigue a unos **220 px** en horizontal
+  (170 px/s) y **dispara sin parar**: una bala cada **0,7 s**, con un destello del cañón de **0,25 s**, a **1000 px/s** y **1 de
+  vida** (×1,25 en coop). La bala va a donde estaba Eclipse al empezar el destello, así que se esquiva; se para como las demás.
+- **Cómo llega a ella** (no usa el `NavGraph`): sin línea de tiro durante 0,5 s, **baja** hasta la altura del pecho y **luego
+  avanza** (si tiene la plataforma justo debajo, retrocede hasta poder bajar); si algo lo frena, lo rodea por arriba o por abajo
+  (desvíos de 120 en 120 px, hasta 840). No resuelve laberintos: en un recoveco sin hueco se queda flotando.
+- **No se rinde**, salvo que Eclipse se esconda sin que la vean: busca (130 px/s), mira 3 s y vuelve a su ronda. Si la ve
+  esconderse, **espera encima** del escondite sin disparar.
+- **Cae de un solo golpe**, sin barras: katana (cualquier golpe del combo), dash especial, patada del gancho, contraataques,
+  onda expansiva o enemigo lanzado. Sale **en la dirección del golpe** a **900 px/s** con gravedad, dando vueltas y soltando
+  chispas; recto hacia abajo, **a plomo a 1300 px/s**. Aturdir, tumbar, empujar y quitar estamina no le hacen nada.
+- **Parry a su disparo**: la bala devuelta apunta a donde estará el dron (le da siempre en campo abierto) y lo lanza en la
+  dirección de la bala. Este apuntado adelantado vale para todas las balas devueltas, también las del guardia ligero.
+- **Explota** al tocar suelo, pared, techo o un enemigo (tope 4 s en el aire): **140 px**, mata a todo enemigo que alcance
+  (también en combate y con estamina), **sin atravesar paredes** y sin dañar a ningún jugador. A otro dron no lo mata en el
+  acto: lo tira. Temblor de 9 px, destello, aro, chispas, humo y `EXPLOSION`.
+- **Atrae**: `World.noise(x, y, 700, DISTRACTION)`; los que no pelean van a mirar, sin entrar en combate.
+- **Sin remate silencioso**. No estorba al jugador (se le atraviesa). Cuenta como enemigo para limpiar un tramo.
+- **Dónde**: uno en el patio de la Pantalla 2 (`9000 785`) y otro en la azotea de la 3 (`7800 545`); ninguno ve un punto de
+  control durante su ronda. En el Entrenamiento es la cuarta fila del menú (sale de la cabina y sube). En Supervivencia no sale.
+- **Código**: extiende `Enemy` para heredar avisos, rondas, escondites y gancho, y sobrescribe moverse, recibir golpes y la
+  vista. `Enemy` no sabe que existe: solo ofrece ganchos generales (`isFlying`, `autoPatrolRange`, `canBeTakenDown`,
+  `blocksPlayer`, `strikeAway`, `takeBullet`, `blast` y los de la visión).
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
 - **Pantalla 1**: una planta de la torre corporativa, **17840 × 1500 px** (casi 14 pantallas de ancho),
@@ -927,6 +961,7 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 | `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque1b`, `ataque2b`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
 | `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `apuntar_agachado`, `disparar_agachado`, `aviso_culatazo`, `culatazo`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
 | `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `dash_arriba`, `dash_abajo`, `dash_diagonal_arriba`, `dash_diagonal_abajo`, `aviso_salto`, `salto_ataque`, `tajo_salto`, `parry`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar`, `pared_subir` |
+| `dron` | 14 (48×28 px) | 32 | `volando` (luz cian), `combate` (roja), `disparo`, `cayendo`; los dibuja `.sim/sprites/dron.py` |
 | `bruto` | 40 | 144 | `quieto`, `andar`, `aviso`, `porrazo`, `aviso_estocada`, `estocada`, `aviso_barrido`, `barrido`, `recuperar`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
 
 - `efectos/tajo_…` es la estela del golpe del jugador, aparte del cuerpo porque sale en 8
@@ -962,7 +997,8 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 | `PARRY`: choque de espadas | Cualquier parry: del jugador, del ninja y al devolver balas con el especial. En los menús, confirmar, volver y abrir la pausa |
 | `DASH` | Dash, deslizamiento, dash especial y dash del ninja. En los menús, cambiar de opción |
 | `SWING`: katana cortando el aire | Cada ataque del jugador, acierte o no (si acierta, suena además el golpe). Corto (0,16 s) y agudo, distinto del dash; más bajo que el golpe |
-| `SHOT`: pistola | Cada bala del guardia ligero. Grabación real de un disparo de .357 Magnum (1,1 s con su cola); avisa de peligro |
+| `EXPLOSION`: chasquido, bola de fuego y bombo | El dron al estrellarse (sintetizado, `.sim/sonido/dron.py`) |
+| `SHOT`: pistola | Cada bala del guardia ligero y del dron. Grabación real de un disparo de .357 Magnum (1,1 s con su cola); avisa de peligro |
 | `SHOCKWAVE`: golpe grave y aire | La onda expansiva |
 | `CHARGE`: zumbido que sube 1 s | Cargar el especial; se corta al soltarlo, cancelarlo o recibir un golpe |
 | `HEAL`: acorde que se abre y dos notas | Curarse; se corta si un golpe la interrumpe |
@@ -1116,3 +1152,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Coop: el aviso al caer pasa de «Jugador n abatido» a «Eclipse ha caído»; el jugador 2 sale como «Jugador 2 ha caído» hasta que tenga personaje.
 - 18/12/2026 — Menú de Modo Historia (Continuar, Nueva partida, Selector de niveles) con progreso guardado; modo Entrenamiento con ascensor y menú de enemigos; música en bucle por pantalla (ADPCM con decodificador propio), seis sonidos nuevos y Opciones → Sonido.
 - 19/12/2026 — Tanda sigilo (rama dic19/sigilo): reaparecer en un punto de control ya no pone en combate a todos (protección hasta moverse o 6 s); ruido (`World.noise`, `NoiseKind.STEP/DISTRACTION`, andar 140, correr 320, caer 160–300, agachada nunca) con «?» ámbar y búsqueda; tiempos de alerta por tipo (ninja 0,25 s, ligero 0,5 s, pesado 1 s); remate silencioso por la espalda (90 px, 130 en el aire, 0,45 s); ronda automática (240 px, margen 20, `quieto`) para todos los de Historia; escondites (`escondite` en el nivel, contenedor, armario y taquilla; esperan fuera si la ven, pierden el rastro si no; 25 colocados provisionalmente). *Propuestas*: tope de 6 s y 48 px de la protección, dash silencioso, umbrales de caída, quién converge al verla esconderse, colocación de escondites.
+- 19/12/2026 — Dron (rama dic19/sigilo): enemigo volador (`world/Drone`, «Dron») que ronda a 200-230 px con un foco hacia abajo (380 px, ±35°), dispara cada 0,7 s (1 de vida), cae de un golpe lanzado hacia donde iba (900 px/s; a plomo 1300) y explota (140 px, mata a todo enemigo, atrae a 700 px); parry a su bala, escondites, menú de Entrenamiento, uno en la Pantalla 2 y otro en la 3, sprites y sonido propios. Las balas devueltas apuntan ahora por delante del que disparó. *Propuestas*: todas las cifras, que sea sordo, que no estorbe al jugador, que la onda también lo tire y cómo rodea obstáculos.
