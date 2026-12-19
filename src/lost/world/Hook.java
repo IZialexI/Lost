@@ -15,8 +15,8 @@ final class Hook {
 
     /** Alcance máximo del cable. */
     static final double RANGE = 480;
-    /** Media franja: en total 60 px, tres veces el grosor de una plataforma. */
-    static final double HALF_BAND = 30;
+    /** Media franja: en total 120 px, seis veces el grosor de una plataforma. */
+    static final double HALF_BAND = 60;
     /** Lo que está más cerca que esto no merece un gancho (ni el borde que se pisa). */
     private static final double MIN_DISTANCE = 40;
 

@@ -163,8 +163,9 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
 ### Gancho (`world/Hook`)
 `E` / `LT` / `L2`. Sirve para llegar antes a un sitio y para alcanzar a un enemigo y patearlo.
 - **Apuntado**: stick o teclas; sin marcar nada, **diagonal hacia delante y arriba** (*propuesta*).
-  No hace falta puntería: vale lo que caiga en una franja de **60 px** (tres plataformas de grosor)
-  a lo largo de la dirección, hasta **480 px**; si hay varios, el más cercano a la línea.
+  No hace falta puntería: vale lo que caiga en una franja de **120 px** (seis
+  plataformas de grosor) a lo largo de la dirección, hasta **480 px**; si hay
+  varios, el más cercano a la línea.
 - **Agarres**: las esquinas de arriba de los sólidos con `World.isGrabbable` (todos salvo los que el nivel marca `noagarre`) en
   las que quepa el cuerpo encima, y los enemigos. El cable no atraviesa sólidos.
 - El apuntado no se dibuja: solo un **círculo morado** sobre el agarre, mientras haya uno y el
