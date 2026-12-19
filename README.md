@@ -20,6 +20,17 @@ Empieza a pantalla completa; `F11` la quita y la pone.
 
 En Windows, sin `SDL3.dll` en el PATH el juego funciona solo con teclado.
 
+### Paquete autocontenido (Windows)
+
+Para PCs sin Java instalado (por ejemplo, para una demo):
+
+```sh
+sh build-windows-package.sh
+```
+
+Genera `dist/Lost-Windows.zip` con su propio JDK, `SDL3.dll` y el juego:
+basta descomprimirlo y ejecutar `Lost.bat`, sin instalar nada.
+
 ## Controles
 | Acción | Teclado y ratón | Mando (Xbox / PlayStation) |
 |---|---|---|
