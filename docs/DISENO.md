@@ -585,7 +585,8 @@ pies**.
 | `seccion <nombre>` | Empieza un tramo (los `_` se leen como espacios) |
 | `control <x> <y> <ancho> <alto>` | Punto de control del tramo: se guarda al entrar; se reaparece en el centro de su borde de abajo |
 | `sala <x> <y> <ancho> <alto>` | Habitación del tramo; los enemigos que siguen son de ella |
-| `enemigo ligero\|pesado\|ninja <x> <pies> [mira] [patrulla <x1> <x2>]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x |
+| `enemigo ligero\|pesado\|ninja <x> <pies> [mira] [patrulla <x1> <x2> \| quieto]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x; sin `patrulla` recibe una **ronda automática** (ver «Sigilo → Rondas»); `quieto`: se queda parado y mirando adonde mira |
+| `escondite contenedor\|armario\|taquilla <x> <pies>` | Escondite sin colisión donde Eclipse puede meterse (`res/escenarios/escondite_<tipo>.png` y `escondite_<tipo>_dentro.png`); `x` = centro, `pies` = suelo. Ver «Sigilo → Escondites» |
 | `oleada <n>` | Los enemigos que siguen son de la oleada n de su tramo (por defecto, la 1). De la 2 en adelante no están al empezar: llegan, ya en combate y con el aviso «REFUERZOS», al caer la anterior |
 | `salida <x> <y> <ancho> <alto>` | Salida al aire libre: se abre al limpiar su tramo (todas sus oleadas) y, al entrar, lanza la cinemática final |
 | `lluvia <desde x> <hasta x>` | Tramo a la intemperie: llueve |
@@ -604,8 +605,8 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
   lo sólido; `World.navGraph()`, por dónde se puede ir; `World.lineOfSight` y `World.rayLength`, la vista.
 
 ### Sigilo: enemigos sin activar (`Enemy.Awareness`)
-- En Historia los enemigos nacen **sin activar** (`DORMANT`): quietos o **de ronda** (`patrulla` en el
-  nivel: van y vienen a 70 px/s y se paran 1,2 s en cada punta antes de girarse), sin perseguir ni
+- En Historia los enemigos nacen **sin activar** (`DORMANT`): de **ronda** (la de `patrulla` en el nivel o una
+  automática; `quieto` los deja parados): van y vienen a 70 px/s y se paran 1,2 s en cada punta antes de girarse), sin perseguir ni
   atacar. En Supervivencia nacen ya en combate, como siempre.
 - **Campo de visión**: un cono hacia donde miran de **520 px** de alcance y **±32°**, desde los ojos.
   **Los sólidos lo tapan**: no ven a través de paredes ni plataformas, ni detrás de ellos. Se ve como
@@ -613,17 +614,81 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
   contra los sólidos, `World.rayLength`); se tiñe de naranja mientras se dan cuenta. Ese cono **ilumina
   de verdad** en la capa de luz: en las oficinas a oscuras se ve lo que ellos ven (ver «Efectos y luz»).
 - **Al ver a un jugador** pasan a `NOTICING`: se quedan mirando con un **«!»** rojo que crece encima
-  de la cabeza y a los **0,35 s** (`Enemy.NOTICE_TIME`) entran en combate (`ALERT`; el «!» se queda
-  0,5 s). Un golpe que no los mata (derribo, onda, patada del gancho) los mete en combate al momento.
+  de la cabeza y entran en combate (`ALERT`; el «!» se queda 0,5 s) al cabo de `Enemy.noticeTime()`:
+  **ninja 0,25 s, ligero 0,5 s, pesado 1 s** (19/12/2026; antes, 0,35 s para todos). Dentro de ese margen
+  se le puede rematar. Si al acabar el tiempo ya no la ven ni la oyen, **no entran en combate**: van a
+  mirar al sitio (ver «Ruido»). Un golpe que no los mata (derribo, onda, patada del gancho) los mete en
+  combate al momento.
 - **Avisan a los de muy cerca**: el que entra en combate, por lo que sea, avisa a los que están a
   **300 px** o menos (entre centros, `StoryRules.ALARM_RANGE`) **en su misma sala** (o, sin sala, a
   los que tampoco tienen), que entran a la vez. Los avisados no avisan a su vez. Ya no despierta toda
   la sala al entrar en ella ni por distancia: hace falta que te vean (*propuesta*).
 - **Sin estar en combate no tienen barras de vida ni estamina y mueren de un golpe** (cualquier golpe
   que quite vida: katana, especial, bala devuelta...). El ninja sin activar tampoco hace parry.
-- Ya en combate no vuelven a desactivarse.
+- Ya en combate no vuelven a desactivarse, salvo escondiéndose (ver «Escondites»).
 - El **guardia ligero de Historia no se baja andando de su plataforma** (`keepToLedges`), salvo para
   seguir su ruta cuando no tiene línea de tiro. Empujado o lanzado, sí cae.
+
+#### Reaparecer en un punto de control (19/12/2026)
+- **Fallo real**: al reaparecer en un punto de control se cargan todos los enemigos de ese tramo y los siguientes, y los
+  puntos de control caen en mitad de las salas: en el helipuerto de la Pantalla 3 y en dos tramos de la 1 había enemigos con el
+  cono encima del sitio de reaparición, así que se daban cuenta nada más cargar y se avisaban unos a otros (en el helipuerto,
+  con la ronda de los pesados, todos). Lo reproduce `Sim.checksReaparicion`.
+- **Arreglo de raíz** (`StoryRules.Protection`): quien reaparece (tramo de inicio > 0) **no es visible** hasta que se mueve
+  más de **48 px**, ataca o hace dash, recibe daño o pasan **6 s** (`RESPAWN_GRACE`). `Enemy.sees` lo consulta (`World.isConcealed`),
+  así que tampoco los que están dándose cuenta o buscando la ven. Con Eclipse quieta 3 s, nadie entra en combate ni empieza a
+  darse cuenta en ningún punto de control de las tres pantallas, ni siquiera con la ronda en marcha. Los refuerzos de la oleada 2
+  del helipuerto siguen llegando en combate. *Propuesta*: el tope de 6 s y los 48 px.
+
+#### Ruido (`World.noise`, `NoiseKind`, 19/12/2026)
+- Contrato (lo usará el dron): `World.noise(x, y, radio, NoiseKind)`. `STEP`: pasos de Eclipse; `DISTRACTION`: algo que se va a
+  mirar (una explosión). Con **un sólido en medio** el radio cuenta **la mitad**. Los que pelean no hacen caso.
+- Radios de Eclipse (`Player.noiseRadius`, cada paso en `World.makeFootstepNoise`): **andar 140**, **correr 320**, **deslizarse 140**,
+  **caer al suelo de 160 a 300** según la velocidad de caída (por debajo de 350 px/s no suena; a 1100 suena 300). **Agachada no se la
+  oye nunca**, tampoco al aterrizar agachada con menos de 700 px/s (~110 px de caída); desde más alto, sí. El dash y estar quieta no
+  suenan; escondida, tampoco. *Propuesta*: el dash silencioso y los umbrales de caída.
+- `STEP`: quien lo oye sin pelear se **gira hacia el sitio** y empieza a darse cuenta (el «!»), igual que si la viera. Al acabar el
+  tiempo entra en combate si la ve o la sigue oyendo (0,3 s de memoria); si no, va a mirar el sitio.
+- `DISTRACTION`: va **andando al sitio por su ruta del `NavGraph`** (120 px/s), mira alrededor **3 s** (se gira cada segundo) y
+  **vuelve a donde estaba** para retomar su ronda. Tope de 10 s por trayecto: si no puede llegar (sitio inalcanzable), mira desde
+  donde llegó y vuelve; nadie se queda atascado.
+- Encima de la cabeza: el «!» rojo al darse cuenta y un **«?» ámbar** mientras va a mirar o busca (`Awareness.SEARCHING`).
+
+#### Remate silencioso (`World.tryTakedown`, `Player.State.TAKEDOWN`, 19/12/2026)
+- Con el botón de atacar y un enemigo que **no está en combate** (de ronda, dándose cuenta o buscando) a **90 px** (entre centros, a
+  su altura y con línea de visión) —**130 px desde el aire**— Eclipse aparece justo **detrás** de él (si no cabe por un sólido o no
+  hay suelo, **delante**; si en ningún lado, no hay remate) y lo elimina **sin ruido**: sin sonido, sin sacudida, sin avisar a los
+  cercanos. **Dura 0,45 s** y es invulnerable. Animación: la tira del ataque corriendo (`ataque_carrera`); sin sprite nuevo.
+- **Testigos**: el que no pelea y mira al muerto o a Eclipse (cono, sólidos) empieza a darse cuenta; los demás, no.
+- Sin alcance de remate, el golpe normal sigue matando de uno al que no pelea, pero **hace ruido y avisa** a los de su sala a 300 px
+  (`GameRules.loudKill`; antes el muerto desaparecía antes de poder avisar).
+
+#### Rondas (19/12/2026)
+- Todo enemigo de Historia sin `patrulla` ni `quieto` recibe una **ronda automática** (`StoryRules.autoPatrol`) sobre su superficie:
+  hasta **240 px** a cada lado, con **20 px de margen** contra bordes y paredes, sin atravesar nada, con las paradas de siempre
+  (1,2 s) en las puntas. Van **desfasadas** (cada una empieza 0,5 s más tarde, hasta 2,5 s). Con menos de **60 px** de recorrido se
+  quedan donde están pero **se giran cada 2-3 s**. `quieto` los deja parados. Para que la ronda no los lleve a ver la entrada, el
+  ligero de la primera sala de la Pantalla 3 lleva `patrulla 650 760` explícita.
+
+#### Escondites (`world/Hideout`, `Level.Hideout`, 19/12/2026)
+- Orden `escondite <contenedor|armario|taquilla> <x> <pies>`. Sin colisión; el contenedor es bajo y ancho (88×52 px), el armario
+  (48×80) y la taquilla (36×76) son altos. Dibujos de `.sim/escenarios/make.py` (`escondite_<tipo>.png` y `escondite_<tipo>_dentro.png`,
+  con **dos ojos cian en una rendija** para saber dónde está Eclipse).
+- **Entrar**: en el suelo, a ≤ 44 px de él y a su altura, **arriba** (flanco, umbral 0,6, como el ascensor); encima sale el glifo «W
+  Esconderse». **Salir**: arriba otra vez («Salir»), **saltar** o **atacar** (si hay uno a alcance de remate, lo remata). Entre un
+  cambio y otro, 0,3 s. Dentro: no se mueve, no la ven (`World.isConcealed`) ni la oyen, no le dan balas ni golpes, no se cura ni usa el
+  gancho. Cabe uno por escondite; en coop cada jugador se esconde por su cuenta y los enemigos pasan al otro si lo ven
+  (`World.nearestLivingPlayer` ignora a los escondidos).
+- **Si nadie la ve esconderse** (ningún enemigo en combate con línea de visión a ≤ 800 px, ni sin activar con ella en el cono): los
+  que la perseguían `loseTrack`: van al último sitio donde la vieron (o al escondite), buscan 3 s con el «?», vuelven a su sitio y
+  **patrullan otra vez sin activar**: sin barras, rematables, pueden volver a alertarse y a avisar (`fighting` se limpia), y **no
+  recuperan vida**. Perder de vista solo pasa escondiéndose: una esquina no basta.
+- **Si alguien la ve esconderse**: ese, los que avisa (`raiseAlarm`) y los demás que ya estaban en combate (*propuesta*: aquí todos
+  convergen) **esperan fuera** a **120, 140 o 160 px** (por turnos y por lado, para no taparle la salida), mirando al escondite,
+  **sin atacar ni rendirse**, sin límite de tiempo. Al salir pelean con **0,4 s** (`Enemy.STAKEOUT_GRACE`) antes de su primer ataque.
+- **Colocación provisional** (*propuesta*; la tarea SALAS los recolocará): uno por sala de cámara fija y uno por tramo con enemigos
+  —12 en la Pantalla 1, 6 en la 2 y 7 en la 3—, en suelo libre de decorado, a ≥ 130 px de los enemigos de su altura.
+- Supervivencia y Entrenamiento no cambian: todos nacen en combate y no hay escondites.
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
 - **Pantalla 1**: una planta de la torre corporativa, **17840 × 1500 px** (casi 14 pantallas de ancho),
@@ -1050,3 +1115,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — El juego pasa a llamarse **Lost** (antes, JUEGO), como la historia de la que viene el personaje: paquete `lost`, repositorio, título de la ventana y del menú, datos en `~/.local/share/lost/` y variable `LOST_PANTALLA`.
 - 18/12/2026 — Coop: el aviso al caer pasa de «Jugador n abatido» a «Eclipse ha caído»; el jugador 2 sale como «Jugador 2 ha caído» hasta que tenga personaje.
 - 18/12/2026 — Menú de Modo Historia (Continuar, Nueva partida, Selector de niveles) con progreso guardado; modo Entrenamiento con ascensor y menú de enemigos; música en bucle por pantalla (ADPCM con decodificador propio), seis sonidos nuevos y Opciones → Sonido.
+- 19/12/2026 — Tanda sigilo (rama dic19/sigilo): reaparecer en un punto de control ya no pone en combate a todos (protección hasta moverse o 6 s); ruido (`World.noise`, `NoiseKind.STEP/DISTRACTION`, andar 140, correr 320, caer 160–300, agachada nunca) con «?» ámbar y búsqueda; tiempos de alerta por tipo (ninja 0,25 s, ligero 0,5 s, pesado 1 s); remate silencioso por la espalda (90 px, 130 en el aire, 0,45 s); ronda automática (240 px, margen 20, `quieto`) para todos los de Historia; escondites (`escondite` en el nivel, contenedor, armario y taquilla; esperan fuera si la ven, pierden el rastro si no; 25 colocados provisionalmente). *Propuestas*: tope de 6 s y 48 px de la protección, dash silencioso, umbrales de caída, quién converge al verla esconderse, colocación de escondites.

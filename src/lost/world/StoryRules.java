@@ -18,9 +18,11 @@ import lost.level.Level;
  * un extremo al otro.
  * <ul>
  *   <li><b>Sigilo</b>: los enemigos nacen sin activar (quietos o de ronda) y
- *       entran en combate si ven a un jugador (con un aviso de 0,35 s) o si
- *       les dan sin matarlos; el que entra avisa a los que tiene muy cerca.
- *       Sin activar mueren de un golpe.</li>
+ *       entran en combate si ven a un jugador (con un aviso de 0,25, 0,5 o 1 s
+ *       según el tipo) o si les dan sin matarlos; el que entra avisa a los que
+ *       tiene muy cerca. Sin activar mueren de un golpe. Todos hacen una ronda
+ *       (la del nivel o una automática), y Eclipse puede esconderse o rematarlos
+ *       en silencio.</li>
  *   <li><b>Puntos de control</b>: al entrar en el área de control de un
  *       tramo, se guarda. Reintentando se empieza en él, con los enemigos de
  *       ese tramo y los siguientes; los de antes ya no vuelven.</li>
