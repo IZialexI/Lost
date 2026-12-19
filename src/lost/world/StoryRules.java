@@ -205,7 +205,7 @@ final class StoryRules implements GameRules {
                 continue;
             }
             for (Player player : world.players()) {
-                if (player.isAlive() && !protections.containsKey(player) && enemy.sees(world, player)) {
+                if (player.isAlive() && enemy.sees(world, player)) { // sees() ya cuenta la protección (isConcealed).
                     enemy.notice();
                 }
             }
@@ -224,6 +224,11 @@ final class StoryRules implements GameRules {
                 }
             }
         }
+    }
+
+    @Override
+    public boolean isConcealed(Player player) {
+        return protections.containsKey(player);
     }
 
     /** Quita la protección de quien ya se ha movido, ha hecho daño o recibido, o ha esperado demasiado. */

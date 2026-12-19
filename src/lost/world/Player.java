@@ -331,6 +331,12 @@ final class Player extends Entity {
 
     /** Acaba de tocar el suelo: es el momento de enlazar la caída con un deslizamiento. */
     private boolean justLanded;
+    /** Lo rápido que caía al tocar el suelo en este paso (0 si no ha aterrizado ahora). */
+    private double landingSpeed;
+    /** Agacharse pulsado en este paso (aunque aún no esté agachada: en el aire, al caer). */
+    private boolean crouchHeld;
+    /** Escondida en un escondite: nadie la ve ni la oye. */
+    private boolean hidden;
     private double coyoteTimer;
     private double jumpBuffer;
     /** Se está manteniendo el botón del salto que lo empezó (para el salto corto). */
@@ -465,6 +471,7 @@ final class Player extends Entity {
 
         double moveX = input.moveX();
         double moveY = input.moveY();
+        crouchHeld = input.isDown(Action.CROUCH);
         if (input.wasPressed(Action.JUMP)) {
             jumpBuffer = JUMP_BUFFER_TIME;
         }
@@ -641,12 +648,14 @@ final class Player extends Entity {
             }
         }
         boolean wasOnGround = onGround;
+        double fallSpeedBefore = vy; // Al chocar con el suelo vy se pone a 0: el ruido de la caída depende de esto.
         if (state == State.HOOK) {
             onGround = false; // El tirón lo mueve el gancho, sin chocar con nada.
         } else {
             move(world, dt);
         }
         justLanded = onGround && !wasOnGround;
+        landingSpeed = justLanded ? fallSpeedBefore : 0;
         if (justLanded) {
             backflip = 0; // La voltereta acaba al tocar el suelo.
         }
@@ -751,6 +760,53 @@ final class Player extends Entity {
         }
         vx = direction * speed;
         vy = Math.min(vy, -KNOCKBACK_Y * 0.5);
+    }
+
+    // Ruido de Eclipse (ver World#noise): radios en píxeles.
+    static final double NOISE_WALK = 140;
+    static final double NOISE_RUN = 320;
+    static final double NOISE_SLIDE = 140;
+    /** Caer al suelo: de 160 a 300 según la velocidad a la que llega. */
+    static final double NOISE_LAND_MIN = 160;
+    static final double NOISE_LAND_MAX = 300;
+    /** Por debajo de esta velocidad de caída (≈ 28 px) no suena; a {@code MAX_FALL_SPEED} suena al máximo. */
+    static final double LAND_SPEED_MIN = 350;
+    /** Agachada, caer desde menos de esta velocidad (≈ 110 px) no se oye: desde más alto, sí. */
+    static final double CROUCH_LAND_SILENT_SPEED = 700;
+    /** Más rápido que andar (un 10 % de margen por la aceleración) cuenta como correr. */
+    private static final double RUN_NOISE_SPEED = WALK_SPEED * 1.1;
+    /** Más lento que esto, parada. */
+    private static final double MOVING_SPEED = 30;
+
+    /**
+     * Cuánto se la oye en este paso, en píxeles (0 = nada). Andar 140, correr 320, deslizarse 140, caer 160–300 según
+     * la velocidad; <b>agachada no se la oye nunca</b> (ni al aterrizar desde poca altura) ni escondida.
+     */
+    double noiseRadius() {
+        if (state == State.DEAD || hidden) {
+            return 0;
+        }
+        if (justLanded && landingSpeed >= LAND_SPEED_MIN && !(crouchHeld && landingSpeed < CROUCH_LAND_SILENT_SPEED)) {
+            double t = Math.min(1, (landingSpeed - LAND_SPEED_MIN) / (World.MAX_FALL_SPEED - LAND_SPEED_MIN));
+            return NOISE_LAND_MIN + t * (NOISE_LAND_MAX - NOISE_LAND_MIN);
+        }
+        if (!onGround) {
+            return 0;
+        }
+        return switch (state) {
+            case SLIDE -> NOISE_SLIDE;
+            case NORMAL, RUN_ATTACK -> Math.abs(vx) > RUN_NOISE_SPEED ? NOISE_RUN : Math.abs(vx) > MOVING_SPEED ? NOISE_WALK : 0;
+            default -> 0; // Agachada, quieta atacando, curándose, dash...
+        };
+    }
+
+    /** ¿Está escondida? Nadie la ve ni la oye. */
+    boolean isHidden() {
+        return hidden;
+    }
+
+    void setHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 
     /** ¿Tiene el ataque bloqueado por un parry enemigo? */

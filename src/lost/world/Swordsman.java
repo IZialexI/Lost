@@ -551,6 +551,12 @@ final class Swordsman extends Enemy {
         return MOBILITY;
     }
 
+    /** El ninja tarda 0,25 s en entrar en combate desde que se da cuenta. */
+    @Override
+    protected double noticeTime() {
+        return 0.25;
+    }
+
     @Override
     protected double climbTime() {
         return CLIMB_TIME;

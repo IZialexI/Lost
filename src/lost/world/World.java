@@ -323,6 +323,7 @@ public final class World {
             players.get(i).update(isCutscene() ? rules.cutscene().inputOf(i) : inputs.get(i), this, dt);
         }
         resolveShockwave();
+        makeFootstepNoise();
 
         // Enemigos y balas a cámara lenta si alguien está en contraataque.
         announceTimeChange();
@@ -599,6 +600,42 @@ public final class World {
             navSolids = solids.size();
         }
         return navGraph;
+    }
+
+    /** Los pasos, carreras y caídas de cada jugador vivo suenan (ver {@link Player#noiseRadius}). */
+    private void makeFootstepNoise() {
+        for (Player player : players) {
+            double radius = player.isAlive() ? player.noiseRadius() : 0;
+            if (radius > 0) {
+                noise(player.centerX(), player.y + player.height, radius, NoiseKind.STEP);
+            }
+        }
+    }
+
+    /** Un ruido a ras de suelo se «emite» un poco por encima, para que el propio suelo no lo tape. */
+    private static final double NOISE_LIFT = 20;
+
+    /** ¿Está donde nadie la ve (escondida, o recién reaparecida en un punto de control)? */
+    boolean isConcealed(Player player) {
+        return player.isHidden() || rules.isConcealed(player);
+    }
+
+    /**
+     * Hace un ruido en ({@code x}, {@code y}) que llega a {@code radius} px; con un sólido en medio, la mitad. Lo oyen
+     * los enemigos que no están en combate (ver {@link Enemy#hear}). ({@code x}, {@code y}) es el sitio del sonido:
+     * para pasos, los pies; los que van a mirar buscan la cara del nivel que hay justo debajo.
+     */
+    public void noise(double x, double y, double radius, NoiseKind kind) {
+        for (Enemy enemy : enemies) {
+            if (!enemy.isAlive() || enemy.isAlert()) {
+                continue;
+            }
+            double distance = Math.hypot(enemy.centerX() - x, enemy.centerY() - y);
+            double reach = lineOfSight(x, y - NOISE_LIFT, enemy.centerX(), enemy.centerY()) ? radius : radius / 2;
+            if (distance <= reach) {
+                enemy.hear(x, y, kind);
+            }
+        }
     }
 
     /** ¿Se ve de un punto a otro sin que lo tape ningún sólido? */

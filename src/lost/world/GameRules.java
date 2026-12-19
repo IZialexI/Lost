@@ -66,6 +66,11 @@ interface GameRules {
         return 0;
     }
 
+    /** ¿Nadie puede verla ahora aunque esté a la vista? (recién reaparecida en un punto de control). */
+    default boolean isConcealed(Player player) {
+        return false;
+    }
+
     /** Enemigos pedidos desde fuera; solo el modo Entrenamiento los encola, el resto lo ignora. */
     default void request(Map<Level.EnemyType, Integer> counts) {
     }

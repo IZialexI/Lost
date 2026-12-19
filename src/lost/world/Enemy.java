@@ -42,12 +42,24 @@ abstract class Enemy extends Entity {
      * vista. Si ve a un jugador pasa a {@code NOTICING} (el «!» de aviso) y a
      * los {@link #NOTICE_TIME} entra en combate ({@code ALERT}). Un golpe que
      * no lo mata (derribo, onda, patada) lo pone en combate al momento.
+     * Si al acabar ese tiempo ya no la ve ni la oye, no entra en combate: pasa a
+     * {@code SEARCHING} (va al sitio, mira alrededor y vuelve a su ronda; el «?»).
      * Mientras no está en combate no tiene barras y <b>muere de un golpe</b>.
      */
-    enum Awareness { DORMANT, NOTICING, ALERT }
+    enum Awareness { DORMANT, NOTICING, SEARCHING, ALERT }
 
-    /** Lo que tarda en entrar en combate desde que ve al jugador. */
-    static final double NOTICE_TIME = 0.35;
+    /** Las fases de {@code SEARCHING}: ir al sitio, mirar alrededor y volver a donde estaba. */
+    private enum Search { GOING, LOOKING, RETURNING }
+
+    /** Cuánto tiempo sigue «oyendo» un ruido de pasos desde la última vez que sonó. */
+    private static final double HEARD_MEMORY = 0.3;
+    /** Andando a mirar un ruido, o volviendo: más deprisa que de ronda, sin correr. */
+    private static final double SEARCH_SPEED = 120;
+    /** Lo que mira alrededor al llegar, y cada cuánto se gira. */
+    static final double LOOK_TIME = 3;
+    private static final double LOOK_TURN_TIME = 1;
+    /** Tope de cada trayecto (ir o volver): si no llega, lo deja y sigue con lo suyo. */
+    static final double SEARCH_TRAVEL_LIMIT = 10;
     /** El «!» se queda un momento al entrar en combate. */
     private static final double EXCLAIM_TIME = 0.5;
     // Campo de visión sin activar: un cono hacia donde mira, que tapan los sólidos.
@@ -68,6 +80,7 @@ abstract class Enemy extends Entity {
     private static final double VISION_GLOW = 0.6;
     private static final double VISION_GLOW_NOTICING = 0.85;
     private static final Color EXCLAIM_COLOR = new Color(255, 70, 50);
+    private static final Color SEARCH_COLOR = new Color(255, 190, 40);
     /** Patrulla sin activar: despacio, y se para un momento en cada punta antes de girarse. */
     private static final double PATROL_SPEED = 70;
     private static final double PATROL_PAUSE = 1.2;
@@ -192,6 +205,20 @@ abstract class Enemy extends Entity {
     private double noticeTime;
     /** Cuenta atrás del «!» tras entrar en combate. */
     private double exclaim;
+    /** Segundos que le quedan de seguir oyendo el último ruido de pasos. */
+    private double heardTimer;
+    /** Dónde la vio o la oyó por última vez (centro de los pies), mientras se da cuenta. */
+    private double spotX = Double.NaN;
+    private double spotFeetY;
+    // Buscando (SEARCHING): adónde va, en qué fase está y cuánto lleva.
+    private Search search = Search.GOING;
+    private double lookX;
+    private double lookFeetY;
+    private double searchTimer;
+    private double travelTimer;
+    /** Donde estaba al salir a mirar: a ese sitio vuelve para retomar su ronda. */
+    private double homeX = Double.NaN;
+    private double homeFeetY;
     /** Patrulla sin activar: entre estas dos x (centro); {@code NaN} si se queda quieto. */
     private double patrolLeft = Double.NaN;
     private double patrolRight = Double.NaN;
@@ -264,13 +291,73 @@ abstract class Enemy extends Entity {
         patrolRight = right;
     }
 
-    /** Ha visto a un jugador: en {@link #NOTICE_TIME} entra en combate. */
+    /** Segundos que tarda en entrar en combate desde que se da cuenta: cada tipo, a lo suyo. */
+    protected abstract double noticeTime();
+
+    /** Ha visto a un jugador: en {@link #noticeTime} entra en combate (si sigue viéndolo u oyéndolo). */
     void notice() {
-        if (awareness == Awareness.DORMANT) {
-            awareness = Awareness.NOTICING;
-            noticeTime = 0;
-            sounds.play(Sound.ALERT);
+        if (awareness == Awareness.DORMANT || awareness == Awareness.SEARCHING) {
+            startNoticing();
         }
+    }
+
+    private void startNoticing() {
+        awareness = Awareness.NOTICING;
+        noticeTime = 0;
+        spotX = Double.NaN;
+        sounds.play(Sound.ALERT);
+    }
+
+    /**
+     * Ha oído algo en ({@code x}, {@code feetY}). Un {@code STEP} (pasos) lo gira hacia allí y empieza a darse cuenta,
+     * como si la viera; una {@code DISTRACTION} lo manda a mirar. En combate no hace caso.
+     */
+    void hear(double x, double feetY, NoiseKind kind) {
+        if (awareness == Awareness.ALERT || !isAlive() || thrown) {
+            return;
+        }
+        if (kind == NoiseKind.DISTRACTION) {
+            if (awareness != Awareness.NOTICING) {
+                investigate(x, feetY);
+            }
+            return;
+        }
+        heardTimer = HEARD_MEMORY;
+        if (awareness != Awareness.NOTICING) {
+            startNoticing();
+        }
+        spotX = x;
+        spotFeetY = feetY;
+        facing = x >= centerX() ? 1 : -1;
+    }
+
+    /**
+     * Sale a mirar ese sitio: va andando (por su ruta), mira alrededor {@link #LOOK_TIME} segundos y vuelve a su ronda.
+     * Sin armas fuera: no está en combate.
+     */
+    void investigate(double x, double feetY) {
+        if (awareness == Awareness.ALERT) {
+            cancelAttack();
+        }
+        if (Double.isNaN(homeX)) {
+            homeX = centerX();
+            homeFeetY = y + height;
+        }
+        awareness = Awareness.SEARCHING;
+        search = Search.GOING;
+        lookX = x;
+        lookFeetY = feetY;
+        travelTimer = SEARCH_TRAVEL_LIMIT;
+        searchTimer = LOOK_TIME;
+        route = null;
+        replanTimer = 0;
+        heardTimer = 0;
+    }
+
+    /** Ha perdido de vista a quien perseguía: sale del combate y va a mirar dónde lo vio por última vez. */
+    void loseTrack(double x, double feetY) {
+        investigate(x, feetY);
+        exclaim = 0;
     }
 
     /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
@@ -278,12 +365,19 @@ abstract class Enemy extends Entity {
         if (awareness != Awareness.ALERT) {
             awareness = Awareness.ALERT;
             exclaim = EXCLAIM_TIME;
+            homeX = Double.NaN;
+            spotX = Double.NaN;
         }
     }
 
     /** ¿En combate? */
     boolean isAlert() {
         return awareness == Awareness.ALERT;
+    }
+
+    /** ¿Va a mirar un ruido o busca a quien perdió de vista? (el «?» ámbar) */
+    boolean isSearching() {
+        return awareness == Awareness.SEARCHING;
     }
 
     /** ¿Ha visto a alguien y está a punto de entrar en combate? */
@@ -297,6 +391,9 @@ abstract class Enemy extends Entity {
      * cabeza, el centro o los pies.
      */
     boolean sees(World world, Player player) {
+        if (world.isConcealed(player)) {
+            return false; // Escondida o recién reaparecida: no la ve nadie.
+        }
         double eyeX = centerX();
         double eyeY = eyeY();
         double dx = player.centerX() - eyeX;
@@ -464,6 +561,7 @@ abstract class Enemy extends Entity {
     final void update(World world, double dt) {
         age += dt;
         hurtFlash -= dt;
+        heardTimer -= dt;
 
         if (thrown) {
             applyGravity(dt);
@@ -497,10 +595,9 @@ abstract class Enemy extends Entity {
             patrol(dt); // Sin activar: ni persigue ni ataca; como mucho, hace su ronda.
         } else if (awareness == Awareness.NOTICING) {
             walkSpeed = 0; // Se queda mirando: el «!» avisa de que va a entrar en combate.
-            noticeTime += dt;
-            if (noticeTime >= NOTICE_TIME) {
-                alert();
-            }
+            noticing(world, dt);
+        } else if (awareness == Awareness.SEARCHING) {
+            search(world, dt);
         } else {
             think(world, dt);
         }
@@ -521,6 +618,95 @@ abstract class Enemy extends Entity {
             fallingFromClimb = false;
             loseStamina(CLIMB_FALL_STAMINA);
         }
+    }
+
+    /**
+     * Dándose cuenta: al acabar el tiempo entra en combate si aún la ve (o la oye); si no, va a mirar el último sitio
+     * donde la vio o la oyó (nadie entra en combate por algo que ya no está).
+     */
+    private void noticing(World world, double dt) {
+        boolean sees = false;
+        for (Player player : world.players()) {
+            if (player.isAlive() && sees(world, player)) {
+                sees = true;
+                spotX = player.centerX();
+                spotFeetY = player.y + player.height;
+            }
+        }
+        noticeTime += dt;
+        if (noticeTime < noticeTime()) {
+            return;
+        }
+        if (sees || heardTimer > 0) {
+            alert();
+        } else {
+            investigate(Double.isNaN(spotX) ? centerX() : spotX, spotFeetY);
+        }
+    }
+
+    /** Buscando: va al sitio, mira alrededor y vuelve a donde estaba; con tope de tiempo por si no puede llegar. */
+    private void search(World world, double dt) {
+        walkSpeed = 0;
+        switch (search) {
+            case GOING -> {
+                travelTimer -= dt;
+                if (travelTimer <= 0 || !walkTo(world, lookX, lookFeetY, SEARCH_SPEED, dt)) {
+                    search = Search.LOOKING;
+                    searchTimer = LOOK_TIME;
+                    walkSpeed = 0;
+                }
+            }
+            case LOOKING -> {
+                double before = searchTimer;
+                searchTimer -= dt;
+                if (Math.floor(before / LOOK_TURN_TIME) != Math.floor(searchTimer / LOOK_TURN_TIME)) {
+                    facing = -facing; // Mira a un lado y a otro.
+                }
+                if (searchTimer <= 0) {
+                    search = Search.RETURNING;
+                    travelTimer = SEARCH_TRAVEL_LIMIT;
+                    route = null;
+                    replanTimer = 0;
+                }
+            }
+            case RETURNING -> {
+                travelTimer -= dt;
+                if (Double.isNaN(homeX) || travelTimer <= 0 || !walkTo(world, homeX, homeFeetY, SEARCH_SPEED, dt)) {
+                    awareness = Awareness.DORMANT; // De vuelta a su ronda.
+                    homeX = Double.NaN;
+                    walkSpeed = 0;
+                    patrolPause = 0;
+                }
+            }
+        }
+    }
+
+    /**
+     * Anda hacia ese sitio (por su ruta si está en otra cara del nivel).
+     *
+     * @return {@code true} mientras va de camino; {@code false} si ha llegado o no hay manera de llegar.
+     */
+    private boolean walkTo(World world, double targetX, double targetFeetY, double speed, double dt) {
+        if (!onGround) {
+            return true; // En el aire (cae o salta): ya se verá al tocar suelo.
+        }
+        if (followRoute(world, targetX, targetFeetY, speed, dt)) {
+            return true;
+        }
+        NavGraph graph = world.navGraph();
+        NavGraph.Surface here = graph.under(centerX(), y + height, width / 2);
+        NavGraph.Surface there = graph.under(targetX, targetFeetY, width / 2);
+        if (here != null && there != null && here != there) {
+            return false; // Está en otra cara y no hay ruta: no llega.
+        }
+        double dx = targetX - centerX();
+        if (Math.abs(dx) <= ARRIVE_DISTANCE) {
+            return false;
+        }
+        int side = dx >= 0 ? 1 : -1;
+        turnToward(side, dt);
+        walkSpeed = facing == side ? side * speed : 0;
+        return true;
     }
 
     /** La ronda sin activar: anda hasta una punta, se para un momento, se gira y vuelve. */
@@ -568,6 +754,11 @@ abstract class Enemy extends Entity {
      *         toca su comportamiento de siempre.
      */
     protected final boolean followRoute(World world, Player target, double speed, double dt) {
+        return followRoute(world, target.centerX(), target.y + target.height, speed, dt);
+    }
+
+    /** Como {@link #followRoute(World, Player, double, double)}, hacia un punto cualquiera (centro de los pies). */
+    protected final boolean followRoute(World world, double targetX, double targetFeetY, double speed, double dt) {
         if (!onGround) {
             return droppingOnPurpose; // Cayendo de un borde a propósito: sigue cayendo.
         }
@@ -577,7 +768,7 @@ abstract class Enemy extends Entity {
         if (replanTimer <= 0 || (route != null && route.from() != here)) {
             replanTimer = REPLAN_TIME;
             droppingOnPurpose = false;
-            route = plan(graph, here, target);
+            route = plan(graph, here, targetX, targetFeetY);
         }
         if (route == null) {
             return false;
@@ -603,12 +794,12 @@ abstract class Enemy extends Entity {
     }
 
     /** El primer paso de la ruta de aquí a la cara del jugador; {@code null} si ya está en ella. */
-    private NavGraph.Link plan(NavGraph graph, NavGraph.Surface here, Player target) {
-        NavGraph.Surface there = graph.under(target.centerX(), target.y + target.height, target.width / 2);
+    private NavGraph.Link plan(NavGraph graph, NavGraph.Surface here, double targetX, double targetFeetY) {
+        NavGraph.Surface there = graph.under(targetX, targetFeetY, width / 2);
         if (here == null || there == null || here == there) {
             return null;
         }
-        return graph.firstLink(here, centerX(), there, target.centerX(), mobility());
+        return graph.firstLink(here, centerX(), there, targetX, mobility());
     }
 
     private void startTraversal(NavGraph.Link link) {
@@ -933,17 +1124,20 @@ abstract class Enemy extends Entity {
 
     /** El «!» sobre la cabeza: crece mientras se da cuenta y se queda un momento al entrar en combate. */
     private void renderExclaim(Graphics2D g) {
-        double grow = awareness == Awareness.NOTICING ? 0.6 + 0.4 * noticeTime / NOTICE_TIME : exclaim > 0 ? 1 : 0;
+        boolean searching = awareness == Awareness.SEARCHING;
+        double grow = awareness == Awareness.NOTICING ? 0.6 + 0.4 * Math.min(1, noticeTime / noticeTime())
+                : searching || exclaim > 0 ? 1 : 0;
         if (grow <= 0) {
             return;
         }
+        String mark = searching ? "?" : "!";
         g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, (float) (30 * grow)));
-        int w = g.getFontMetrics().stringWidth("!");
+        int w = g.getFontMetrics().stringWidth(mark);
         int baseline = (int) y - 12;
         g.setColor(Color.BLACK);
-        g.drawString("!", (int) centerX() - w / 2 + 2, baseline + 2);
-        g.setColor(EXCLAIM_COLOR);
-        g.drawString("!", (int) centerX() - w / 2, baseline);
+        g.drawString(mark, (int) centerX() - w / 2 + 2, baseline + 2);
+        g.setColor(searching ? SEARCH_COLOR : EXCLAIM_COLOR);
+        g.drawString(mark, (int) centerX() - w / 2, baseline);
     }
 
     /**
