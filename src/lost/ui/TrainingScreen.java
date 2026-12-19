@@ -47,6 +47,7 @@ public final class TrainingScreen {
     private final SoundPlayer sounds;
     private final MenuList list;
     private final MenuAdjust adjust = new MenuAdjust();
+    private final SelectionBand band = new SelectionBand(ROW_SPACING);
     /** Cantidad de cada fila de enemigo: pesado, ligero y ninja. */
     private final int[] counts = DEFAULT_COUNTS.clone();
     /** Columnas fijas: nombres a la izquierda y cantidades alineadas entre sí. */
@@ -72,6 +73,8 @@ public final class TrainingScreen {
             return Result.CLOSE; // ESC, Start o el propio botón del menú cierran.
         }
         int chosen = list.update(input, keyboard, dt);
+        band.select(list.selected());
+        band.animate(dt);
         if (chosen >= 0) {
             if (chosen < ENEMY_ROWS) {
                 return Result.NONE; // Confirmar una fila de enemigo no hace nada: ahí se cuenta.
@@ -122,11 +125,10 @@ public final class TrainingScreen {
         g.fillRect(0, 0, width, height);
         g.setColor(MenuPainter.BACKGROUND);
         g.fillRect(0, height - FOOTER_HEIGHT, width, FOOTER_HEIGHT);
+        band.layoutAndDraw(g, width, FIRST_ROW_Y);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(56f));
-            MenuPainter.centered(copy, width, "ENEMIGOS", 230);
+            MenuPainter.title(copy, width, "ENEMIGOS", 56f, 230);
             renderRows(copy);
         } finally {
             copy.dispose();
@@ -141,10 +143,6 @@ public final class TrainingScreen {
         for (int row = 0; row < LABELS.length; row++) {
             boolean selected = row == list.selected();
             int y = FIRST_ROW_Y + row * ROW_SPACING;
-            if (selected) {
-                g.setColor(MenuPainter.TEXT);
-                MenuPainter.arrow(g, nameX - 40, y - 12, 20, 1);
-            }
             g.setColor(selected ? MenuPainter.TEXT : MenuPainter.IDLE);
             g.drawString(LABELS[row], nameX, y);
             if (row < ENEMY_ROWS) {

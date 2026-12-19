@@ -48,9 +48,7 @@ public final class StoryOverScreen {
     public void render(Graphics2D g, DeviceType device) {
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(56f));
-            MenuPainter.centered(copy, width, "HAS CAÍDO", 170);
+            MenuPainter.title(copy, width, "HAS CAÍDO", 56f, 170);
 
             copy.setFont(Fonts.text(40f));
             copy.setColor(MenuPainter.IDLE);

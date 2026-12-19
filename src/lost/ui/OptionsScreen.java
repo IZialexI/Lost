@@ -51,9 +51,7 @@ public final class OptionsScreen {
         list.setLabel(BLOOD_INDEX, LABELS[BLOOD_INDEX] + (blood ? ": sí" : ": no"));
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(56f));
-            MenuPainter.centered(copy, width, "Opciones", 180);
+            MenuPainter.title(copy, width, "Opciones", 56f, 180);
             list.render(copy, width, 300);
         } finally {
             copy.dispose();

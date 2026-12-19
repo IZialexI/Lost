@@ -41,9 +41,7 @@ public final class DemoEndScreen {
     public void render(Graphics2D g, DeviceType device) {
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(56f));
-            MenuPainter.centered(copy, width, "FIN DE LA DEMO", 250);
+            MenuPainter.title(copy, width, "FIN DE LA DEMO", 56f, 250);
 
             copy.setFont(Fonts.text(36f));
             copy.setColor(MenuPainter.IDLE);

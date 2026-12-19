@@ -75,6 +75,7 @@ public final class InputTestScreen {
 
     /** Un dispositivo: su nombre, una fila por acción (iluminada si se mantiene) y su stick. */
     private void renderDevice(Graphics2D g, DeviceState device, int left, int top) {
+        MenuPainter.panel(g, left - 16, top - 46, width / MAX_DEVICES - 48, 470);
         g.setColor(MenuPainter.TEXT);
         g.setFont(Fonts.text(32f));
         g.drawString(device.name(), left, top);

@@ -75,9 +75,7 @@ public final class LevelSelectScreen {
     public void render(Graphics2D g, DeviceType device) {
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(56f));
-            MenuPainter.centered(copy, width, "Selector de niveles", 180);
+            MenuPainter.title(copy, width, "Selector de niveles", 56f, 180);
             list.render(copy, width, 300);
         } finally {
             copy.dispose();

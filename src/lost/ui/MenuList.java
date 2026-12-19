@@ -21,6 +21,7 @@ final class MenuList {
     private final boolean[] enabled;
     private final String disabledSuffix;
     private final MenuNav nav;
+    private final SelectionBand band = new SelectionBand(SPACING);
 
     MenuList(SoundPlayer sounds, String[] labels, boolean[] enabled) {
         this(sounds, labels, enabled, SOON);
@@ -50,6 +51,7 @@ final class MenuList {
     /** Marca esa opción sin sonar: para fijar la selección inicial de un menú. */
     void select(int index) {
         nav.select(index);
+        band.select(index);
     }
 
     /**
@@ -60,21 +62,20 @@ final class MenuList {
      */
     int update(PlayerInput input, Keyboard keyboard, double dt) {
         boolean confirmed = nav.update(input, keyboard, dt);
+        band.select(nav.selected());
+        band.animate(dt);
         return confirmed && enabled[nav.selected()] ? nav.selected() : -1;
     }
 
     /** Dibuja las opciones centradas; la primera con su base en {@code firstBaselineY}. */
     void render(Graphics2D g, int width, int firstBaselineY) {
+        band.layoutAndDraw(g, width, firstBaselineY);
         g.setFont(Fonts.text(50f));
         for (int i = 0; i < labels.length; i++) {
             boolean selected = i == nav.selected();
             int baseline = firstBaselineY + i * SPACING;
             String text = labels[i] + (enabled[i] ? "" : disabledSuffix);
             int x = (width - g.getFontMetrics().stringWidth(text)) / 2;
-            if (selected) {
-                g.setColor(MenuPainter.TEXT);
-                MenuPainter.arrow(g, x - 36, baseline - 14, 22, 1);
-            }
             g.setColor(!enabled[i] ? MenuPainter.DIM : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
             g.drawString(text, x, baseline);
         }

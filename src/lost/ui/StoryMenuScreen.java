@@ -58,9 +58,7 @@ public final class StoryMenuScreen {
     public void render(Graphics2D g, DeviceType device) {
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(56f));
-            MenuPainter.centered(copy, width, "Modo Historia", 180);
+            MenuPainter.title(copy, width, "Modo Historia", 56f, 180);
 
             if (savedAt != null) {
                 copy.setFont(Fonts.text(32f));

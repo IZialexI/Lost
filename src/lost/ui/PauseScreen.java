@@ -53,9 +53,7 @@ public final class PauseScreen {
         g.fillRect(0, height - FOOTER_HEIGHT, width, FOOTER_HEIGHT);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(56f));
-            MenuPainter.centered(copy, width, "PAUSA", 230);
+            MenuPainter.title(copy, width, "PAUSA", 56f, 230);
             list.render(copy, width, 340);
         } finally {
             copy.dispose();

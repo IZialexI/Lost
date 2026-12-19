@@ -47,6 +47,7 @@ public final class ControlsScreen {
     private final SoundPlayer sounds;
     private final Runnable onChange;
     private final MenuNav nav;
+    private final SelectionBand band = new SelectionBand(ROW_HEIGHT);
     /** Filas reasignables (las acciones menos EXIT); la fila de restablecer va después. */
     private final List<Action> rows = new ArrayList<>();
     /** Acción a la que se le espera la pulsación; null si no se espera ninguna. */
@@ -79,7 +80,10 @@ public final class ControlsScreen {
         if (input.wasPressed(Action.EXIT)) {
             return Result.BACK;
         }
+        band.select(nav.selected());
+        band.animate(dt);
         if (nav.update(input, keyboard, dt)) {
+            band.select(nav.selected());
             int chosen = nav.selected();
             if (chosen == rows.size()) {
                 Bindings.resetDefaults();
@@ -121,11 +125,11 @@ public final class ControlsScreen {
     }
 
     public void render(Graphics2D g, DeviceType device) {
+        band.layoutAndDraw(g, width, FIRST_ROW_Y + 26);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(44f));
-            MenuPainter.centered(copy, width, "Controles", 90);
+            MenuPainter.panel(g, 24, 104, width - 48, (rows.size() + 1) * ROW_HEIGHT + 44);
+            MenuPainter.title(copy, width, "Controles", 44f, 90);
 
             // El glifo del mando sale con el aspecto del último mando usado;
             // con teclado, Xbox por defecto (el resto de pantallas solo pinta
@@ -161,9 +165,6 @@ public final class ControlsScreen {
         g.setColor(waiting ? PENDING : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
         g.setFont(Fonts.text(26f));
         String label = index < rows.size() ? rows.get(index).getLabel() : RESET_LABEL;
-        if (selected) {
-            MenuPainter.arrow(g, 26, top + 17, 18, 1);
-        }
         g.drawString(label, 60, top + 26);
         if (index < rows.size()) {
             Action action = rows.get(index);

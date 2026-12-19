@@ -50,9 +50,7 @@ public final class GameOverScreen {
     public void render(Graphics2D g, DeviceType device) {
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(48f));
-            MenuPainter.centered(copy, width, "FIN DE LA PARTIDA", 170);
+            MenuPainter.title(copy, width, "FIN DE LA PARTIDA", 48f, 170);
 
             copy.setFont(Fonts.text(40f));
             MenuPainter.centered(copy, width, "Rondas sobrevividas: " + roundsSurvived, 260);
