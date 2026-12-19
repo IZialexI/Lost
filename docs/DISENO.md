@@ -670,6 +670,11 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
   quedan donde están pero **se giran cada 2-3 s**. `quieto` los deja parados. Para que la ronda no los lleve a ver la entrada, el
   ligero de la primera sala de la Pantalla 3 lleva `patrulla 650 760` explícita.
 
+- **Rondas a mano** (19/12/2026): en las salas con pisos y en las arenas (atrio final de la 1, patio de la 2, ático,
+  azotea y helipuerto) casi todos llevan `patrulla` y mirada escritas, buscadas probando combinaciones en la
+  simulación para que **ningún sitio de paso esté a la vista más del 85 % de un minuto** (*propuesta*; `Sim.checksColocacion`).
+  Para lograrlo y compensar los drones se quitaron 6 guardias (1 en la Pantalla 2 y 5 en la 3).
+
 #### Escondites (`world/Hideout`, `Level.Hideout`, 19/12/2026)
 - Orden `escondite <contenedor|armario|taquilla> <x> <pies>`. Sin colisión; el contenedor es bajo y ancho (88×52 px), el armario
   (48×80) y la taquilla (36×76) son altos. Dibujos de `.sim/escenarios/make.py` (`escondite_<tipo>.png` y `escondite_<tipo>_dentro.png`,
@@ -686,8 +691,10 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - **Si alguien la ve esconderse**: ese, los que avisa (`raiseAlarm`) y los demás que ya estaban en combate (*propuesta*: aquí todos
   convergen) **esperan fuera** a **120, 140 o 160 px** (por turnos y por lado, para no taparle la salida), mirando al escondite,
   **sin atacar ni rendirse**, sin límite de tiempo. Al salir pelean con **0,4 s** (`Enemy.STAKEOUT_GRACE`) antes de su primer ataque.
-- **Colocación provisional** (*propuesta*; la tarea SALAS los recolocará): uno por sala de cámara fija y uno por tramo con enemigos
-  —12 en la Pantalla 1, 6 en la 2 y 7 en la 3—, en suelo libre de decorado, a ≥ 130 px de los enemigos de su altura.
+- **Colocación** (*propuesta*): dos por sala con pisos y al menos uno en cada tramo con enemigos, menos el pasillo del
+  duelo con el ninja —14 en la Pantalla 1, 10 en la 2 y 10 en la 3—. Taquillas en mantenimiento, atrio y pozo;
+  contenedores en almacén, galería, patio, fachada, azotea y helipuerto; armarios en oficinas, laboratorios y planta
+  ejecutiva. **Ninguno queda encima del recorrido de una ronda** ni tapa un decorado (`Sim`).
 - Supervivencia y Entrenamiento no cambian: todos nacen en combate y no hay escondites.
 
 ### Dron (`world/Drone`, 19/12/2026)
@@ -718,11 +725,31 @@ son *propuestas*.
   acto: lo tira. Temblor de 9 px, destello, aro, chispas, humo y `EXPLOSION`.
 - **Atrae**: `World.noise(x, y, 700, DISTRACTION)`; los que no pelean van a mirar, sin entrar en combate.
 - **Sin remate silencioso**. No estorba al jugador (se le atraviesa). Cuenta como enemigo para limpiar un tramo.
-- **Dónde**: uno en el patio de la Pantalla 2 (`9000 785`) y otro en la azotea de la 3 (`7800 545`); ninguno ve un punto de
-  control durante su ronda. En el Entrenamiento es la cuarta fila del menú (sale de la cabina y sube). En Supervivencia no sale.
+- **Dónde** (*propuesta*): ninguno en la Pantalla 1; 2 en la 2 (servidores y patio) y 3 en la 3 (fachada y dos en la
+  azotea), todos con algún guardia a menos de 500 px y sin ver ningún punto de control. En el Entrenamiento es la cuarta
+  fila del menú (sale de la cabina y sube). En Supervivencia no sale.
 - **Código**: extiende `Enemy` para heredar avisos, rondas, escondites y gancho, y sobrescribe moverse, recibir golpes y la
   vista. `Enemy` no sabe que existe: solo ofrece ganchos generales (`isFlying`, `autoPatrolRange`, `canBeTakenDown`,
   `blocksPlayer`, `strikeAway`, `takeBullet`, `blast` y los de la visión).
+
+### Salas con pisos (19/12/2026)
+Las nueve salas de cámara fija de 560 px de alto (tres por pantalla) conservan ancho, puertas, cámara y puntos de control,
+y dentro tienen **2 o 3 pisos** de losas de 20 px (`suelo`). Cifras *propuestas*:
+- **Tres pisos**: losas a 200 y 400 px del suelo (libres: 180, 180 y 160 px). **Dos pisos**: losa a 220 px (libres: 200 y 320).
+- **Huecos de mantenimiento** de 160 px con un escalón (`plataforma` de 90 px) a media altura y pegado a un lado: saltos de
+  100-110 px. Los otros 70 px quedan libres para que hasta el pesado suba desde abajo. Cada losa tiene **al menos dos subidas**.
+- **Sin rampas y sin conductos bajos**: en un conducto de 60 px no cabe ningún guardia (miden 62-80) y el `NavGraph` los
+  mandaría contra él (*propuesta*: dejarlos fuera).
+- Las losas tapan los conos. Guardias pesados, ligeros y ninjas siguen a Eclipse a cualquier piso (`Sim.checksSalas`).
+- Luces de techo bajo cada losa y decorado por pisos.
+- `World.rayLength` descarta primero los sólidos que quedan fuera del alcance del rayo: con los pisos, la capa de luz se
+  salía de sus 2 ms.
+
+| Pantalla | Sala 1 | Sala 2 | Sala 3 |
+|---|---|---|---|
+| 1 (oficinas) | 2 pisos, un hueco a cada lado | 3 pisos, dos huecos por losa | 3 pisos con atrio central arriba |
+| 2 (laboratorios) | 3 pisos | 2 pisos y una mesa alta | 3 pisos, hueco alto pegado a la pared |
+| 3 (planta ejecutiva) | 2 pisos | 3 pisos, dos huecos por losa | 3 pisos, pasarela alta abierta a los dos lados |
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
 - **Pantalla 1**: una planta de la torre corporativa, **17840 × 1500 px** (casi 14 pantallas de ancho),
@@ -742,8 +769,9 @@ son *propuestas*.
      el **gancho** desde el suelo); luego una pasarela sube y baja (plataformas a 380, 270 y 380) con **1 ligero**
      arriba, y se baja de un salto.
   4. **Oficinas** (x 6800–10560, tramos `oficinas`, `oficinas_2`, `oficinas_3`): tres salas de 1200 × 560 con la
-     puerta abajo (140 px), cada una con **cámara fija** y su punto de control: ligero + pesado, ligero + pesado,
-     pesado + dos ligeros, separados entre sí (sigilo: ligeros de espaldas, pesados de ronda). Una plataforma por sala.
+     puerta abajo (140 px), cada una con **cámara fija**, su punto de control y **2 o 3 pisos** (ver «Salas con pisos»).
+     Guardias repartidos en pisos distintos: ligero arriba y pesado abajo en las dos primeras; en la tercera, pesado
+     abajo y un ligero en cada piso alto.
   5. **Almacén \*** (x 10560–12400, tramos `almacen` y `almacen_2`): **sigilo con dos caminos**. Por **abajo**, entre un
      ligero de espaldas, un pesado de ronda y otro ligero de espaldas al final; por **arriba**, plataformas de
      120 px y una **pasarela de 800 px** sobre la ronda del pesado (la pasarela le tapa la vista al cono). Techo a
@@ -784,36 +812,36 @@ son *propuestas*.
 
 ### Pantalla 2: las plantas de I+D (`res/niveles/pantalla2.nivel`)
 **10 900 × 1800 px**, 4 zonas (punto de control al entrar en cada una), solo guardias ligeros, pesados y ninjas
-(11 / 6 / 5 = 22 enemigos, frente a los 29 de la Pantalla 1 ampliada: 18 / 8 / 3), todos sin activar y colocados para el sigilo.
-1. **Laboratorios** (x 40–4200, suelo a y 1600): tres salas de 1360 × 560 con **cámara fija** y puerta abajo
-   (140 px), mesas a 120 px y pasarelas a 240. Fríos y bien iluminados (0,16, lámparas de techo; una titila).
-   Sala 1: ligero de espaldas en su mesa y pesado de ronda; sala 2: ligero en la pasarela mirando a la
-   puerta, otro de espaldas y pesado de ronda; sala 3: ninja de ronda y dos ligeros.
+(11 / 6 / 4 más 2 drones = 23 enemigos, frente a los 29 de la Pantalla 1: 18 / 8 / 3), todos sin activar y colocados para el sigilo.
+1. **Laboratorios** (x 40–4200, suelo a y 1600): tres salas de 1360 × 560 con **cámara fija**, puerta abajo
+   (140 px) y **pisos** (ver «Salas con pisos»). Fríos y bien iluminados (0,16; una lámpara titila).
+   Sala 1: pesado abajo y ligero en el piso del medio; sala 2: pesado y ligero abajo, ligero arriba; sala 3: ligero
+   abajo, ninja en medio y ligero arriba.
 2. **Hueco de servicio** (x 4200–5040): pozo de 840 px hasta la losa de arriba. Se sube con **6 plataformas en
    zigzag** (cada 120 px, huecos de 90 px, alcanzables de un salto) o corriendo por la pared izquierda
    (1260 px). Penumbra (0,80) con neón cian y lámpara roja con avería. Un ninja en la plataforma de
    1000 y un ligero vigilando el borde de arriba.
 3. **Sala de servidores** (x 5040–7600, suelo a y 760): casi a oscuras (0,92), solo LED de los racks y una
    lámpara rota. Seis **racks de 120 px** (cobertura: tapan el cono de visión y sirven de plataforma):
-   2 pesados de ronda por los pasillos, ligeros sobre los racks y un ninja al fondo.
+   2 pesados de ronda, ligeros sobre los racks y **un dron** por encima (sustituye al ninja del fondo).
 4. **Patio de servicio** (x 7600–10860, suelo a y 1000; se baja de un salto de 240, y se vuelve a subir por
-   la pared): combate abierto con plataformas a 120, 240 y 360 px, focos en el lucernario (0,42) y el
+   la pared): combate abierto con plataformas a 120, 240 y 360 px, focos en el lucernario (0,42), **un dron** y el
    **ascensor** al centro (se abre al limpiarlo; `siguiente pantalla3`). 3 ligeros en alturas, 2 pesados y
-   2 ninjas (uno de ronda).
+   2 ninjas, todos de ronda.
 - Escenario nuevo en `make.py` (funciones propias, con su propio generador de azar para no alterar lo ya
   hecho): fondos medios `laboratorio`, `hueco` y `patio` (la sala de servidores reutiliza `servidores`) y
   decorados `mesalab`, `tanque`, `brazo` y `rackled`. Fondo lejano: la ciudad de siempre.
 
 ### Pantalla 3: plantas ejecutivas y azotea (`res/niveles/pantalla3.nivel`)
-Última de la demo: **11400 × 2100 px**, 40 enemigos normales (34 colocados y 6 de refuerzo), **sin jefe** y sin
+Última de la demo: **11400 × 2100 px**, 38 enemigos (32 colocados, de ellos 3 drones, y 6 de refuerzo), **sin jefe** y sin
 `siguiente`: su salida lanza la cinemática final. Todo son *propuestas*. Un punto de control por tramo:
 1. **Planta ejecutiva** (x 40–3780): recepción, despachos y sala de juntas; tres salas de 1200 × 560 de
-   **cámara fija** para el sigilo, con 2, 4 y 4 enemigos (aquí ya hay ninjas de ronda).
+   **cámara fija** con **pisos** (ver «Salas con pisos»), con 2, 4 y 4 enemigos (aquí ya hay ninjas de ronda).
 2. **Ático** (x 3820–5560): una sala de 800 px de alto con altillos a 120 y 240 px; 6 enemigos.
 3. **Fachada** (x 5600–6900): se sale a una terraza con lluvia y se sube de y 2000 a 760 por fuera: pasarelas
    de limpiacristales de 120 en 120 px y, al final, 400 px corriendo por la pared. Una cornisa a y 1300 impide
-   subirla entera corriendo desde abajo. Caerse es volver a la terraza, no morir. 6 enemigos.
-4. **Azotea** (x 6900–8900): maquinaria, vallas de neón y un patio hundido entre paredes de 340 px; 6 enemigos.
+   subirla entera corriendo desde abajo. Caerse es volver a la terraza, no morir. 4 guardias y **un dron** en la terraza.
+4. **Azotea** (x 6900–8900): maquinaria, vallas de neón y un patio hundido entre paredes de 340 px; 3 guardias y **dos drones**.
 5. **Helipuerto** (x 8900–10860): **dos oleadas de 6** (2 pesados, 2 ligeros y 2 ninjas; después 1, 2 y 3). Los
    refuerzos salen por las puertas de las casetas y los ninjas caen del cielo. Al limpiarlo, «HELIPUERTO DESPEJADO» y la
    salida (`world/RooftopExit`) pasa de rojo a verde: basta con entrar.
@@ -1153,3 +1181,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — Menú de Modo Historia (Continuar, Nueva partida, Selector de niveles) con progreso guardado; modo Entrenamiento con ascensor y menú de enemigos; música en bucle por pantalla (ADPCM con decodificador propio), seis sonidos nuevos y Opciones → Sonido.
 - 19/12/2026 — Tanda sigilo (rama dic19/sigilo): reaparecer en un punto de control ya no pone en combate a todos (protección hasta moverse o 6 s); ruido (`World.noise`, `NoiseKind.STEP/DISTRACTION`, andar 140, correr 320, caer 160–300, agachada nunca) con «?» ámbar y búsqueda; tiempos de alerta por tipo (ninja 0,25 s, ligero 0,5 s, pesado 1 s); remate silencioso por la espalda (90 px, 130 en el aire, 0,45 s); ronda automática (240 px, margen 20, `quieto`) para todos los de Historia; escondites (`escondite` en el nivel, contenedor, armario y taquilla; esperan fuera si la ven, pierden el rastro si no; 25 colocados provisionalmente). *Propuestas*: tope de 6 s y 48 px de la protección, dash silencioso, umbrales de caída, quién converge al verla esconderse, colocación de escondites.
 - 19/12/2026 — Dron (rama dic19/sigilo): enemigo volador (`world/Drone`, «Dron») que ronda a 200-230 px con un foco hacia abajo (380 px, ±35°), dispara cada 0,7 s (1 de vida), cae de un golpe lanzado hacia donde iba (900 px/s; a plomo 1300) y explota (140 px, mata a todo enemigo, atrae a 700 px); parry a su bala, escondites, menú de Entrenamiento, uno en la Pantalla 2 y otro en la 3, sprites y sonido propios. Las balas devueltas apuntan ahora por delante del que disparó. *Propuestas*: todas las cifras, que sea sordo, que no estorbe al jugador, que la onda también lo tire y cómo rodea obstáculos.
+- 19/12/2026 — Salas (rama dic19/sigilo): las nueve salas de cámara fija pasan a 2-3 pisos con huecos de mantenimiento; escondites recolocados (34), rondas a mano con huecos para pasar, drones (0 / 2 / 3) y 6 guardias menos; `World.rayLength` más barato. *Propuestas*: alturas y huecos de los pisos, sin conductos bajos, umbral del 85 %, colocación de guardias, escondites y drones.
