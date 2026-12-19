@@ -5,6 +5,8 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.HashSet;
+import java.util.Set;
 
 import lost.audio.Sound;
 import lost.audio.SoundPlayer;
@@ -64,6 +66,8 @@ abstract class Enemy extends Entity {
     private static final double STAKEOUT_SPEED = 170;
     /** Al salir ella de su escondite, lo que tardan en atacar la primera vez: que no sea una trampa injusta. */
     static final double STAKEOUT_GRACE = 0.4;
+    /** Lo que se queda mirando una rejilla abierta. */
+    static final double GRATE_STARE = 2;
     /** El «!» se queda un momento al entrar en combate. */
     private static final double EXCLAIM_TIME = 0.5;
     // Campo de visión sin activar: un cono hacia donde mira, que tapan los sólidos.
@@ -220,6 +224,9 @@ abstract class Enemy extends Entity {
     private double stakeFeetY;
     private double hideoutAt;
     private double graceLeft;
+    /** Rejillas abiertas que ya ha mirado, y lo que le queda de mirar la última. */
+    private final Set<Object> seenGrates = new HashSet<>();
+    private double grateStare;
     /** Segundos que le quedan de seguir oyendo el último ruido de pasos. */
     private double heardTimer;
     /** Dónde la vio o la oyó por última vez (centro de los pies), mientras se da cuenta. */
@@ -465,6 +472,39 @@ abstract class Enemy extends Entity {
     /** ¿Se le puede hacer el remate silencioso? */
     boolean canBeTakenDown() {
         return true;
+    }
+
+    /** ¿Cabe por la rejilla de un conducto si Eclipse tira de él? */
+    boolean fitsInDuct() {
+        return true;
+    }
+
+    /**
+     * Pasa bajo una rejilla abierta: si va de ronda o quieto y no la había visto, se para a mirarla (con el «?»)
+     * antes de seguir con lo suyo. No cambia su atención: se le puede seguir rematando.
+     */
+    void noticeOpenGrate(Object grate) {
+        if (awareness == Awareness.DORMANT && seenGrates.add(grate)) {
+            grateStare = GRATE_STARE;
+        }
+    }
+
+    boolean isStaringAtGrate() {
+        return awareness == Awareness.DORMANT && grateStare > 0;
+    }
+
+    BufferedImage standingFrame() {
+        return visibleFrame();
+    }
+
+    /** Colgando en el aire mientras tiran de él. */
+    BufferedImage danglingFrame(double time) {
+        return thrownAnimation.loop(time, 8);
+    }
+
+    /** Desplomándose: la tira del derribo, hasta {@code progress}. */
+    BufferedImage downedFrame(double progress) {
+        return knockedAnimation.during(progress);
     }
 
     /** Cuenta atrás de lo que oyó y del «!» tras entrar en combate. */
@@ -743,7 +783,12 @@ abstract class Enemy extends Entity {
         if (stun > 0 || knockdown > 0) {
             walkSpeed = 0;
         } else if (awareness == Awareness.DORMANT) {
-            patrol(dt); // Sin activar: ni persigue ni ataca; como mucho, hace su ronda.
+            if (grateStare > 0) {
+                grateStare -= dt;
+                walkSpeed = 0; // Mirando una rejilla abierta.
+            } else {
+                patrol(dt); // Sin activar: ni persigue ni ataca; como mucho, hace su ronda.
+            }
         } else if (awareness == Awareness.NOTICING) {
             walkSpeed = 0; // Se queda mirando: el «!» avisa de que va a entrar en combate.
             noticing(world, dt);
@@ -1385,7 +1430,7 @@ abstract class Enemy extends Entity {
 
     /** El «!» sobre la cabeza: crece mientras se da cuenta y se queda un momento al entrar en combate. */
     protected final void renderExclaim(Graphics2D g) {
-        boolean searching = awareness == Awareness.SEARCHING;
+        boolean searching = awareness == Awareness.SEARCHING || isStaringAtGrate();
         double grow = awareness == Awareness.NOTICING ? 0.6 + 0.4 * Math.min(1, noticeTime / noticeTime())
                 : searching || exclaim > 0 ? 1 : 0;
         if (grow <= 0) {

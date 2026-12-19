@@ -43,6 +43,12 @@ final class Brute extends Enemy {
      * Sube bordes de hasta 175 px (salta y se agarra con los brazos por encima
      * de la cabeza), algo despacio; salta huecos cortos y no escala paredes.
      */
+    /** No cabe por la rejilla de un conducto. */
+    @Override
+    boolean fitsInDuct() {
+        return false;
+    }
+
     private static final NavGraph.Mobility MOBILITY = new NavGraph.Mobility(175, 120, false, WIDTH, HEIGHT);
     private static final double CLIMB_TIME = 0.75;
 

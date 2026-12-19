@@ -160,6 +160,8 @@ public final class World {
     private final GameRules rules;
     /** Los escondites del nivel, con quién hay dentro. */
     private final List<Hideout> hideouts = new ArrayList<>();
+    /** Los que se están llevando desde un conducto. */
+    private final List<DuctTakedown.Victim> victims = new ArrayList<>();
     /** Los conductos de ventilación; sus sólidos están en {@link #solids}. */
     private final List<Duct> ducts = new ArrayList<>();
     /** Sólidos que no sirven de suelo a los enemigos: los de los conductos. */
@@ -360,12 +362,19 @@ public final class World {
                 updateHideout(i, dt);
             }
             if (!isCutscene() && inputs.get(i) != null && inputs.get(i).wasPressed(Action.ATTACK)) {
-                tryTakedown(players.get(i)); // Antes que el ataque normal: si hay remate, no hay tajo.
+                // Antes que el ataque normal: si hay remate, no hay tajo.
+                if (!tryDuctTakedown(players.get(i), inputs.get(i))) {
+                    tryTakedown(players.get(i));
+                }
             }
             // En una cinemática cada jugador sigue su guion, no su mando.
             players.get(i).update(isCutscene() ? rules.cutscene().inputOf(i) : inputs.get(i), this, dt);
-            updateDuctCover(players.get(i));
+            if (!players.get(i).isTakingDown()) {
+                updateDuctCover(players.get(i)); // Cayendo de un remate ya no está dentro.
+            }
         }
+        updateVictims(dt);
+        watchOpenGrates();
         for (Duct duct : ducts) {
             duct.update(dt, players.stream().anyMatch(p -> p.duct() == duct));
         }
@@ -572,6 +581,9 @@ public final class World {
             players.get(i).render(copy);
             copy.dispose();
         }
+        for (DuctTakedown.Victim victim : victims) {
+            victim.render(g);
+        }
         for (Duct duct : ducts) {
             duct.renderFront(g);
         }
@@ -598,6 +610,12 @@ public final class World {
             Graphics2D copy = (Graphics2D) g.create();
             enemy.renderOverlay(copy);
             copy.dispose();
+        }
+        for (Player player : players) {
+            DuctTakedown.Option option = isCutscene() ? null : DuctTakedown.find(this, player);
+            if (option != null) {
+                DuctTakedown.renderMark(g, option.enemy(), clock);
+            }
         }
         effects.renderEmissive(g, camera.view());
         renderBlasts(g);
@@ -769,6 +787,12 @@ public final class World {
         player.startTakedown(spot.x, spot.y, side);
         target.takeDown(side);
         effects.blood(target.centerX(), target.centerY() - 6, side, BLOOD_BASE);
+        alertWitnesses(player, target);
+        return true;
+    }
+
+    /** La regla de los remates: quien mira al que cae o a ella ha visto algo; el resto no se entera. */
+    private void alertWitnesses(Player player, Enemy target) {
         for (Enemy witness : enemies) {
             // Quien mira al muerto o a ella ha visto algo; el resto no se entera.
             if (witness != target && witness.isAlive() && !witness.isAlert() && !witness.isNoticing()
@@ -776,8 +800,91 @@ public final class World {
                 witness.notice();
             }
         }
+    }
+
+    /**
+     * Remate desde un conducto (ver {@link DuctTakedown}): atacar sube al de abajo; abajo + atacar le cae encima.
+     *
+     * @return si ha habido remate.
+     */
+    boolean tryDuctTakedown(Player player, PlayerInput input) {
+        DuctTakedown.Option option = player.isAlive() ? DuctTakedown.find(this, player) : null;
+        if (option == null) {
+            return false;
+        }
+        boolean drop = input.moveY() > DOWN_STRIKE;
+        if (!drop && !option.canPull()) {
+            return false; // Un pesado, o una rejilla ya usada: solo se le puede caer encima.
+        }
+        Enemy target = option.enemy();
+        DuctTakedown.Victim victim = new DuctTakedown.Victim(option, !drop);
+        if (drop) {
+            double feet = target.y + target.height;
+            player.startDuctDrop(option.grate(), target.centerX(), feet);
+            // Los testigos la miran donde va a caer.
+            double x = player.x;
+            double y = player.y;
+            player.x = target.centerX() - player.width / 2;
+            player.y = feet - Player.standingHeight();
+            alertWitnesses(player, target);
+            player.x = x;
+            player.y = y;
+        } else {
+            alertWitnesses(player, target);
+            player.startDuctPull(option.grate());
+            openGrate(option.grate());
+        }
+        target.takeDown(target.centerX() >= option.grate().x() ? 1 : -1);
+        victims.add(victim);
         return true;
     }
+
+    /** Cuánto hay que marcar hacia abajo para que atacar sea caer encima. */
+    private static final double DOWN_STRIKE = 0.5;
+
+    private void openGrate(Duct.Grate grate) {
+        grate.open();
+        solids.removeIf(solid -> solid == grate.box());
+    }
+
+    /** Los que se están llevando desde un conducto: el golpe llega a su tiempo. */
+    private void updateVictims(double dt) {
+        for (DuctTakedown.Victim victim : victims) {
+            if (!victim.update(dt)) {
+                continue;
+            }
+            effects.blood(victim.x(), victim.chestY(), 0, victim.isPulled() ? BLOOD_BASE : BLOOD_BASE * 3);
+            if (!victim.isPulled()) {
+                sounds.play(Sound.HIT); // Golpe sordo.
+                screenShake.shake(SHAKE_HEAVY, SHAKE_HEAVY_TIME);
+                effects.dust(victim.x(), victim.feet(), 1, 5);
+                effects.dust(victim.x(), victim.feet(), -1, 5);
+                noise(victim.x(), victim.feet(), DuctTakedown.DROP_NOISE, NoiseKind.DISTRACTION);
+            }
+        }
+        victims.removeIf(DuctTakedown.Victim::isDone);
+    }
+
+    /** Quien pasa bajo una rejilla abierta y la tiene a la vista se para a mirarla. */
+    private void watchOpenGrates() {
+        for (Duct duct : ducts) {
+            for (Duct.Grate grate : duct.grates()) {
+                if (!grate.isOpen()) {
+                    continue;
+                }
+                for (Enemy enemy : enemies) {
+                    double below = enemy.y - grate.y();
+                    if (enemy.isAlive() && !enemy.isFlying() && Math.abs(enemy.centerX() - grate.x()) < UNDER_GRATE
+                            && below > 0 && below < DuctTakedown.REACH_DOWN
+                            && lineOfSight(grate.x(), grate.box().getMaxY() + 1, enemy.centerX(), enemy.y + 4)) {
+                        enemy.noticeOpenGrate(grate);
+                    }
+                }
+            }
+        }
+    }
+
+    private static final double UNDER_GRATE = 16;
 
     /**
      * Dónde se planta Eclipse para rematarlo: justo detrás de él, o delante si detrás no cabe (sólido) ni tiene suelo.
@@ -869,6 +976,23 @@ public final class World {
                     Glyphs.drawPrompt(g, Action.MOVE_UP, mine ? "Salir" : "Esconderse", device, x, y, 26);
                 }
             }
+        }
+    }
+
+    /** Los glifos de los dos remates, encima del conducto. */
+    private void renderDuctPrompts(Graphics2D g, DeviceType device) {
+        for (Player player : players) {
+            DuctTakedown.Option option = isCutscene() || !player.isAlive() ? null : DuctTakedown.find(this, player);
+            if (option == null) {
+                continue;
+            }
+            int x = (int) option.grate().x() - camera.viewX() - 110;
+            int y = (int) option.duct().box().y - camera.viewY() - 34;
+            if (option.canPull()) {
+                x += Glyphs.drawPrompt(g, Action.ATTACK, "Subirlo", device, x, y, 26) + 22;
+            }
+            x += Glyphs.draw(g, Action.MOVE_DOWN, device, x, y, 26) + 4;
+            Glyphs.drawPrompt(g, Action.ATTACK, "Caer encima", device, x, y, 26);
         }
     }
 
@@ -1702,6 +1826,7 @@ public final class World {
             renderPlayerHud(g, players.get(i), device, i * rowHeight);
         }
         renderHideoutPrompts(g, device);
+        renderDuctPrompts(g, device);
 
         // Abajo, en la franja del suelo: botones y, encima, las combinaciones.
         int size = 24;

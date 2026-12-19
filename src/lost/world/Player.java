@@ -318,7 +318,8 @@ final class Player extends Entity {
     private static final Color HEAL_BAR = new Color(90, 230, 120);
 
     private enum State {
-        NORMAL, CROUCH, ATTACK, RUN_ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HOOK, HEAL, TAKEDOWN, DEAD
+        NORMAL, CROUCH, ATTACK, RUN_ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HOOK, HEAL, TAKEDOWN,
+        DUCT_PULL, DUCT_DROP, DEAD
     }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
@@ -352,6 +353,11 @@ final class Player extends Entity {
     /** Dónde estaba (esquina) la última vez que no estaba en un conducto: desde ahí se mira si la vieron entrar. */
     private double openX;
     private double openY;
+    /** La caída sobre un enemigo desde una rejilla: de dónde (esquina y pies) a dónde. */
+    private double dropFromX;
+    private double dropFromFeet;
+    private double dropToX;
+    private double dropToFeet;
     /** Salto corto de un lado a otro de una rejilla abierta: segundos que le quedan y de dónde a dónde. */
     private double hopTimer;
     private double hopFrom;
@@ -518,7 +524,7 @@ final class Player extends Entity {
 
         // Si hay contraataque, sustituye a lo que haría ese botón normalmente.
         boolean cramped = isCramped(); // Sin sitio para levantarse no hay contraataques, rebotes ni gancho.
-        boolean handled = state != State.TAKEDOWN && !cramped && (isCounterAvailable() && tryCounter(input, moveX, moveY)
+        boolean handled = !isTakingDown() && !cramped && (isCounterAvailable() && tryCounter(input, moveX, moveY)
                 || tryRebound(moveX)
                 || input.wasPressed(Action.HOOK) && canHook() && startHook(world, moveX, moveY));
         if (!handled) {
@@ -593,6 +599,14 @@ final class Player extends Entity {
                         setState(State.NORMAL);
                     }
                 }
+                case DUCT_PULL -> {
+                    vx = 0;
+                    vy = 0;
+                    if (stateTime >= DuctTakedown.PULL_TIME) {
+                        setState(State.CROUCH);
+                    }
+                }
+                case DUCT_DROP -> updateDuctDrop();
                 case HOOK -> updateHook(input, world, moveX, moveY, dt);
                 case CHARGE -> {
                     // Plantado y flotando: ni se mueve ni cae mientras carga.
@@ -685,7 +699,8 @@ final class Player extends Entity {
         // El dash, el dash especial y la carga van en línea recta o flotan: sin gravedad.
         // Pegado a la pared tampoco cae, ni atacando desde ella.
         boolean noGravity = state == State.DASH || state == State.SPECIAL_DASH || state == State.CHARGE
-                || state == State.WALL || state == State.TAKEDOWN || (state == State.ATTACK && attackFromWall);
+                || state == State.WALL || isTakingDown() || state == State.HOOK
+                || (state == State.ATTACK && attackFromWall);
         if (!noGravity) {
             boolean canFastFall = state == State.NORMAL || state == State.ATTACK;
             // Solo cuenta en el aire y con abajo pulsado; tocar suelo o soltar lo reinicia.
@@ -704,7 +719,7 @@ final class Player extends Entity {
         double fallSpeedBefore = vy; // Al chocar con el suelo vy se pone a 0: el ruido de la caída depende de esto.
         if (state == State.HOOK) {
             onGround = false; // El tirón lo mueve el gancho, sin chocar con nada.
-        } else {
+        } else if (state != State.DUCT_PULL && state != State.DUCT_DROP) {
             move(world, dt);
         }
         justLanded = onGround && !wasOnGround;
@@ -724,7 +739,7 @@ final class Player extends Entity {
      * @param push   multiplica el empujón horizontal que se lleva si le da.
      */
     HitOutcome receiveAttack(Enemy source, double fromX, double damage, double push) {
-        if (state == State.DEAD || state == State.TAKEDOWN || isOutOfReach()) {
+        if (state == State.DEAD || isTakingDown() || isOutOfReach()) {
             return HitOutcome.AVOIDED; // En pleno remate es invulnerable; escondida o en un conducto, no la alcanza nada.
         }
         if (state == State.DASH || state == State.SPECIAL_DASH) {
@@ -851,7 +866,53 @@ final class Player extends Entity {
 
     /** ¿Está en pleno remate? */
     boolean isTakingDown() {
-        return state == State.TAKEDOWN;
+        return state == State.TAKEDOWN || state == State.DUCT_PULL || state == State.DUCT_DROP;
+    }
+
+    /** ¿Puede rematar desde la rejilla? Agachada y quieta dentro de un conducto. */
+    boolean canStrikeFromDuct() {
+        return attackLock <= 0 && duct != null && state == State.CROUCH && onGround && hopTimer <= 0;
+    }
+
+    /** Se aparta al borde del hueco, del lado en el que está, y tira de él. */
+    void startDuctPull(Duct.Grate grate) {
+        boolean left = centerX() <= grate.x();
+        setState(State.DUCT_PULL);
+        x = left ? grate.box().x - width : grate.box().getMaxX();
+        facing = left ? 1 : -1;
+        vx = 0;
+        vy = 0;
+        onGround = true;
+    }
+
+    /** Atraviesa la rejilla y cae sobre el que tiene debajo: acaba con los pies en el suelo de él. */
+    void startDuctDrop(Duct.Grate grate, double targetX, double targetFeet) {
+        dropFromX = grate.x() - width / 2;
+        dropFromFeet = grate.y();
+        dropToX = targetX - width / 2;
+        dropToFeet = targetFeet;
+        setState(State.DUCT_DROP);
+        duct = null; // Ya está fuera: quien mire la ve.
+        x = dropFromX;
+        y = dropFromFeet - height;
+        vx = 0;
+        vy = 0;
+        onGround = false;
+        if (targetX != grate.x()) {
+            facing = targetX > grate.x() ? 1 : -1;
+        }
+    }
+
+    private void updateDuctDrop() {
+        double t = Math.min(1, stateTime / DuctTakedown.FALL_TIME);
+        x = dropFromX + (dropToX - dropFromX) * t;
+        y = dropFromFeet + (dropToFeet - dropFromFeet) * t * t - height;
+        vx = 0;
+        vy = 0;
+        onGround = t >= 1;
+        if (stateTime >= DuctTakedown.DROP_TIME) {
+            setState(State.CROUCH); // Acaba agachada en la sala (y se levanta si no mantiene el botón).
+        }
     }
 
     // Ruido de Eclipse (ver World#noise): radios en píxeles.
@@ -1330,6 +1391,11 @@ final class Player extends Entity {
                     : PlayerAnimations.WALL.loop(stateTime, 3);
             case HEAL -> PlayerAnimations.HEAL.loop(stateTime, 6);
             case TAKEDOWN -> PlayerAnimations.RUN_ATTACK.during(stateTime / TAKEDOWN_TIME);
+            case DUCT_PULL -> PlayerAnimations.DUCT_PULL.during(stateTime / DuctTakedown.PULL_TIME);
+            case DUCT_DROP -> stateTime < DuctTakedown.FALL_TIME
+                    ? PlayerAnimations.DUCT_FALL.during(stateTime / DuctTakedown.FALL_TIME)
+                    : PlayerAnimations.DUCT_LAND.during((stateTime - DuctTakedown.FALL_TIME)
+                            / (DuctTakedown.DROP_TIME - DuctTakedown.FALL_TIME));
             case DEAD -> PlayerAnimations.DOWNED.during(stateTime / DOWNED_POSE_TIME);
         };
     }
@@ -2169,7 +2235,7 @@ final class Player extends Entity {
         stateTime = 0;
         double wanted = switch (next) {
             case SLIDE -> SLIDE_HEIGHT;
-            case CROUCH -> CROUCH_HEIGHT;
+            case CROUCH, DUCT_PULL, DUCT_DROP -> CROUCH_HEIGHT;
             default -> HEIGHT;
         };
         // La regla general: si no hay sitio para levantarse, no se levanta. Lo que la dejaría de pie (acabar un

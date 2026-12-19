@@ -32,6 +32,10 @@ final class PlayerAnimations {
     static final Animation DOWNED = load("abatido");
     /** Pirueta con dos tajos: atacar corriendo. */
     static final Animation RUN_ATTACK = load("ataque_carrera");
+    /** Remates desde un conducto: tirar de alguien por la rejilla, caer con la katana por delante y clavarse abajo. */
+    static final Animation DUCT_PULL = load("conducto_agarrar");
+    static final Animation DUCT_FALL = load("conducto_caer");
+    static final Animation DUCT_LAND = load("conducto_rematar");
     static final Animation HOOK_THROW = load("gancho_lanzar");
     static final Animation HOOK_PULL = load("gancho_tiron");
     static final Animation KICK = load("patada");
