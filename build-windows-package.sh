@@ -21,24 +21,26 @@ curl -sL --retry 3 -o /tmp/temurin25-win.zip \
   "https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse"
 ls -lh /tmp/temurin25-win.zip
 
-echo "== [3/5] Descargando SDL3 (última release, x64) =="
+echo "== [3/5] Descargando SDL3 (runtime Windows x64 de la última release) =="
 TAG=$(curl -s https://api.github.com/repos/libsdl-org/SDL/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4)
 VER="${TAG#release-}"
 echo "SDL3 $TAG"
-curl -sL --retry 3 -o /tmp/sdl3-devel.zip \
-  "https://github.com/libsdl-org/SDL/releases/download/${TAG}/SDL3-devel-${VER}VC.zip"
-ls -lh /tmp/sdl3-devel.zip
+curl -sL --retry 3 -o /tmp/sdl3-win.zip \
+  "https://github.com/libsdl-org/SDL/releases/download/${TAG}/SDL3-${VER}-win32-x64.zip"
+ls -lh /tmp/sdl3-win.zip
 
 echo "== [4/5] Ensamblando el paquete =="
 mkdir -p "$PKG"
 command -v unzip >/dev/null || { echo "FALTA unzip"; exit 1; }
 unzip -q /tmp/temurin25-win.zip -d "$PKG/jdk-tmp"
-JDKDIR=$(find "$PKG/jdk-tmp" -maxdepth 1 -type d -name 'jdk-*' | head -1)
+# -mindepth 1: sin esto el propio jdk-tmp casa con 'jdk-*' y se mueve él mismo.
+JDKDIR=$(find "$PKG/jdk-tmp" -mindepth 1 -maxdepth 1 -type d -name 'jdk-*' | head -1)
 [ -n "$JDKDIR" ] || { echo "Estructura JDK inesperada"; exit 1; }
 mv "$JDKDIR" "$PKG/jdk"
-rmdir "$PKG/jdk-tmp"
+rm -rf "$PKG/jdk-tmp"
+[ -f "$PKG/jdk/bin/java.exe" ] || { echo "Falta java.exe en el JDK extraído"; exit 1; }
 rm -rf /tmp/sdl3-extract && mkdir -p /tmp/sdl3-extract
-unzip -q /tmp/sdl3-devel.zip -d /tmp/sdl3-extract
+unzip -q /tmp/sdl3-win.zip -d /tmp/sdl3-extract
 SDLDLL=$(find /tmp/sdl3-extract -name 'SDL3.dll' | grep -i x64 | head -1)
 [ -n "$SDLDLL" ] || SDLDLL=$(find /tmp/sdl3-extract -name 'SDL3.dll' | head -1)
 [ -n "$SDLDLL" ] || { echo "SDL3.dll no encontrada en el zip"; exit 1; }
