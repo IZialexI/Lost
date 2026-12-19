@@ -52,6 +52,8 @@ final class Bullet {
     private double vx;
     private double vy;
     private final Enemy shooter;
+    /** Daño a un jugador sin contar el buff coop: el del guardia ligero y el del dron no es el mismo. */
+    private final double damage;
     private boolean reflected;
     private boolean alive = true;
     /** Estela: las últimas posiciones, la más reciente en {@code trailHead - 1}. */
@@ -62,6 +64,11 @@ final class Bullet {
     private double trailClock;
 
     Bullet(double x, double y, double vx, double vy, Enemy shooter) {
+        this(x, y, vx, vy, shooter, DAMAGE);
+    }
+
+    Bullet(double x, double y, double vx, double vy, Enemy shooter, double damage) {
+        this.damage = damage;
         this.x = x;
         this.y = y;
         this.vx = vx;
@@ -120,12 +127,26 @@ final class Bullet {
         return y;
     }
 
+    double speedX() {
+        return vx;
+    }
+
+    double speedY() {
+        return vy;
+    }
+
     /** Devuelta por un parry: va hacia quien la disparó, más rápida. */
     void reflect() {
         reflected = true;
         double speed = Math.hypot(vx, vy) * REFLECT_SPEED_MULTIPLIER;
         double dx = shooter.centerX() - x;
         double dy = shooter.centerY() - y;
+        // Apunta a donde estará, no a donde está: el dron se mueve y la bala devuelta tiene que darle siempre.
+        for (int i = 0; i < 2; i++) {
+            double flight = Math.hypot(dx, dy) / speed;
+            dx = shooter.centerX() + shooter.vx * flight - x;
+            dy = shooter.centerY() + shooter.vy * flight - y;
+        }
         double length = Math.hypot(dx, dy);
         if (!shooter.isAlive() || length == 0) {
             // Sin a quién volver: simplemente da media vuelta.
@@ -160,7 +181,7 @@ final class Bullet {
 
     /** Daño contra los jugadores, con el buff coop de quien la disparó. */
     double getDamage() {
-        return shooter.scaledDamage(DAMAGE);
+        return shooter.scaledDamage(damage);
     }
 
     boolean isAlive() {

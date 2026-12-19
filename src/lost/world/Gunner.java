@@ -307,6 +307,12 @@ final class Gunner extends Enemy {
         return MOBILITY;
     }
 
+    /** El ligero tarda 0,5 s en entrar en combate desde que se da cuenta. */
+    @Override
+    protected double noticeTime() {
+        return 0.5;
+    }
+
     @Override
     protected double climbTime() {
         return CLIMB_TIME;

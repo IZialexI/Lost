@@ -3,6 +3,7 @@ package lost.world;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.HashSet;
@@ -312,7 +313,7 @@ final class Player extends Entity {
     private static final Color HEAL_BAR = new Color(90, 230, 120);
 
     private enum State {
-        NORMAL, CROUCH, ATTACK, RUN_ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HOOK, HEAL, DEAD
+        NORMAL, CROUCH, ATTACK, RUN_ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HOOK, HEAL, TAKEDOWN, DEAD
     }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
@@ -331,6 +332,12 @@ final class Player extends Entity {
 
     /** Acaba de tocar el suelo: es el momento de enlazar la caída con un deslizamiento. */
     private boolean justLanded;
+    /** Lo rápido que caía al tocar el suelo en este paso (0 si no ha aterrizado ahora). */
+    private double landingSpeed;
+    /** Agacharse pulsado en este paso (aunque aún no esté agachada: en el aire, al caer). */
+    private boolean crouchHeld;
+    /** Escondida en un escondite: nadie la ve ni la oye. */
+    private boolean hidden;
     private double coyoteTimer;
     private double jumpBuffer;
     /** Se está manteniendo el botón del salto que lo empezó (para el salto corto). */
@@ -455,6 +462,12 @@ final class Player extends Entity {
         kickWindow -= dt;
         kickPose -= dt;
 
+        if (hidden) {
+            vx = 0;
+            vy = 0;
+            stateTime = 0; // Dentro del escondite no pasa nada: ni curar, ni gancho, ni nada.
+            return;
+        }
         if (state == State.DEAD) {
             hookAim = null;
             vx = approach(vx, 0, GROUND_ACCELERATION * dt);
@@ -465,6 +478,7 @@ final class Player extends Entity {
 
         double moveX = input.moveX();
         double moveY = input.moveY();
+        crouchHeld = input.isDown(Action.CROUCH);
         if (input.wasPressed(Action.JUMP)) {
             jumpBuffer = JUMP_BUFFER_TIME;
         }
@@ -475,9 +489,9 @@ final class Player extends Entity {
         }
 
         // Si hay contraataque, sustituye a lo que haría ese botón normalmente.
-        boolean handled = isCounterAvailable() && tryCounter(input, moveX, moveY)
+        boolean handled = state != State.TAKEDOWN && (isCounterAvailable() && tryCounter(input, moveX, moveY)
                 || tryRebound(moveX)
-                || input.wasPressed(Action.HOOK) && canHook() && startHook(world, moveX, moveY);
+                || input.wasPressed(Action.HOOK) && canHook() && startHook(world, moveX, moveY));
         if (!handled) {
             switch (state) {
                 case NORMAL -> {
@@ -533,6 +547,14 @@ final class Player extends Entity {
                     }
                 }
                 case RUN_ATTACK -> updateRunAttack(input, moveX, moveY);
+                case TAKEDOWN -> {
+                    // Plantada tras él: no se mueve ni cae hasta acabar el gesto.
+                    vx = 0;
+                    vy = 0;
+                    if (stateTime >= TAKEDOWN_TIME) {
+                        setState(State.NORMAL);
+                    }
+                }
                 case HOOK -> updateHook(input, world, moveX, moveY, dt);
                 case CHARGE -> {
                     // Plantado y flotando: ni se mueve ni cae mientras carga.
@@ -625,7 +647,7 @@ final class Player extends Entity {
         // El dash, el dash especial y la carga van en línea recta o flotan: sin gravedad.
         // Pegado a la pared tampoco cae, ni atacando desde ella.
         boolean noGravity = state == State.DASH || state == State.SPECIAL_DASH || state == State.CHARGE
-                || state == State.WALL || (state == State.ATTACK && attackFromWall);
+                || state == State.WALL || state == State.TAKEDOWN || (state == State.ATTACK && attackFromWall);
         if (!noGravity) {
             boolean canFastFall = state == State.NORMAL || state == State.ATTACK;
             // Solo cuenta en el aire y con abajo pulsado; tocar suelo o soltar lo reinicia.
@@ -641,12 +663,14 @@ final class Player extends Entity {
             }
         }
         boolean wasOnGround = onGround;
+        double fallSpeedBefore = vy; // Al chocar con el suelo vy se pone a 0: el ruido de la caída depende de esto.
         if (state == State.HOOK) {
             onGround = false; // El tirón lo mueve el gancho, sin chocar con nada.
         } else {
             move(world, dt);
         }
         justLanded = onGround && !wasOnGround;
+        landingSpeed = justLanded ? fallSpeedBefore : 0;
         if (justLanded) {
             backflip = 0; // La voltereta acaba al tocar el suelo.
         }
@@ -662,8 +686,8 @@ final class Player extends Entity {
      * @param push   multiplica el empujón horizontal que se lleva si le da.
      */
     HitOutcome receiveAttack(Enemy source, double fromX, double damage, double push) {
-        if (state == State.DEAD) {
-            return HitOutcome.AVOIDED;
+        if (state == State.DEAD || state == State.TAKEDOWN || hidden) {
+            return HitOutcome.AVOIDED; // En pleno remate es invulnerable; escondida, no la alcanza nada.
         }
         if (state == State.DASH || state == State.SPECIAL_DASH) {
             if (!perfectDodgeUsed && stateTime <= PERFECT_DODGE_TIME) {
@@ -753,6 +777,109 @@ final class Player extends Entity {
         vy = Math.min(vy, -KNOCKBACK_Y * 0.5);
     }
 
+    // Remate silencioso (ver World#tryTakedown).
+    /** Lo que dura el remate: breve, y ella es invulnerable mientras tanto. */
+    static final double TAKEDOWN_TIME = 0.45;
+    /** Alcance del remate en el suelo y en el aire (distancia entre centros), en píxeles. */
+    static final double TAKEDOWN_REACH = 90;
+    static final double TAKEDOWN_AIR_REACH = 130;
+
+    /** Ancho y alto de pie, para que el mundo compruebe si cabe en un sitio. */
+    static double standingWidth() {
+        return WIDTH;
+    }
+
+    static double standingHeight() {
+        return HEIGHT;
+    }
+
+    /** ¿Puede empezar un remate ahora? De pie, agachada o en el aire, y sin el ataque bloqueado por un parry. */
+    boolean canTakeDown() {
+        return attackLock <= 0 && !hidden && (state == State.NORMAL || state == State.CROUCH);
+    }
+
+    /** Empieza el remate: aparece con los pies en ese sitio, mirando hacia {@code side}, sin moverse. */
+    void startTakedown(double centerX, double feetY, int side) {
+        setState(State.TAKEDOWN);
+        x = centerX - width / 2;
+        y = feetY - height;
+        vx = 0;
+        vy = 0;
+        onGround = true;
+        facing = side;
+        comboTimer = 0;
+        comboStep = 0;
+    }
+
+    /** ¿Está en pleno remate? */
+    boolean isTakingDown() {
+        return state == State.TAKEDOWN;
+    }
+
+    // Ruido de Eclipse (ver World#noise): radios en píxeles.
+    static final double NOISE_WALK = 140;
+    static final double NOISE_RUN = 320;
+    static final double NOISE_SLIDE = 140;
+    /** Caer al suelo: de 160 a 300 según la velocidad a la que llega. */
+    static final double NOISE_LAND_MIN = 160;
+    static final double NOISE_LAND_MAX = 300;
+    /** Por debajo de esta velocidad de caída (≈ 28 px) no suena; a {@code MAX_FALL_SPEED} suena al máximo. */
+    static final double LAND_SPEED_MIN = 350;
+    /** Agachada, caer desde menos de esta velocidad (≈ 110 px) no se oye: desde más alto, sí. */
+    static final double CROUCH_LAND_SILENT_SPEED = 700;
+    /** Más rápido que andar (un 10 % de margen por la aceleración) cuenta como correr. */
+    private static final double RUN_NOISE_SPEED = WALK_SPEED * 1.1;
+    /** Más lento que esto, parada. */
+    private static final double MOVING_SPEED = 30;
+
+    /**
+     * Cuánto se la oye en este paso, en píxeles (0 = nada). Andar 140, correr 320, deslizarse 140, caer 160–300 según
+     * la velocidad; <b>agachada no se la oye nunca</b> (ni al aterrizar desde poca altura) ni escondida.
+     */
+    double noiseRadius() {
+        if (state == State.DEAD || hidden) {
+            return 0;
+        }
+        if (justLanded && landingSpeed >= LAND_SPEED_MIN && !(crouchHeld && landingSpeed < CROUCH_LAND_SILENT_SPEED)) {
+            double t = Math.min(1, (landingSpeed - LAND_SPEED_MIN) / (World.MAX_FALL_SPEED - LAND_SPEED_MIN));
+            return NOISE_LAND_MIN + t * (NOISE_LAND_MAX - NOISE_LAND_MIN);
+        }
+        if (!onGround) {
+            return 0;
+        }
+        return switch (state) {
+            case SLIDE -> NOISE_SLIDE;
+            case NORMAL, RUN_ATTACK -> Math.abs(vx) > RUN_NOISE_SPEED ? NOISE_RUN : Math.abs(vx) > MOVING_SPEED ? NOISE_WALK : 0;
+            default -> 0; // Agachada, quieta atacando, curándose, dash...
+        };
+    }
+
+    /** ¿Está escondida? Nadie la ve ni la oye. */
+    boolean isHidden() {
+        return hidden;
+    }
+
+    /** ¿Puede meterse en un escondite ahora? En el suelo, de pie o agachada, sin acciones en curso. */
+    boolean canHide() {
+        return state != State.DEAD && !hidden && onGround && (state == State.NORMAL || state == State.CROUCH);
+    }
+
+    /**
+     * Se mete en (o sale de) un escondite. Dentro no se mueve ni cae, no la ven ni la oyen, no le dan balas ni golpes,
+     * y no puede curarse ni usar el gancho (no se actualiza). Al meterse deja lo que hacía: quieta y de pie.
+     */
+    void setHidden(boolean hidden) {
+        this.hidden = hidden;
+        if (hidden) {
+            setState(State.NORMAL);
+            vx = 0;
+            vy = 0;
+            hookAim = null;
+            comboTimer = 0;
+            comboStep = 0;
+        }
+    }
+
     /** ¿Tiene el ataque bloqueado por un parry enemigo? */
     boolean isAttackLocked() {
         return attackLock > 0;
@@ -823,6 +950,17 @@ final class Player extends Entity {
      */
     double attackKnockback() {
         return empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
+    }
+
+    /**
+     * Hacia dónde va el golpe en curso (vector unitario, Y hacia abajo): el tajo apuntado o, en el dash especial,
+     * el dash. Lo usa quien sale lanzado en esa dirección (el dron).
+     */
+    Point2D.Double strikeDirection() {
+        double dx = isPiercing() ? (state == State.SLIDE ? facing : dashDirX) : attackDirX;
+        double dy = isPiercing() ? (state == State.SLIDE ? 0 : dashDirY) : attackDirY;
+        double length = Math.hypot(dx, dy);
+        return length == 0 ? new Point2D.Double(facing, 0) : new Point2D.Double(dx / length, dy / length);
     }
 
     /** ¿El ataque en curso es el último golpe del combo? Su efecto depende del tamaño del enemigo. */
@@ -972,6 +1110,7 @@ final class Player extends Entity {
                     : vy > 0 ? PlayerAnimations.WALL_DOWN.loop(stateTime, 10)
                     : PlayerAnimations.WALL.loop(stateTime, 3);
             case HEAL -> PlayerAnimations.HEAL.loop(stateTime, 6);
+            case TAKEDOWN -> PlayerAnimations.RUN_ATTACK.during(stateTime / TAKEDOWN_TIME);
             case DEAD -> PlayerAnimations.DOWNED.during(stateTime / DOWNED_POSE_TIME);
         };
     }

@@ -18,9 +18,11 @@ import lost.level.Level;
  * un extremo al otro.
  * <ul>
  *   <li><b>Sigilo</b>: los enemigos nacen sin activar (quietos o de ronda) y
- *       entran en combate si ven a un jugador (con un aviso de 0,35 s) o si
- *       les dan sin matarlos; el que entra avisa a los que tiene muy cerca.
- *       Sin activar mueren de un golpe.</li>
+ *       entran en combate si ven a un jugador (con un aviso de 0,25, 0,5 o 1 s
+ *       según el tipo) o si les dan sin matarlos; el que entra avisa a los que
+ *       tiene muy cerca. Sin activar mueren de un golpe. Todos hacen una ronda
+ *       (la del nivel o una automática), y Eclipse puede esconderse o rematarlos
+ *       en silencio.</li>
  *   <li><b>Puntos de control</b>: al entrar en el área de control de un
  *       tramo, se guarda. Reintentando se empieza en él, con los enemigos de
  *       ese tramo y los siguientes; los de antes ya no vuelven.</li>
@@ -41,6 +43,21 @@ final class StoryRules implements GameRules {
     static final double ALARM_RANGE = 300;
     /** Parte de la vida con la que vuelve un abatido. */
     private static final double REVIVE_HEALTH = 0.5;
+    /** Quien está en combate «ve esconderse» a un jugador hasta esta distancia (con línea de visión). */
+    static final double HIDE_WITNESS_RANGE = 800;
+    /** Esperando fuera de un escondite: a 120, 140 y 160 px de él, por turnos. */
+    static final double STAKEOUT_MIN = 120;
+    private static final double STAKEOUT_STEP = 20;
+    private static final int STAKEOUT_SLOTS = 3;
+    /** Ronda automática: alcance a cada lado, margen contra bordes y paredes, y recorrido mínimo. */
+    static final double AUTO_PATROL_RANGE = 240;
+    static final double AUTO_PATROL_MARGIN = 20;
+    static final double AUTO_PATROL_MIN = 60;
+    private static final double AUTO_PATROL_STEP = 8;
+    /** Lo máximo que dura la protección de la reaparición, quieto. */
+    static final double RESPAWN_GRACE = 6;
+    /** Lo que se puede mover (px) sin perder la protección: un respiro, no una carrera. */
+    private static final double RESPAWN_MOVE = 48;
     /** El jugador 2 entra o vuelve a este lado del 1. */
     private static final double PARTNER_OFFSET = 60;
 
@@ -52,6 +69,12 @@ final class StoryRules implements GameRules {
     private final Map<Enemy, Level.EnemySpawn> spawns = new IdentityHashMap<>();
     /** Los que ya están en combate y han tenido su ocasión de avisar. */
     private final Set<Enemy> fighting = Collections.newSetFromMap(new IdentityHashMap<>());
+    /**
+     * Quien acaba de reaparecer en un punto de control: nadie lo ve hasta que se mueva, ataque, reciba daño o pasen
+     * {@link #RESPAWN_GRACE} segundos. Los puntos de control caen en mitad de las salas y, sin esto, quien patrulla
+     * o mira hacia allí lo ve nada más cargar y todos entran en combate antes de que el jugador pueda hacer nada.
+     */
+    private final Map<Player, Protection> protections = new IdentityHashMap<>();
     private Elevator elevator;
     private RooftopExit exit;
     /** Los de las oleadas que aún no han llegado, en el orden del fichero. */
@@ -67,6 +90,7 @@ final class StoryRules implements GameRules {
 
     @Override
     public void start(World world) {
+        int patrolled = 0;
         for (Level.EnemySpawn spawn : level.enemies()) {
             if (spawn.section() < startSection) {
                 continue; // Tramo ya superado antes del punto de control.
@@ -79,6 +103,13 @@ final class StoryRules implements GameRules {
             enemy.sleep();
             if (spawn.patrols()) {
                 enemy.patrol(spawn.patrolLeft(), spawn.patrolRight());
+            } else if (!spawn.still()) {
+                autoPatrol(world, enemy, patrolled++);
+            }
+        }
+        if (startSection > 0) {
+            for (Player player : world.players()) {
+                protections.put(player, new Protection(player));
             }
         }
         if (level.exit() != null) {
@@ -89,18 +120,64 @@ final class StoryRules implements GameRules {
         }
     }
 
+    /**
+     * Ronda automática del que no tiene {@code patrulla} en el nivel ni es {@code quieto}: hasta
+     * {@link #AUTO_PATROL_RANGE} px a cada lado de donde nace, sin salirse de lo que pisa ni atravesar nada, con
+     * {@link #AUTO_PATROL_MARGIN} px de margen contra bordes y paredes. Si no llega a {@link #AUTO_PATROL_MIN} px de
+     * recorrido se queda en su sitio, pero se gira cada 2-3 s. Cada ronda empieza a destiempo (la {@code index}-ésima).
+     */
+    private void autoPatrol(World world, Enemy enemy, int index) {
+        // Lo que vuela no sigue el suelo que tiene debajo: solo lo frenan los sólidos de su altura.
+        NavGraph.Surface surface = enemy.isFlying() ? null
+                : world.navGraph().under(enemy.centerX(), enemy.y + enemy.height, enemy.width / 2);
+        double left = enemy.centerX();
+        double right = enemy.centerX();
+        if (surface != null || enemy.isFlying()) {
+            left = freeEnd(world, enemy, surface, -1);
+            right = freeEnd(world, enemy, surface, 1);
+        }
+        if (right - left < AUTO_PATROL_MIN) {
+            enemy.lookAround(2 + (index % 5) * 0.25, 2 + (index % 3) * 0.5);
+        } else {
+            enemy.patrol(left, right, (index % 6) * 0.5);
+        }
+    }
+
+    /** Hasta dónde llega el centro del enemigo andando hacia ese lado, ya con el margen (o a {@link #AUTO_PATROL_RANGE}). */
+    private static double freeEnd(World world, Enemy enemy, NavGraph.Surface surface, int dir) {
+        double from = enemy.centerX();
+        double feet = enemy.y + enemy.height;
+        double edge = surface == null ? dir * Double.MAX_VALUE : dir > 0 ? surface.right() : surface.left();
+        double reached = from;
+        boolean blocked = false;
+        for (double d = AUTO_PATROL_STEP; d <= enemy.autoPatrolRange(); d += AUTO_PATROL_STEP) {
+            double x = from + dir * d;
+            java.awt.geom.Rectangle2D.Double body = new java.awt.geom.Rectangle2D.Double(
+                    x - enemy.width / 2, feet - enemy.height, enemy.width, enemy.height - 2);
+            if (dir * (edge - x) < 0 || world.collidesWithSolid(body)) {
+                blocked = true;
+                break;
+            }
+            reached = x;
+        }
+        double end = blocked ? reached - dir * AUTO_PATROL_MARGIN : reached;
+        return dir * (end - from) < 0 ? from : end;
+    }
+
     /** Crea ese enemigo en su sitio, ya en combate, y lo mete en el mundo. */
     private Enemy place(World world, Level.EnemySpawn spawn) {
         Enemy enemy = switch (spawn.type()) {
             case LIGHT_GUARD -> new Gunner(spawn.x(), spawn.feetY(), world.sounds());
             case HEAVY_GUARD -> new Brute(spawn.x(), spawn.feetY(), world.sounds());
             case NINJA -> new Swordsman(spawn.x(), spawn.feetY(), world.sounds());
+            case DRONE -> new Drone(spawn.x(), spawn.feetY(), world.sounds()); // Aquí la y es la altura de su centro.
         };
         enemy.x -= enemy.width / 2; // En el fichero va el centro de los pies.
         enemy.facing = spawn.facing();
         if (spawn.type() == Level.EnemyType.LIGHT_GUARD) {
             enemy.keepToLedges(); // El tirador defiende su plataforma: no se tira de ella.
         }
+        enemy.rememberHome(spawn.x(), spawn.feetY());
         world.addEnemy(enemy);
         spawns.put(enemy, spawn);
         return enemy;
@@ -114,6 +191,7 @@ final class StoryRules implements GameRules {
             return;
         }
         reachCheckpoints(world);
+        updateProtections(dt);
         wakeEnemies(world);
         bringReinforcements(world);
         reviveFallen(world);
@@ -189,7 +267,7 @@ final class StoryRules implements GameRules {
                 continue;
             }
             for (Player player : world.players()) {
-                if (player.isAlive() && enemy.sees(world, player)) {
+                if (player.isAlive() && enemy.sees(world, player)) { // sees() ya cuenta la protección (isConcealed).
                     enemy.notice();
                 }
             }
@@ -198,15 +276,112 @@ final class StoryRules implements GameRules {
             if (!enemy.isAlert() || !fighting.add(enemy)) {
                 continue; // Sin activar, o ya avisó (o le avisaron) antes.
             }
-            Level.EnemySpawn spawn = spawns.get(enemy);
-            for (Enemy mate : world.enemies()) {
-                Level.EnemySpawn other = spawns.get(mate);
-                if (!mate.isAlert() && spawn != null && other != null && other.room() == spawn.room()
-                        && mate.distanceTo(enemy) <= ALARM_RANGE) {
-                    mate.alert();
-                    fighting.add(mate);
+            raiseAlarm(world, enemy);
+        }
+    }
+
+    /** Avisa a los de su sala que no están en combate y tiene a {@link #ALARM_RANGE} o menos: entran a la vez. */
+    private void raiseAlarm(World world, Enemy source) {
+        Level.EnemySpawn spawn = spawns.get(source);
+        for (Enemy mate : world.enemies()) {
+            Level.EnemySpawn other = spawns.get(mate);
+            if (mate != source && mate.isAlive() && !mate.isAlert() && spawn != null && other != null && other.room() == spawn.room()
+                    && mate.distanceTo(source) <= ALARM_RANGE) {
+                mate.alert();
+                fighting.add(mate);
+            }
+        }
+    }
+
+    /**
+     * Eclipse se mete en un escondite. <b>Si alguien la ve</b> (un enemigo en combate con línea de visión hacia ella, o
+     * uno sin activar que la tiene en su cono), ese y los que avise esperan fuera a que salga. <b>Si nadie la ve</b>,
+     * los que la perseguían (los que no tienen a otro jugador a la vista) pierden el rastro: van al último sitio donde
+     * la vieron, buscan unos 3 s y vuelven a patrullar, otra vez sin activar.
+     */
+    @Override
+    public void playerHid(World world, Player player, Hideout hideout) {
+        List<Enemy> witnesses = new ArrayList<>();
+        for (Enemy enemy : world.enemies()) {
+            if (!enemy.isAlive() || enemy.isThrown()) {
+                continue;
+            }
+            boolean sees = enemy.isAlert()
+                    ? enemy.distanceTo(player) <= HIDE_WITNESS_RANGE && world.lineOfSight(enemy.centerX(), enemy.centerY(), player.centerX(), player.centerY())
+                    : enemy.sees(world, player);
+            if (sees) {
+                witnesses.add(enemy);
+            }
+        }
+        if (witnesses.isEmpty()) {
+            boolean someoneElse = false;
+            for (Player other : world.players()) {
+                someoneElse |= other != player && other.isAlive() && !other.isHidden();
+            }
+            if (!someoneElse) {
+                for (Enemy enemy : world.enemies()) {
+                    if (enemy.isAlert() && enemy.isAlive()) {
+                        enemy.loseTrack(hideout.x(), hideout.feetY());
+                        fighting.remove(enemy); // Si vuelve a verla, podrá avisar otra vez.
+                    }
                 }
             }
+            return;
+        }
+        // La ven: ellos y los que avisan entran en combate y esperan fuera (cada uno a su distancia, para no taparle la salida).
+        for (Enemy witness : witnesses) {
+            if (!witness.isAlert()) {
+                witness.alert();
+            }
+            if (fighting.add(witness)) {
+                raiseAlarm(world, witness);
+            }
+        }
+        int[] onSide = new int[2];
+        for (Enemy enemy : world.enemies()) {
+            if (enemy.isAlert() && enemy.isAlive()) {
+                int side = enemy.centerX() >= hideout.x() ? 1 : 0;
+                double distance = STAKEOUT_MIN + (onSide[side]++ % STAKEOUT_SLOTS) * STAKEOUT_STEP;
+                enemy.stakeOut(player, hideout.x(), hideout.feetY(), distance);
+            }
+        }
+    }
+
+    @Override
+    public void loudKill(World world, Enemy victim) {
+        fighting.add(victim);
+        raiseAlarm(world, victim);
+    }
+
+    @Override
+    public boolean isConcealed(Player player) {
+        return protections.containsKey(player);
+    }
+
+    /** Quita la protección de quien ya se ha movido, ha hecho daño o recibido, o ha esperado demasiado. */
+    private void updateProtections(double dt) {
+        protections.values().removeIf(protection -> protection.ended(dt));
+    }
+
+    /** La protección de un jugador recién reaparecido: dónde estaba, cuánta vida tenía y cuánto le queda. */
+    private static final class Protection {
+        private final Player player;
+        private final double x;
+        private final double y;
+        private final double health;
+        private double left = RESPAWN_GRACE;
+
+        Protection(Player player) {
+            this.player = player;
+            this.x = player.centerX();
+            this.y = player.y;
+            this.health = player.getHealth();
+        }
+
+        boolean ended(double dt) {
+            left -= dt;
+            return left <= 0 || Math.abs(player.centerX() - x) > RESPAWN_MOVE || Math.abs(player.y - y) > RESPAWN_MOVE
+                    || player.getHealth() < health || player.attackHitbox() != null || player.isDashing();
         }
     }
 

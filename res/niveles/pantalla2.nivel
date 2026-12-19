@@ -26,16 +26,36 @@ solido 40 1000 4160 40 techo
 # Tabiques entre salas, con la puerta abajo (140 px de hueco).
 solido 1400 1040 40 420 pared
 solido 2800 1040 40 420 pared
+# Sala 1: tres pisos.
+solido 40 1400 340 20 suelo
+solido 540 1400 560 20 suelo
+solido 1260 1400 140 20 suelo
+solido 380 1500 90 20 plataforma
+solido 1170 1500 90 20 plataforma
+solido 40 1200 660 20 suelo
+solido 860 1200 380 20 suelo
+solido 700 1300 90 20 plataforma
+solido 1310 1300 90 20 plataforma
+# Sala 2: dos pisos (losa a 220 px) y una mesa alta arriba.
+solido 1440 1380 120 20 suelo
+solido 1720 1380 840 20 suelo
+solido 2720 1380 80 20 suelo
+solido 1560 1490 90 20 plataforma
+solido 2630 1490 90 20 plataforma
+solido 2000 1260 220 20 plataforma
+# Sala 3: tres pisos; en la planta alta, el hueco del fondo está pegado a la pared.
+solido 2840 1400 160 20 suelo
+solido 3160 1400 740 20 suelo
+solido 4060 1400 140 20 suelo
+solido 3000 1500 90 20 plataforma
+solido 3970 1500 90 20 plataforma
+solido 2840 1200 560 20 suelo
+solido 3560 1200 480 20 suelo
+solido 3400 1300 90 20 plataforma
+solido 4110 1300 90 20 plataforma
 # Sala 1: mesas de laboratorio (120 px: se suben de un salto).
-solido 420 1480 220 20 plataforma
-solido 900 1480 240 20 plataforma
 # Sala 2: mesa y pasarela por encima (otros 120 px).
-solido 2000 1480 220 20 plataforma
-solido 2300 1360 260 20 plataforma
 # Sala 3: mesa y pasarela.
-solido 3000 1480 200 20 plataforma
-solido 3420 1480 200 20 plataforma
-solido 3700 1360 240 20 plataforma
 
 # --- 2. Hueco de servicio: pared izquierda (su cara de 1260 px se puede correr), pared derecha y plataformas en zigzag ---
 solido 4200 200 40 1260 pared
@@ -78,21 +98,21 @@ seccion laboratorios
 control 40 1440 300 160
 sala 40 1040 1360 560
 camara 40 1040 1360 560 720 1320
+enemigo pesado 860 1600 1 patrulla 700 920
+enemigo ligero 960 1400 1 patrulla 860 1060
 # Sala 1: un ligero en su mesa, de espaldas a la entrada, y un pesado de ronda por debajo.
-enemigo ligero 1020 1480 1
-enemigo pesado 800 1600 1 patrulla 560 860
 sala 1440 1040 1360 560
 camara 1440 1040 1360 560 2120 1320
+enemigo ligero 2400 1380 -1 patrulla 2300 2500
+enemigo ligero 2000 1600 1 patrulla 1920 2120
+enemigo pesado 2300 1600 -1 patrulla 2200 2460
 # Sala 2: un ligero en la pasarela vigilando la puerta de entrada, otro de espaldas y un pesado de ronda.
-enemigo ligero 2440 1360 -1
-enemigo ligero 1640 1600 1
-enemigo pesado 2100 1600 -1 patrulla 1900 2300
 sala 2840 1040 1360 560
 camara 2840 1040 1360 560 3520 1320
+enemigo ninja 3500 1400 -1 patrulla 3250 3700
+enemigo ligero 3500 1600 1 patrulla 3350 3650
+enemigo ligero 3760 1200 -1 patrulla 3620 3960
 # Sala 3: un ninja de ronda, un ligero en la mesa y otro al fondo mirando a la puerta.
-enemigo ninja 3500 1600 -1 patrulla 3250 3700
-enemigo ligero 3100 1480 1
-enemigo ligero 4080 1600 -1
 
 seccion hueco_de_servicio
 control 4260 1440 180 160
@@ -108,45 +128,45 @@ sala 5040 400 2560 360
 enemigo pesado 5570 760 -1 patrulla 5480 5660
 enemigo ligero 6170 640 -1
 enemigo pesado 6770 760 1 patrulla 6680 6860
-enemigo ninja 7170 760 -1
+# Segundo dron (en los servidores no hay ninja: con el dron basta): pasa por encima de los racks.
+enemigo dron 6400 545 patrulla 6200 7200
 enemigo ligero 7370 640 -1
 
 seccion patio_de_servicio
 control 7620 840 160 160
 sala 7600 100 3260 900
 # Combate abierto en tres alturas; el ascensor se abre al limpiarlo.
-enemigo ligero 8320 760 -1
-enemigo ligero 9880 640 -1
-enemigo ligero 10400 880 -1
-enemigo pesado 8280 1000 1 patrulla 8130 8450
-enemigo pesado 10100 1000 -1 patrulla 9950 10250
-enemigo ninja 8900 1000 1
-enemigo ninja 9560 1000 -1 patrulla 9420 9600
+enemigo ligero 8320 760 -1 patrulla 8240 8400
+enemigo ligero 9880 640 -1 patrulla 9800 9940
+enemigo ligero 10400 880 1 patrulla 10340 10480
+enemigo pesado 8280 1000 -1 patrulla 8100 8460
+enemigo pesado 10100 1000 1 patrulla 9920 10280
+enemigo ninja 8900 1000 1 patrulla 8660 9020
+enemigo ninja 9560 1000 -1 patrulla 9320 9680
+# El dron vigila el patio desde el aire: en el dron, la segunda cifra no son los pies sino la altura de su centro (aquí, 215 px sobre el suelo).
+enemigo dron 9000 785
 ascensor 9140 840 120 160
 
 # --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
+# --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
+# Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
+escondite armario 470 1600   # laboratorios 1, abajo
+escondite armario 300 1200   # laboratorios 1, arriba
+escondite armario 1640 1600   # laboratorios 2, abajo
+escondite armario 2100 1380   # laboratorios 2, arriba
+escondite armario 3100 1600   # laboratorios 3, abajo
+escondite armario 3750 1400   # laboratorios 3, segundo piso
+escondite taquilla 4580 1120   # hueco de servicio
+escondite armario 6440 760   # sala de servidores
+escondite contenedor 7920 1000   # patio de servicio
+escondite contenedor 9260 1000   # patio de servicio
+
 fondo 0 4200 laboratorio 1600
 fondo 4200 5040 hueco 1600
 fondo 5040 7600 servidores 760
 fondo 7600 10900 patio 1000
 
 # --- Decorado sin colisión (tipo, x, pies) ---
-decorado mesalab 250 1600
-decorado tanque 1250 1600
-decorado terminal 740 1600
-decorado brazo 1150 1600
-decorado planta 90 1600
-decorado cartel 700 1240
-decorado tanque 1620 1600
-decorado mesalab 1950 1600
-decorado brazo 2700 1600
-decorado terminal 2200 1600
-decorado cartel 2060 1240
-decorado mesalab 3300 1600
-decorado tanque 3860 1600
-decorado terminal 3050 1600
-decorado puerta 3300 1600
-decorado planta 4150 1600
 decorado cajas 4600 1600
 decorado puerta 4900 1600
 decorado cartel 4640 1020
@@ -173,17 +193,52 @@ decorado caja 10200 1000
 decorado puerta 10650 1000
 decorado cartel 9800 520
 
+# Salas con pisos
+decorado planta 90 1600
+decorado mesalab 260 1600
+decorado terminal 600 1600
+decorado brazo 1060 1600
+decorado tanque 1350 1600
+decorado tanque 1500 1600
+decorado mesalab 1950 1600
+decorado terminal 2150 1600
+decorado brazo 2760 1600
+decorado terminal 2880 1600
+decorado mesalab 3300 1600
+decorado tanque 3840 1600
+decorado planta 4150 1600
+decorado mesalab 140 1400
+decorado tanque 300 1400
+decorado terminal 640 1400
+decorado brazo 1040 1400
+decorado planta 1360 1400
+decorado terminal 80 1200
+decorado mesalab 450 1200
+decorado tanque 620 1200
+decorado brazo 920 1200
+decorado planta 1200 1200
+decorado tanque 1480 1380
+decorado mesalab 1860 1380
+decorado terminal 2240 1380
+decorado brazo 2500 1380
+decorado planta 2760 1380
+decorado tanque 2880 1400
+decorado brazo 3240 1400
+decorado terminal 3840 1400
+decorado planta 4170 1400
+decorado mesalab 2900 1200
+decorado tanque 3080 1200
+decorado terminal 3340 1200
+decorado brazo 3660 1200
+decorado mesalab 3960 1200
+decorado cartel 1800 1240
+decorado cartel 2460 1520
+
 # --- Iluminación ---
 # ambiente <desde x> <hasta x> <oscuridad 0-1> [rrggbb]: entre zonas se funde en 240 px.
 # luz radial|techo <x> <y> <radio> <rrggbb> <intensidad 0-1> [neon|averia]
 # Laboratorios: fríos y bien iluminados, dos lámparas de techo por sala.
 ambiente 0 4200 0.16 0a1426
-luz techo 560 1042 560 d8f0ff 0.95
-luz techo 1100 1042 560 d8f0ff 0.95 neon
-luz techo 1800 1042 560 d8f0ff 0.95
-luz techo 2440 1042 560 d8f0ff 0.95
-luz techo 3200 1042 560 d8f0ff 0.95 neon
-luz techo 3820 1042 560 d8f0ff 0.95
 luz radial 1420 1500 200 40f0ff 0.6 neon
 luz radial 2820 1500 200 40f0ff 0.6 neon
 # Hueco de servicio: penumbra, con un neón cian abajo y una lámpara roja con avería.
@@ -207,3 +262,20 @@ luz techo 8000 102 760 b8d8ff 0.6
 luz techo 9200 102 760 b8d8ff 0.6
 luz techo 10400 102 760 b8d8ff 0.6 neon
 luz radial 7700 900 260 a050ff 0.5 neon
+# Salas con pisos: una o dos lámparas bajo cada losa.
+luz techo 300 1042 180 d8f0ff 0.9
+luz techo 1100 1042 180 d8f0ff 0.9
+luz techo 340 1222 200 d8f0ff 0.9 neon
+luz techo 960 1222 200 d8f0ff 0.9 neon
+luz techo 700 1422 200 d8f0ff 0.9
+luz techo 1000 1422 200 d8f0ff 0.9
+luz techo 1900 1042 340 d8f0ff 0.9
+luz techo 2450 1042 340 d8f0ff 0.9
+luz techo 1900 1402 220 d8f0ff 0.9
+luz techo 2400 1402 220 d8f0ff 0.9
+luz techo 3100 1042 180 d8f0ff 0.9 neon
+luz techo 3800 1042 180 d8f0ff 0.9 neon
+luz techo 3200 1222 200 d8f0ff 0.9
+luz techo 3760 1222 200 d8f0ff 0.9
+luz techo 3350 1422 200 d8f0ff 0.9
+luz techo 3750 1422 200 d8f0ff 0.9

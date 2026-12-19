@@ -34,17 +34,18 @@ import java.util.List;
  * @param exit     salida que lanza la cinemática final, o {@code null}.
  * @param music    pista de {@code res/musica/} que suena en la pantalla, o {@code null}.
  * @param rains    tramos horizontales a la intemperie, donde llueve.
+ * @param hideouts escondites donde Eclipse puede meterse (contenedor, armario, taquilla).
  */
 public record Level(String name, String subtitle, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
         List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
-        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music) {
+        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music, List<Hideout> hideouts) {
 
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }
 
-    /** Tipos de enemigo que puede tener un nivel (en el fichero: ligero, pesado, ninja). */
-    public enum EnemyType { LIGHT_GUARD, HEAVY_GUARD, NINJA }
+    /** Tipos de enemigo que puede tener un nivel (en el fichero: ligero, pesado, ninja, dron). */
+    public enum EnemyType { LIGHT_GUARD, HEAVY_GUARD, NINJA, DRONE }
 
     /** Un sólido. {@code grabbable}: sus bordes se pueden agarrar con el gancho. */
     public record Block(Rectangle2D.Double box, Material material, boolean grabbable) {
@@ -67,16 +68,18 @@ public record Level(String name, String subtitle, double width, double height, S
     }
 
     /**
-     * Un enemigo del nivel.
+     * Un enemigo del nivel. {@code feetY} es la y de los pies; en el dron, que vuela, es la altura de su centro.
      *
      * @param section tramo al que pertenece (-1 si el nivel no tiene tramos).
      * @param room    habitación, índice en {@link Level#rooms()}, o -1 si no es de ninguna.
      * @param facing  hacia dónde mira al aparecer (1 derecha, -1 izquierda).
      * @param wave   oleada dentro de su tramo: la 1 está desde el principio; las demás llegan, ya en combate, al caer la anterior.
-     * @param patrolLeft  sin activar, patrulla entre estas dos x (centro de los pies); {@code NaN} si se queda quieto.
+     * @param patrolLeft  sin activar, patrulla entre estas dos x (centro de los pies); {@code NaN} si no tiene ronda escrita
+     *                    (en Historia recibe una automática, salvo si es {@code still}).
+     * @param still       {@code quieto} en el nivel: se queda parado, sin ronda automática.
      */
     public record EnemySpawn(EnemyType type, double x, double feetY, int section, int room, int facing,
-            double patrolLeft, double patrolRight, int wave) {
+            double patrolLeft, double patrolRight, int wave, boolean still) {
 
         public boolean patrols() {
             return !Double.isNaN(patrolLeft);
@@ -89,6 +92,26 @@ public record Level(String name, String subtitle, double width, double height, S
 
     /** La salida al aire libre: limpio su tramo ({@code section}), entrar en ella lanza la cinemática final. */
     public record Exit(Rectangle2D.Double area, int section) {
+    }
+
+    /** Un escondite de este {@code type} (contenedor, armario o taquilla) con los pies de quien se esconde en ({@code x}, {@code feetY}). */
+    public record Hideout(HideoutType type, double x, double feetY) {
+    }
+
+    /** Qué escondites hay: el contenedor es bajo y ancho; el armario y la taquilla, altos. */
+    public enum HideoutType {
+        CONTAINER("contenedor"), CABINET("armario"), LOCKER("taquilla");
+
+        private final String word;
+
+        HideoutType(String word) {
+            this.word = word;
+        }
+
+        /** Como se escribe en el nivel y en el nombre del dibujo ({@code escondite_<word>.png}). */
+        public String word() {
+            return word;
+        }
     }
 
     /** Entre estas dos x llueve. */

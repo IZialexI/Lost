@@ -70,12 +70,32 @@ solido 6800 260 40 420 pared
 solido 8040 260 40 420 pared
 solido 9280 260 40 420 pared
 solido 10520 260 40 420 pared
-# Mobiliario alto en las salas: plataformas para pelear en dos alturas (120 px: se suben de un salto).
-solido 7060 700 220 20 plataforma
-solido 8360 700 240 20 plataforma
-solido 8920 700 200 20 plataforma
-solido 10000 700 240 20 plataforma
-
+# Sala 1: dos pisos (losa a 220 px) y un hueco de mantenimiento a cada lado.
+solido 6840 600 200 20 suelo
+solido 7200 600 560 20 suelo
+solido 7920 600 120 20 suelo
+solido 7040 710 90 20 plataforma
+solido 7830 710 90 20 plataforma
+# Sala 2: tres pisos, con dos huecos en cada losa (para dar la vuelta a un guardia).
+solido 8080 620 120 20 suelo
+solido 8360 620 560 20 suelo
+solido 9080 620 200 20 suelo
+solido 8200 720 90 20 plataforma
+solido 8990 720 90 20 plataforma
+solido 8080 420 440 20 suelo
+solido 8680 420 440 20 suelo
+solido 8520 520 90 20 plataforma
+solido 9190 520 90 20 plataforma
+# Sala 3: tres pisos con un atrio en medio de la planta alta y un escalón a cada lado.
+solido 9320 620 160 20 suelo
+solido 9640 620 560 20 suelo
+solido 10360 620 160 20 suelo
+solido 9480 720 90 20 plataforma
+solido 10270 720 90 20 plataforma
+solido 9320 420 440 20 suelo
+solido 10080 420 440 20 suelo
+solido 9760 520 90 20 plataforma
+solido 9990 520 90 20 plataforma
 # --- 5. Almacén (nuevo): sigilo con dos caminos ---
 solido 10560 0 1840 160 techo
 # Camino alto: por encima de los guardias (la pasarela les tapa la vista).
@@ -135,24 +155,25 @@ seccion oficinas
 control 6680 660 120 160
 sala 6840 260 1200 560
 camara 6840 260 1200 560 7440 520
+# Un ligero en la planta alta y un pesado abajo: nunca miran el mismo piso.
+enemigo ligero 7450 600 1 patrulla 7300 7660
+enemigo pesado 7600 820 -1 patrulla 7500 7720
 # Salas de sigilo: de espaldas a la puerta o de ronda; cada uno lejos del otro (el aviso llega a 300 px).
-enemigo ligero 7170 700 1
-enemigo pesado 7780 820 -1 patrulla 7500 7950
 
 seccion oficinas_2
 control 8090 660 100 160
 sala 8080 260 1200 560
 camara 8080 260 1200 560 8680 520
-enemigo ligero 8480 700 1
-enemigo pesado 9100 820 -1 patrulla 8750 9200
+enemigo ligero 8300 420 1 patrulla 8180 8440
+enemigo pesado 8760 820 -1 patrulla 8720 8880
 
 seccion oficinas_3
 control 9330 660 100 160
 sala 9320 260 1200 560
 camara 9320 260 1200 560 9920 520
-enemigo pesado 9600 820 1 patrulla 9450 9850
-enemigo ligero 10120 700 1
-enemigo ligero 10400 820
+enemigo pesado 10050 820 -1 patrulla 9960 10150
+enemigo ligero 9800 620 1 patrulla 9720 9940
+enemigo ligero 10300 420 -1 patrulla 10160 10430
 
 seccion almacen
 control 10570 600 130 220
@@ -164,7 +185,7 @@ enemigo pesado 11550 820 -1 patrulla 11300 11800
 seccion almacen_2
 control 12060 600 100 220
 sala 12060 160 340 660
-enemigo ligero 12250 820 1
+enemigo ligero 12200 820 1 patrulla 12100 12270
 
 seccion galeria
 control 12420 600 140 220
@@ -177,10 +198,10 @@ seccion galeria_2
 control 13700 600 120 220
 sala 13700 200 1060 620
 # Combate antes del pasillo del ninja, a tres alturas.
-enemigo ligero 14040 700 1
-enemigo ligero 14470 700
-enemigo pesado 14200 820 -1 patrulla 14000 14350
-enemigo pesado 14640 820
+enemigo ligero 14040 700 -1 patrulla 13940 14040
+enemigo ligero 14470 700 1 patrulla 14420 14520
+enemigo pesado 14200 820 -1 patrulla 14080 14560
+enemigo pesado 14700 820 1 patrulla 14700 14800
 
 seccion pasillo
 control 14800 600 160 220
@@ -192,16 +213,33 @@ seccion sala_final
 control 15900 600 140 220
 sala 16040 120 1760 1180
 
-enemigo ligero 16310 1190 1
-enemigo ligero 17530 1190
-enemigo ligero 16710 1080 1
-enemigo pesado 16540 1300 1
-enemigo pesado 17340 1300
-enemigo ninja 17140 1300
-enemigo ninja 16740 1300 1
+enemigo ligero 16310 1190 1 patrulla 16230 16310
+enemigo ligero 17530 1190 -1 patrulla 17470 17610
+enemigo ligero 16710 1080 1 patrulla 16640 16780
+enemigo pesado 16540 1300 -1 patrulla 16300 16540
+enemigo pesado 17340 1300 1 patrulla 17340 17580
+enemigo ninja 17140 1300 1 patrulla 17140 17380
+enemigo ninja 16740 1300 -1 patrulla 16500 16740
 ascensor 16860 1140 120 160
 
 # --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
+# --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
+# Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
+escondite taquilla 2870 1280   # plataformas
+escondite taquilla 5310 820   # entreplanta
+escondite taquilla 6110 380   # mantenimiento
+escondite armario 7320 820   # oficinas, abajo
+escondite armario 6930 600   # oficinas, arriba
+escondite armario 8500 820   # oficinas_2, abajo
+escondite armario 8480 620   # oficinas_2, segundo piso
+escondite armario 9680 820   # oficinas_3, abajo
+escondite armario 9420 420   # oficinas_3, arriba
+escondite contenedor 11850 820   # almacen
+escondite contenedor 12380 820   # almacen_2
+escondite contenedor 13410 820   # galeria
+escondite contenedor 14020 820   # galeria_2
+escondite contenedor 16920 1300   # sala_final
+
 fondo 0 2400 vestibulo 1400
 fondo 2400 5400 atrio 1400
 fondo 5400 6800 mantenimiento 820
@@ -233,22 +271,6 @@ decorado tuberia 6100 820
 decorado vallaobra 6450 820
 decorado tuberia 6640 820
 
-decorado planta 6880 820
-decorado escritorio 7420 820
-decorado escritorio 7620 820
-decorado cartel 7440 560
-decorado maquina 7990 820
-decorado servidor 8160 820
-decorado servidor 8200 820
-decorado cajas 8700 820
-decorado servidor 8820 820
-decorado servidor 8860 820
-decorado terminal 9230 820
-decorado servidor 9390 820
-decorado caja 9700 820
-decorado escritorio 9820 820
-decorado terminal 10260 820
-decorado planta 10490 820
 decorado estanteria 10700 820
 decorado estanteria 10780 820
 decorado barriles 11200 820
@@ -273,6 +295,40 @@ decorado terminal 16810 1300
 decorado planta 17240 1300
 decorado cartel 17540 820
 decorado maquina 17740 1300
+
+# Salas con pisos
+decorado planta 6880 820
+decorado escritorio 7230 820
+decorado escritorio 7620 820
+decorado maquina 7990 820
+decorado servidor 8400 820
+decorado servidor 8440 820
+decorado cajas 8620 820
+decorado terminal 9240 820
+decorado servidor 9390 820
+decorado caja 9760 820
+decorado escritorio 9850 820
+decorado planta 10490 820
+decorado estanteria 7230 600
+decorado escritorio 7560 600
+decorado planta 7740 600
+decorado terminal 7980 600
+decorado terminal 8140 620
+decorado cajas 8720 620
+decorado escritorio 8840 620
+decorado planta 9250 620
+decorado estanteria 9400 620
+decorado barriles 10100 620
+decorado terminal 10460 620
+decorado planta 8100 420
+decorado escritorio 8420 420
+decorado estanteria 8900 420
+decorado maquina 9080 420
+decorado escritorio 9520 420
+decorado planta 9730 420
+decorado maquina 10490 420
+decorado cartel 7500 540
+decorado cartel 8780 360
 
 # --- Iluminación ---
 # ambiente <desde x> <hasta x> <oscuridad 0-1> [rrggbb]: entre zonas se funde en 240 px.
@@ -300,12 +356,6 @@ luz radial 6560 340 300 40f0ff 0.6 neon
 
 # Oficinas: cerradas, a oscuras salvo las luces del techo (dos por sala).
 ambiente 6800 10560 0.88 04050f
-luz techo 7140 262 560 fff0d0 0.95
-luz techo 7740 262 560 fff0d0 0.95
-luz techo 8380 262 560 d8f0ff 0.95 neon
-luz techo 8980 262 560 d8f0ff 0.95
-luz techo 9620 262 560 fff0d0 0.9 averia
-luz techo 10200 262 560 fff0d0 0.95
 # Almacén: nave alta con lámparas colgadas; entre ellas queda sombra para colarse.
 ambiente 10560 12400 0.74 070812
 luz techo 10850 162 480 ffd890 0.9
@@ -332,3 +382,20 @@ ambiente 16040 17840 0.64 0a0614
 luz techo 16440 122 700 8ab8ff 0.4
 luz techo 17340 122 700 8ab8ff 0.4
 luz radial 16240 1100 300 a050ff 0.4 neon
+# Salas con pisos: una o dos lámparas bajo cada losa.
+luz techo 7300 262 340 fff0d0 0.9
+luz techo 7700 262 340 fff0d0 0.9
+luz techo 7240 622 210 fff0d0 0.9
+luz techo 7680 622 210 fff0d0 0.9
+luz techo 8300 262 170 d8f0ff 0.9 neon
+luz techo 8950 262 170 d8f0ff 0.9 neon
+luz techo 8400 442 190 d8f0ff 0.9
+luz techo 8900 442 190 d8f0ff 0.9
+luz techo 8600 642 200 d8f0ff 0.9
+luz techo 9100 642 200 d8f0ff 0.9
+luz techo 9540 262 170 fff0d0 0.9 averia
+luz techo 10300 262 170 fff0d0 0.9 averia
+luz techo 9560 442 190 fff0d0 0.9
+luz techo 10300 442 190 fff0d0 0.9
+luz techo 9700 642 200 fff0d0 0.9
+luz techo 10100 642 200 fff0d0 0.9

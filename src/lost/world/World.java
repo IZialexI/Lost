@@ -81,6 +81,9 @@ public final class World {
     private static final double SHAKE_PARRY = 3;
     private static final double SHAKE_PARRY_TIME = 0.1;
     /** La onda expansiva golpea el suelo: tiembla aunque no pille a nadie. */
+    /** La explosión del dron: más fuerte que matar a alguien, y larga como una cola de graves. */
+    private static final double SHAKE_EXPLOSION = 9;
+    private static final double SHAKE_EXPLOSION_TIME = 0.4;
     private static final double SHAKE_SHOCKWAVE = 4;
     private static final double SHAKE_SHOCKWAVE_TIME = 0.2;
 
@@ -112,6 +115,10 @@ public final class World {
     }
 
     /** Chispa en el punto donde la katana ha chocado con un arma o una bala. */
+    /** Una explosión reciente, para su destello, su aro y su luz. */
+    private record Blast(double x, double y, double radius, double createdAt) {
+    }
+
     private record Spark(double x, double y, double createdAt) {
     }
 
@@ -119,6 +126,10 @@ public final class World {
     private static final double TRIP_STAMINA_LOSS = 15;
 
     private static final double SPARK_TIME = 0.15;
+    /** Lo que se ve una explosión (destello, aro y luz). */
+    private static final double BLAST_TIME = 0.45;
+    private static final Color BLAST_COLOR = new Color(255, 170, 70);
+    private static final int BLAST_LIGHT = 0xFF9A3C;
     /** Gotas de sangre: base por golpe que quita vida, más por punto de daño, y multiplicadores del 3.º del combo y la muerte. */
     private static final int BLOOD_BASE = 5;
     private static final double BLOOD_PER_DAMAGE = 5;
@@ -144,6 +155,11 @@ public final class World {
     private final int height;
     private final Level level;
     private final GameRules rules;
+    /** Los escondites del nivel, con quién hay dentro. */
+    private final List<Hideout> hideouts = new ArrayList<>();
+    /** Por jugador: ¿tenía «arriba» pulsado el paso anterior? (para el flanco) y cuánto falta para poder cambiar. */
+    private final boolean[] upHeld = new boolean[2];
+    private final double[] hideLock = new double[2];
     private final List<Rectangle2D.Double> solids = new ArrayList<>();
     /** Sólidos cuyos bordes no se pueden agarrar con el gancho (por identidad: dos iguales pueden ser distintos). */
     private final Set<Rectangle2D.Double> notGrabbable = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -160,6 +176,7 @@ public final class World {
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
     private final List<Spark> sparks = new ArrayList<>();
+    private final List<Blast> blasts = new ArrayList<>();
     /** Los jugadores en juego: el 1 desde el principio, el 2 si entra al drop-in. */
     private final List<Player> players = new ArrayList<>();
     /**
@@ -305,6 +322,9 @@ public final class World {
         lighting = new Lighting(level, width, height);
         rain = new Rain(level.rains(), width, height);
 
+        for (Level.Hideout hideout : level.hideouts()) {
+            hideouts.add(new Hideout(hideout));
+        }
         players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
         rules.start(this);
@@ -319,10 +339,17 @@ public final class World {
         clock += dt;
         inputs.set(0, input);
         for (int i = 0; i < players.size(); i++) {
+            if (!isCutscene()) {
+                updateHideout(i, dt);
+            }
+            if (!isCutscene() && inputs.get(i) != null && inputs.get(i).wasPressed(Action.ATTACK)) {
+                tryTakedown(players.get(i)); // Antes que el ataque normal: si hay remate, no hay tajo.
+            }
             // En una cinemática cada jugador sigue su guion, no su mando.
             players.get(i).update(isCutscene() ? rules.cutscene().inputOf(i) : inputs.get(i), this, dt);
         }
         resolveShockwave();
+        makeFootstepNoise();
 
         // Enemigos y balas a cámara lenta si alguien está en contraataque.
         announceTimeChange();
@@ -353,10 +380,16 @@ public final class World {
         screenShake.update(realDt);
         updateCamera(realDt);
 
+        for (Enemy enemy : enemies) {
+            if (!enemy.isAlive() && enemy.consumeLoudKill()) {
+                rules.loudKill(this, enemy); // Matar de un golpe «con ruido»: avisa a los cercanos.
+            }
+        }
         enemies.removeIf(enemy -> !enemy.isAlive());
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
         sparks.removeIf(spark -> clock - spark.createdAt() > SPARK_TIME);
+        blasts.removeIf(blast -> clock - blast.createdAt() > BLAST_TIME);
         downedTime += realDt;
         announceTime += realDt;
         resolveFalls();
@@ -448,6 +481,9 @@ public final class World {
     private void renderScene(Graphics2D g) {
         scenery.renderSolids(g, solids, materials, this, camera);
         scenery.renderDecor(g, camera);
+        for (Hideout hideout : hideouts) {
+            hideout.render(g);
+        }
         lighting.renderFixtures(g, camera.view());
         effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
@@ -469,8 +505,8 @@ public final class World {
             copy.dispose();
         }
         for (int i = 0; i < players.size(); i++) {
-            if (isCutscene() && !rules.cutscene().shows(i)) {
-                continue;
+            if (isCutscene() && !rules.cutscene().shows(i) || players.get(i).isHidden()) {
+                continue; // Escondida, se ve el escondite con ella dentro, no ella.
             }
             Graphics2D copy = (Graphics2D) g.create();
             players.get(i).render(copy);
@@ -501,6 +537,7 @@ public final class World {
             copy.dispose();
         }
         effects.renderEmissive(g, camera.view());
+        renderBlasts(g);
         renderSparks(g);
         renderPopups(g);
     }
@@ -521,6 +558,10 @@ public final class World {
             lighting.addLight(spark.x(), spark.y(), 120, 0xFFF0AA, Math.max(0, 1 - (clock - spark.createdAt()) / SPARK_TIME));
         }
         effects.emitLights(lighting);
+        for (Blast blast : blasts) {
+            double life = 1 - (clock - blast.createdAt()) / BLAST_TIME;
+            lighting.addLight(blast.x(), blast.y(), blast.radius() * 2.2, BLAST_LIGHT, Math.max(0, life));
+        }
         rules.collectLights(lighting, clock);
         for (Enemy enemy : enemies) {
             if (camera.sees(enemy.bounds(), ENEMY_LIGHT_REACH)) {
@@ -551,7 +592,7 @@ public final class World {
         }
         // Eclipse tiene que leerse siempre, también en la penumbra.
         for (Player player : players) {
-            if (player.isAlive()) {
+            if (player.isAlive() && !player.isHidden()) {
                 lighting.addLight(player.centerX(), player.centerY(), PLAYER_GLOW_RADIUS, Lighting.PLAYER_GLOW_RGB, PLAYER_GLOW);
             }
         }
@@ -570,6 +611,24 @@ public final class World {
     /** ¿Se ve este sólido? Los invisibles (límites) no manchan ni se pintan. */
     boolean isVisibleSolid(Rectangle2D.Double solid) {
         return materials.get(solid) != Level.Material.INVISIBLE;
+    }
+
+    /** El destello de cada explosión (un disco que se encoge) y el aro que se abre hasta su radio. */
+    private void renderBlasts(Graphics2D g) {
+        for (Blast blast : blasts) {
+            double age = (clock - blast.createdAt()) / BLAST_TIME;
+            int alpha = (int) (255 * Math.max(0, 1 - age));
+            double ring = blast.radius() * Math.min(1, age * 2.5);
+            g.setColor(new Color(BLAST_COLOR.getRed(), BLAST_COLOR.getGreen(), BLAST_COLOR.getBlue(), alpha));
+            g.setStroke(new BasicStroke(5));
+            g.drawOval((int) (blast.x() - ring), (int) (blast.y() - ring), (int) (ring * 2), (int) (ring * 2));
+            if (age < 0.4) {
+                double disc = blast.radius() * 0.6 * (1 - age / 0.4);
+                g.setColor(new Color(255, 245, 210, (int) (255 * (1 - age / 0.4))));
+                g.fillOval((int) (blast.x() - disc), (int) (blast.y() - disc), (int) (disc * 2), (int) (disc * 2));
+            }
+        }
+        g.setStroke(new BasicStroke());
     }
 
     /** Rayos cortos que salen del choque, se alargan y se apagan. */
@@ -601,6 +660,185 @@ public final class World {
         return navGraph;
     }
 
+    /**
+     * Remate silencioso: con el botón de atacar y un enemigo que no pelea a {@link Player#TAKEDOWN_REACH} (a
+     * {@link Player#TAKEDOWN_AIR_REACH} desde el aire), Eclipse aparece justo detrás de él (o delante, si detrás no
+     * cabe) y lo elimina sin ruido. Solo lo ven los enemigos que miran al muerto o a ella: esos empiezan a darse cuenta.
+     *
+     * @return si ha habido remate.
+     */
+    boolean tryTakedown(Player player) {
+        if (!player.isAlive() || !player.canTakeDown()) {
+            return false;
+        }
+        double reach = player.onGround ? Player.TAKEDOWN_REACH : Player.TAKEDOWN_AIR_REACH;
+        Enemy target = null;
+        Point2D.Double spot = null;
+        double best = Double.MAX_VALUE;
+        for (Enemy enemy : enemies) {
+            if (!enemy.isAlive() || enemy.isAlert() || enemy.isThrown() || !enemy.canBeTakenDown()) {
+                continue;
+            }
+            double dx = enemy.centerX() - player.centerX();
+            double dy = enemy.centerY() - player.centerY();
+            double distance = Math.hypot(dx, dy);
+            // En el suelo, además, a su altura: un enemigo de otra planta no cuenta por estar cerca en línea recta.
+            if (distance > reach || distance >= best || player.onGround && Math.abs(dy) > TAKEDOWN_FLOOR_TOLERANCE
+                    || !lineOfSight(player.centerX(), player.centerY(), enemy.centerX(), enemy.centerY())) {
+                continue;
+            }
+            Point2D.Double where = takedownSpot(enemy);
+            if (where != null) {
+                target = enemy;
+                spot = where;
+                best = distance;
+            }
+        }
+        if (target == null) {
+            return false;
+        }
+        int side = target.centerX() >= spot.x ? 1 : -1;
+        player.startTakedown(spot.x, spot.y, side);
+        target.takeDown(side);
+        effects.blood(target.centerX(), target.centerY() - 6, side, BLOOD_BASE);
+        for (Enemy witness : enemies) {
+            // Quien mira al muerto o a ella ha visto algo; el resto no se entera.
+            if (witness != target && witness.isAlive() && !witness.isAlert() && !witness.isNoticing()
+                    && (witness.sees(this, player) || witness.sees(this, (Entity) target))) {
+                witness.notice();
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Dónde se planta Eclipse para rematarlo: justo detrás de él, o delante si detrás no cabe (sólido) ni tiene suelo.
+     * Pies sobre la misma superficie que él. {@code null} si no cabe en ningún lado.
+     */
+    private Point2D.Double takedownSpot(Enemy enemy) {
+        double gap = enemy.width / 2 + Player.standingWidth() / 2 + TAKEDOWN_GAP;
+        double feet = enemy.y + enemy.height;
+        for (int side : new int[] { -enemy.facing, enemy.facing }) {
+            double cx = enemy.centerX() + side * gap;
+            Rectangle2D.Double body = new Rectangle2D.Double(cx - Player.standingWidth() / 2, feet - Player.standingHeight(),
+                    Player.standingWidth(), Player.standingHeight() - 1);
+            Rectangle2D.Double ground = new Rectangle2D.Double(cx - 4, feet, 8, 3);
+            if (!collidesWithSolid(body) && collidesWithSolid(ground)) {
+                return new Point2D.Double(cx, feet);
+            }
+        }
+        return null;
+    }
+
+    /** Hueco entre ella y el enemigo tras aparecer detrás de él. */
+    private static final double TAKEDOWN_GAP = 6;
+    /** En el suelo, lo que puede haber de diferencia de altura entre los centros para rematar. */
+    private static final double TAKEDOWN_FLOOR_TOLERANCE = 48;
+
+    /**
+     * Esconderse y salir (ver {@link Hideout}). Entrar: en el suelo, delante de un escondite libre, pulsar arriba (el
+     * flanco, como en el ascensor). Salir: arriba otra vez, saltar o atacar (si hay alguien a alcance de remate, se
+     * le remata, ver {@link #tryTakedown}).
+     */
+    private void updateHideout(int index, double dt) {
+        Player player = players.get(index);
+        PlayerInput input = inputs.get(index);
+        hideLock[index] -= dt;
+        boolean up = input != null && input.moveY() < -Hideout.UP_THRESHOLD;
+        boolean upPressed = up && !upHeld[index];
+        upHeld[index] = up;
+        if (input == null || hideouts.isEmpty()) {
+            return;
+        }
+        if (player.isHidden()) {
+            boolean leave = upPressed && hideLock[index] <= 0 || input.wasPressed(Action.JUMP) || input.wasPressed(Action.ATTACK);
+            if (leave) {
+                Hideout hideout = hideoutOf(player);
+                if (hideout != null) {
+                    hideout.leave();
+                }
+                player.setHidden(false);
+                hideLock[index] = Hideout.SWITCH_LOCK;
+            }
+            return;
+        }
+        if (!upPressed || hideLock[index] > 0 || !player.canHide()) {
+            return;
+        }
+        for (Hideout hideout : hideouts) {
+            if (hideout.isFree() && hideout.isInFront(player)) {
+                rules.playerHid(this, player, hideout); // Antes de entrar: así se sabe quién la ve esconderse.
+                hideout.enter(player);
+                player.setHidden(true);
+                hideLock[index] = Hideout.SWITCH_LOCK;
+                return;
+            }
+        }
+    }
+
+    /** El escondite en el que está ese jugador, o {@code null}. */
+    private Hideout hideoutOf(Player player) {
+        for (Hideout hideout : hideouts) {
+            if (hideout.occupant() == player) {
+                return hideout;
+            }
+        }
+        return null;
+    }
+
+    /** Los avisos de «Esconderse» y «Salir» sobre los escondites. */
+    private void renderHideoutPrompts(Graphics2D g, DeviceType device) {
+        for (Player player : players) {
+            if (!player.isAlive() || isCutscene()) {
+                continue;
+            }
+            for (Hideout hideout : hideouts) {
+                boolean mine = hideout.occupant() == player;
+                if (mine || hideout.isFree() && !player.isHidden() && hideout.isInFront(player)) {
+                    int x = (int) hideout.x() - camera.viewX() - 54;
+                    int y = (int) hideout.feetY() - camera.viewY() - 120;
+                    Glyphs.drawPrompt(g, Action.MOVE_UP, mine ? "Salir" : "Esconderse", device, x, y, 26);
+                }
+            }
+        }
+    }
+
+    /** Los pasos, carreras y caídas de cada jugador vivo suenan (ver {@link Player#noiseRadius}). */
+    private void makeFootstepNoise() {
+        for (Player player : players) {
+            double radius = player.isAlive() ? player.noiseRadius() : 0;
+            if (radius > 0) {
+                noise(player.centerX(), player.y + player.height, radius, NoiseKind.STEP);
+            }
+        }
+    }
+
+    /** Un ruido a ras de suelo se «emite» un poco por encima, para que el propio suelo no lo tape. */
+    private static final double NOISE_LIFT = 20;
+
+    /** ¿Está donde nadie la ve (escondida, o recién reaparecida en un punto de control)? */
+    boolean isConcealed(Player player) {
+        return player.isHidden() || rules.isConcealed(player);
+    }
+
+    /**
+     * Hace un ruido en ({@code x}, {@code y}) que llega a {@code radius} px; con un sólido en medio, la mitad. Lo oyen
+     * los enemigos que no están en combate (ver {@link Enemy#hear}). ({@code x}, {@code y}) es el sitio del sonido:
+     * para pasos, los pies; los que van a mirar buscan la cara del nivel que hay justo debajo.
+     */
+    public void noise(double x, double y, double radius, NoiseKind kind) {
+        for (Enemy enemy : enemies) {
+            if (!enemy.isAlive() || enemy.isAlert()) {
+                continue;
+            }
+            double distance = Math.hypot(enemy.centerX() - x, enemy.centerY() - y);
+            double reach = lineOfSight(x, y - NOISE_LIFT, enemy.centerX(), enemy.centerY()) ? radius : radius / 2;
+            if (distance <= reach) {
+                enemy.hear(x, y, kind);
+            }
+        }
+    }
+
     /** ¿Se ve de un punto a otro sin que lo tape ningún sólido? */
     boolean lineOfSight(double x1, double y1, double x2, double y2) {
         for (Rectangle2D.Double solid : solids) {
@@ -619,6 +857,10 @@ public final class World {
     double rayLength(double x, double y, double dx, double dy, double max) {
         double best = max;
         for (Rectangle2D.Double s : solids) {
+            // Lo que queda más lejos que el rayo no puede cortarlo: con los pisos hay muchos sólidos y muchos rayos.
+            if (s.x > x + best || s.x + s.width < x - best || s.y > y + best || s.y + s.height < y - best) {
+                continue;
+            }
             // Método de las franjas: entrada y salida del rayo en cada eje.
             double tMin = 0;
             double tMax = best;
@@ -772,12 +1014,12 @@ public final class World {
 
     /**
      * El jugador vivo más cercano a {@code from}, o {@code null} si todos
-     * caen: los enemigos van a por el que más tienen delante.
+     * caen (o están escondidos): los enemigos van a por el que más tienen delante.
      */
     Player nearestLivingPlayer(Entity from) {
         Player nearest = null;
         for (Player player : players) {
-            if (player.isAlive() && (nearest == null || from.distanceTo(player) < from.distanceTo(nearest))) {
+            if (player.isAlive() && !player.isHidden() && (nearest == null || from.distanceTo(player) < from.distanceTo(nearest))) {
                 nearest = player;
             }
         }
@@ -822,6 +1064,47 @@ public final class World {
         }
     }
 
+    /**
+     * Una explosión en ({@code x}, {@code y}): mata a todo enemigo que alcance a {@code radius} px (también en combate
+     * y con estamina; menos a {@code source}), sin atravesar paredes, y no toca a ningún jugador. Hace ruido de
+     * distracción a 700 px: los que no pelean van a mirar, pero no entran en combate por oírla.
+     */
+    void explode(Enemy source, double x, double y, double radius) {
+        blasts.add(new Blast(x, y, radius, clock));
+        effects.explosion(x, y);
+        sounds.play(Sound.EXPLOSION);
+        screenShake.shake(SHAKE_EXPLOSION, SHAKE_EXPLOSION_TIME);
+        for (Enemy enemy : enemies) {
+            if (enemy == source || !enemy.isAlive() || !reachedByBlast(enemy, x, y, radius)) {
+                continue;
+            }
+            enemy.blast(enemy.centerX() >= x ? 1 : -1);
+        }
+        noise(x, y, EXPLOSION_NOISE, NoiseKind.DISTRACTION);
+    }
+
+    /** Hasta dónde se oye una explosión. */
+    private static final double EXPLOSION_NOISE = 700;
+
+    /**
+     * ¿Llega la explosión a ese cuerpo? A menos de {@code radius} del punto más cercano de su caja y sin un sólido
+     * entre la explosión y su cabeza, su centro o sus pies.
+     */
+    private boolean reachedByBlast(Enemy enemy, double x, double y, double radius) {
+        Rectangle2D.Double body = enemy.bounds();
+        double nearX = Math.clamp(x, body.x, body.getMaxX());
+        double nearY = Math.clamp(y, body.y, body.getMaxY());
+        if (Math.hypot(nearX - x, nearY - y) > radius) {
+            return false;
+        }
+        for (double ty : new double[] { body.y + 6, body.getCenterY(), body.getMaxY() - 6 }) {
+            if (lineOfSight(x, y, enemy.centerX(), ty)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Entra en juego una bala recién disparada. */
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
@@ -837,7 +1120,7 @@ public final class World {
                 continue;
             }
             for (Player player : players) {
-                if (!hitbox.intersects(player.bounds())) {
+                if (player.isHidden() || !hitbox.intersects(player.bounds())) {
                     continue;
                 }
                 Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled(),
@@ -923,7 +1206,7 @@ public final class World {
                 for (Enemy enemy : enemies) {
                     if (enemy.isAlive() && bullet.bounds().intersects(enemy.bounds())) {
                         bullet.destroy();
-                        enemy.takeHit(Bullet.REFLECTED_DAMAGE, 0, (int) Math.signum(enemy.centerX() - bullet.getX()));
+                        enemy.takeBullet(bullet.speedX(), bullet.speedY());
                         parry(enemy);
                         break;
                     }
@@ -931,7 +1214,7 @@ public final class World {
             } else {
                 // Una bala solo puede alcanzar a un jugador: al primero que la toca.
                 for (Player player : players) {
-                    if (!player.isAlive() || !bullet.bounds().intersects(player.bounds())) {
+                    if (!player.isAlive() || player.isHidden() || !bullet.bounds().intersects(player.bounds())) {
                         continue;
                     }
                     switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
@@ -963,6 +1246,10 @@ public final class World {
                     break;
                 }
                 if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
+                    Point2D.Double strike = player.strikeDirection();
+                    if (enemy.strikeAway(strike.x, strike.y)) {
+                        continue; // Cae de un golpe hacia donde iba (el dron): sin vida ni estamina.
+                    }
                     boolean wasBroken = enemy.isBroken();
                     int direction = awayFrom(player, enemy);
                     if (player.isFinisher()) {
@@ -1018,6 +1305,10 @@ public final class World {
             }
             for (Enemy enemy : enemies) {
                 if (enemy.isAlive() && player.bounds().intersects(enemy.bounds()) && player.registerHit(enemy)) {
+                    Point2D.Double strike = player.strikeDirection();
+                    if (enemy.strikeAway(strike.x, strike.y)) {
+                        continue;
+                    }
                     boolean wasBroken = enemy.isBroken();
                     enemy.takeHit(player.pierceDamage(), player.pierceStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
                     announceBreak(enemy, wasBroken);
@@ -1142,11 +1433,11 @@ public final class World {
     private void pushPlayerOutOfEnemies() {
         for (Player player : players) {
             if (player.isDashing() || player.isPiercing() || player.isSliding() || player.isHooking()
-                    || !player.isAlive()) {
+                    || !player.isAlive() || player.isHidden()) {
                 continue;
             }
             for (Enemy enemy : enemies) {
-                if (enemy.isThrown() || enemy.isKnockedDown() || !player.bounds().intersects(enemy.bounds())) {
+                if (!enemy.blocksPlayer() || !player.bounds().intersects(enemy.bounds())) {
                     continue;
                 }
                 double oldX = player.x;
@@ -1302,6 +1593,7 @@ public final class World {
         for (int i = 0; i < players.size(); i++) {
             renderPlayerHud(g, players.get(i), device, i * rowHeight);
         }
+        renderHideoutPrompts(g, device);
 
         // Abajo, en la franja del suelo: botones y, encima, las combinaciones.
         int size = 24;

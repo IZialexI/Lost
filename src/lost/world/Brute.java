@@ -289,6 +289,12 @@ final class Brute extends Enemy {
         return MOBILITY;
     }
 
+    /** El pesado tarda 1,0 s en entrar en combate desde que se da cuenta. */
+    @Override
+    protected double noticeTime() {
+        return 1.0;
+    }
+
     @Override
     protected double climbTime() {
         return CLIMB_TIME;

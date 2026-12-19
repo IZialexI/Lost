@@ -12,6 +12,7 @@ licencia comprobada en la página de cada una el 16/12/2026. Aquí van ya recort
 | `disparo1-3` | Disparo real tal cual (ver «Disparo»); una sola toma, así que los tres son iguales y varía solo el tono del mezclador |
 | `aire1-3` | El pico de un silbido de espada (*20 Sword Sound Effects*), acelerado y sin graves, con un brillo de hoja sintetizado |
 | `onda`, `carga`, `cura`, `gancho`, `ascensor`, `alerta` | Sintetizados para el juego (18/12/2026), sin grabaciones de nadie |
+| `explosion` | Sintetizado (19/12/2026, `.sim/sonido/dron.py`): chasquido, bola de fuego y bombo grave; sin grabaciones de nadie |
 | `lento`, `normal` | Sintetizados: un tono y aire que caen (el tiempo se frena) o suben (vuelve) |
 
 Páginas en `https://opengameart.org/content/`: `20-sword-sound-effects-attacks-and-clashes`,

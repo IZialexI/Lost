@@ -37,6 +37,8 @@ final class TrainingRules implements GameRules {
     private static final double CLOSE_DELAY = 0.8;
     /** Segundos que un abatido espera antes de volver, con toda la vida. */
     private static final double REVIVE_DELAY = 2;
+    /** El dron sale de la cabina a esta altura sobre el suelo y sube solo hasta la suya de vuelo. */
+    private static final double DRONE_SPAWN_HEIGHT = 60;
     /** Separación entre los sitios de salida del jugador 1 y del 2. */
     private static final double SECOND_PLAYER_OFFSET = 100;
 
@@ -124,6 +126,7 @@ final class TrainingRules implements GameRules {
             case LIGHT_GUARD -> new Gunner(elevator.area().getCenterX(), floorY, world.sounds());
             case HEAVY_GUARD -> new Brute(elevator.area().getCenterX(), floorY, world.sounds());
             case NINJA -> new Swordsman(elevator.area().getCenterX(), floorY, world.sounds());
+            case DRONE -> new Drone(elevator.area().getCenterX(), floorY - DRONE_SPAWN_HEIGHT, world.sounds());
         };
         enemy.x -= enemy.width / 2; // En los ficheros la x es el centro de los pies; aquí también.
         enemy.facing = -1;
