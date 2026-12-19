@@ -12,7 +12,9 @@ import lost.input.PlayerInput;
 
 /**
  * Selector de pantallas de Historia: una opción por pantalla y «Volver» al
- * final. En esta demo todas están abiertas desde el principio.
+ * final. Solo se puede confirmar una pantalla ya terminada alguna vez: las
+ * que falten se ven en gris y no se pueden elegir. La selección empieza en la
+ * primera abierta o, si no hay ninguna, en «Volver».
  * <p>
  * {@link #update} no devuelve un enum sino un índice, porque las opciones
  * llegan construidas desde fuera: el índice es la pantalla elegida.
@@ -24,20 +26,36 @@ public final class LevelSelectScreen {
     /** Nada confirmado en este paso. */
     private static final int NONE = -1;
 
+    /** Sin terminar: el nombre basta, el sufijo lo pone {@link MenuList} al pintar y al confirmar. */
+    private static final String UNFINISHED_SUFFIX = "  (sin terminar)";
+
     private final int width;
     private final int height;
     /** «Volver» es la última opción: confirmar esa cuenta como volver. */
     private final int options;
     private final MenuList list;
 
-    public LevelSelectScreen(int width, int height, SoundPlayer sounds, List<String> names) {
+    public LevelSelectScreen(int width, int height, SoundPlayer sounds, List<String> names, List<Boolean> unlocked) {
         this.width = width;
         this.height = height;
         String[] labels = new String[names.size() + 1];
         names.toArray(labels);
         labels[labels.length - 1] = "Volver";
         this.options = labels.length;
-        this.list = new MenuList(sounds, labels); // Todas habilitadas: es una demo.
+        boolean[] enabled = new boolean[options];
+        for (int i = 0; i < names.size(); i++) {
+            enabled[i] = unlocked.get(i);
+        }
+        enabled[options - 1] = true; // «Volver» siempre se puede.
+        this.list = new MenuList(sounds, labels, enabled, UNFINISHED_SUFFIX);
+        int first = -1;
+        for (int i = 0; i < names.size(); i++) {
+            if (enabled[i]) {
+                first = i;
+                break;
+            }
+        }
+        list.select(first >= 0 ? first : options - 1); // Sin ninguna abierta, lo de siempre: volver.
     }
 
     /**

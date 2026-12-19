@@ -293,8 +293,13 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
     (`core/ProgressStore`) al empezar una pantalla y al alcanzar cada punto de control. Es **uno**: el
     selector también lo cambia. Se borra con «Nueva partida» y al acabar la demo.
   - **Continuar** vuelve a ese punto de control con la vida llena y las barras vacías; sin partida sale en gris.
-  - **Selector** (`ui/LevelSelectScreen`): la cadena de pantallas, siguiendo `siguiente` desde la primera. Todas
-    abiertas desde el principio, porque es una demo.
+  - **Selector** (`ui/LevelSelectScreen`): la cadena de pantallas, siguiendo `siguiente` desde la primera.
+    Solo se puede confirmar una pantalla **ya terminada** alguna vez: las que falten se ven en gris
+    con «  (sin terminar)» y confirmarlas no hace nada; «Volver» siempre está activo. La selección
+    empieza en la primera abierta o, si no hay ninguna, en «Volver». Las terminadas se guardan en un
+    fichero aparte, `~/.local/share/lost/terminadas` (`core/CompletedStore`, una clave por pantalla):
+    las anota `Game.finishStoryLevel()` al terminar cualquier pantalla —también la última— y **no** las
+    borran «Nueva partida» ni el fin de la demo.
 - **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
   Controles · Pantalla completa (sí/no) · **Sangre (sí/no)** · Sonido · Volver. Esc también vuelve. «Volver»
   regresa a donde se abrieron.
@@ -1055,3 +1060,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 18/12/2026 — El juego pasa a llamarse **Lost** (antes, JUEGO), como la historia de la que viene el personaje: paquete `lost`, repositorio, título de la ventana y del menú, datos en `~/.local/share/lost/` y variable `LOST_PANTALLA`.
 - 18/12/2026 — Coop: el aviso al caer pasa de «Jugador n abatido» a «Eclipse ha caído»; el jugador 2 sale como «Jugador 2 ha caído» hasta que tenga personaje.
 - 18/12/2026 — Menú de Modo Historia (Continuar, Nueva partida, Selector de niveles) con progreso guardado; modo Entrenamiento con ascensor y menú de enemigos; música en bucle por pantalla (ADPCM con decodificador propio), seis sonidos nuevos y Opciones → Sonido.
+- 19/12/2026 — Tanda ajustes: (1) corriendo por el suelo, agacharse hace un deslizamiento hacia donde se corría conservando la velocidad que llevaba (mínimo 650 px/s; umbral `RUN_SLIDE_MIN_SPEED` 400 px/s: andando, 250, se agacha como siempre); (2) la franja del gancho pasa de 60 a 120 px (`HALF_BAND` 60); (3) el selector de niveles solo confirma las pantallas ya terminadas —las no terminadas, en gris con «(sin terminar)»—, guardadas aparte en `~/.local/share/lost/terminadas` (`core/CompletedStore`), que «Nueva partida» y el fin de la demo no borran.

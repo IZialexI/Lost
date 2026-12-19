@@ -87,6 +87,8 @@ public final class Game implements Runnable {
     private final BindingsStore bindings = BindingsStore.defaults();
     private final OptionsStore optionsStore = OptionsStore.defaults();
     private final ProgressStore progressStore = ProgressStore.defaults();
+    /** Qué pantallas se han terminado: aparte de la partida, para que el selector las recuerde. */
+    private final CompletedStore completedStore = CompletedStore.defaults();
     private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT, mixer);
     private final Window window;
 
@@ -292,7 +294,13 @@ public final class Game implements Runnable {
                 startStory(FIRST_STORY_LEVEL, 0, null);
             }
             case LEVEL_SELECT -> {
-                levelSelect = new LevelSelectScreen(WIDTH, HEIGHT, mixer, storyLevelLabels);
+                // Solo se puede elegir una pantalla que ya se ha terminado alguna vez.
+                Set<String> completed = completedStore.load();
+                List<Boolean> unlocked = new ArrayList<>();
+                for (String file : storyLevelFiles) {
+                    unlocked.add(completed.contains(file));
+                }
+                levelSelect = new LevelSelectScreen(WIDTH, HEIGHT, mixer, storyLevelLabels, unlocked);
                 state = State.LEVEL_SELECT;
             }
             case BACK -> state = State.MENU;
@@ -398,6 +406,7 @@ public final class Game implements Runnable {
      * su fichero no existe todavía, el fin de la demo.
      */
     private void finishStoryLevel() {
+        completedStore.add(storyLevel); // Terminada, sea cual sea: vale para cualquier pantalla, también la última.
         String next = world.nextLevel();
         if (next != null && LevelParser.exists(next)) {
             transitionTo = next;
