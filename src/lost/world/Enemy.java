@@ -1392,7 +1392,7 @@ abstract class Enemy extends Entity {
             return;
         }
         String mark = searching ? "?" : "!";
-        g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, (float) (30 * grow)));
+        g.setFont(lost.ui.Fonts.text((float) (38 * grow))); // Sin negrita: en una fuente de píxeles se emborrona.
         int w = g.getFontMetrics().stringWidth(mark);
         int baseline = (int) y - 12;
         g.setColor(Color.BLACK);

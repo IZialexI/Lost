@@ -495,6 +495,9 @@ public final class World {
         scene.translate(-viewX, -viewY);
         scenery.renderSolids(scene, solids, materials, this, camera);
         scenery.renderDecor(scene, camera);
+        for (Hideout hideout : hideouts) {
+            hideout.render(scene); // Son decorado del sitio: sin ellos faltarían muebles en las salas.
+        }
         lighting.renderFixtures(scene, camera.view());
         scene.dispose();
 

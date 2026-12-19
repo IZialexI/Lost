@@ -35,12 +35,12 @@ public final class TrainingScreen {
     private static final int MAX_COUNT = 6;
     /** Al empezar: un pesado y un ligero; los ninjas, a petición. */
     private static final int[] DEFAULT_COUNTS = { 1, 1, 0, 0 };
-    private static final int ROW_SPACING = 56;
-    private static final int FIRST_ROW_Y = 330;
+    private static final int ROW_SPACING = 54;
+    private static final int FIRST_ROW_Y = 300;
     /** Velo oscuro para que la partida congelada se vea pero no distraiga. */
     private static final Color VEIL = new Color(0, 0, 0, 170);
     /** Franja opaca de abajo: tapa los controles del HUD para que no se pisen con la ayuda del menú. */
-    private static final int FOOTER_HEIGHT = 80;
+    private static final int FOOTER_HEIGHT = 120;
 
     private final int width;
     private final int height;

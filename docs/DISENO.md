@@ -306,7 +306,7 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
   pantalla jugada**, con la vista recorriéndola despacio (**45 px/s**) de un
   extremo al otro y vuelta, como el menú inicial de *Minecraft*. El mundo se
   crea una vez con sonido mudo y `World.renderBackdrop` pinta solo escenario
-  (parallax, sólidos, decorado, lámparas, lluvia y luz): ni jugadores, ni
+  (parallax, sólidos, decorado, escondites, lámparas, lluvia y luz): ni jugadores, ni
   enemigos, ni conos, ni HUD, y sin actualizar nada de la partida. El camino
   pasa por la salida del jugador y los reaparecimientos de los tramos
   (`Level.sections()`), interpolando la altura; la vista no pasa de los bordes
@@ -704,7 +704,7 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 #### Ruido (`World.noise`, `NoiseKind`, 19/12/2026)
 - Contrato (lo usa la explosión del dron): `World.noise(x, y, radio, NoiseKind)`. `STEP`: pasos de Eclipse; `DISTRACTION`: algo que se va a
   mirar (una explosión). Con **un sólido en medio** el radio cuenta **la mitad**. Los que pelean no hacen caso.
-- Radios de Eclipse (`Player.noiseRadius`, cada paso en `World.makeFootstepNoise`): **andar 140**, **correr 320**, **deslizarse 140**,
+- Radios de Eclipse (`Player.noiseRadius`, cada paso en `World.makeFootstepNoise`): **andar 140**, **correr 320**, **deslizarse 140** (también el deslizamiento al agacharse corriendo),
   **caer al suelo de 160 a 300** según la velocidad de caída (por debajo de 350 px/s no suena; a 1100 suena 300). **Agachada no se la
   oye nunca**, tampoco al aterrizar agachada con menos de 700 px/s (~110 px de caída); desde más alto, sí. El dash y estar quieta no
   suenan; escondida, tampoco. *Propuesta*: el dash silencioso y los umbrales de caída.
@@ -713,7 +713,7 @@ de siempre, cámara fija y el techo invisible marcado `noagarre`.
 - `DISTRACTION`: va **andando al sitio por su ruta del `NavGraph`** (120 px/s), mira alrededor **3 s** (se gira cada segundo) y
   **vuelve a donde estaba** para retomar su ronda. Tope de 10 s por trayecto: si no puede llegar (sitio inalcanzable), mira desde
   donde llegó y vuelve; nadie se queda atascado.
-- Encima de la cabeza: el «!» rojo al darse cuenta y un **«?» ámbar** mientras va a mirar o busca (`Awareness.SEARCHING`).
+- Encima de la cabeza: el «!» rojo al darse cuenta y un **«?» ámbar** mientras va a mirar o busca (`Awareness.SEARCHING`). Los dos se pintan con `Fonts.text` (hasta 38 px, sin negrita).
 
 #### Remate silencioso (`World.tryTakedown`, `Player.State.TAKEDOWN`, 19/12/2026)
 - Con el botón de atacar y un enemigo que **no está en combate** (de ronda, dándose cuenta o buscando) a **90 px** (entre centros, a
@@ -1246,3 +1246,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Tanda ajustes: (1) corriendo por el suelo, agacharse hace un deslizamiento hacia donde se corría conservando la velocidad que llevaba (mínimo 650 px/s; umbral `RUN_SLIDE_MIN_SPEED` 400 px/s: andando, 250, se agacha como siempre); (2) la franja del gancho pasa de 60 a 120 px (`HALF_BAND` 60); (3) el selector de niveles solo confirma las pantallas ya terminadas —las no terminadas, en gris con «(sin terminar)»—, guardadas aparte en `~/.local/share/lost/terminadas` (`core/CompletedStore`), que «Nueva partida» y el fin de la demo no borran.
 - 19/12/2026 — Menús tematizados: tipografías del juego (`ui/Fonts`: Press Start 2P en títulos, Jersey 10 en el resto, con reserva si faltan), fondo en movimiento con la última pantalla jugada (`ui/MenuBackdrop` + `World.renderBackdrop` + `core/LastLevelStore` en `~/.local/share/lost/ultima`, 45 px/s, sin saltos entre menús) y estilo cyberpunk en todas las pantallas (colores centralizados, títulos cian con sombra magenta y fallo de señal en «LOST», banda inclinada que se desliza en 0,08 s, paneles translúcidos). Capturas de todos los menús en `.sim/lost/ui/CapturasMenus`. *Propuestas*: todos los números del fondo y del estilo.
 - 19/12/2026 — Arreglos de menús y HUD (revisión de Atlas): en Controles la banda se pinta **encima** del panel (antes quedaba apagada) y los textos de fila empiezan en x=110, tras el marcador, sin tocarse; la ayuda del HUD cuenta ya los tres modos de deslizamiento (agachado + Dash, agacharse corriendo o al caer) y el HUD se lee mejor: ronda y ayuda a **18 px** (la ayuda, partida en **2 líneas** de ≤ 1232 px, sin pisar la fila de glifos) y contador de recarga a **14 px**; en la prueba de entrada el título lleva el estilo cian con sombra magenta, los nombres de tecla («Tabulador», «Escape», «Options») se leen a **16 px** ensanchando la tecla (`Glyphs.draw` con tamaño mínimo de texto) y el panel crece a **566 px** de alto para que el stick quede dentro; «HAS CAÍDO» dibuja la I mayúscula normal con la tilde pintada encima (la Press Start 2P la sacaba minúscula). *Propuestas*: todos los números (110, 18, 14, 16, 566) son a ojo.
+- 19/12/2026 — Integración (rama dic19/integracion): juntadas las tandas de sigilo, dron y salas con las de ajustes y menús. Ajustes del cruce: el fondo de los menús pinta los escondites; «?» y «!» usan la fuente del juego; en el menú de Entrenamiento, con la fila del dron, las filas suben (desde y 300, cada 54 px) y la franja de abajo crece a 120 px para que no se pisen con la ayuda del HUD. Comprobado en la Sim: ruido del deslizamiento al correr, fondo sin drones ni conos, el gancho ancho no empotra a Eclipse en las salas con pisos ni agarra un dron que cae. *Propuestas*: 300, 54 y 120.
