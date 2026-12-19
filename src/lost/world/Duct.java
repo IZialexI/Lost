@@ -27,6 +27,8 @@ final class Duct {
     private static final double FADE_TIME = 0.2;
     /** La luz que dejan pasar las rejillas hacia abajo. */
     private static final double SHAFT_LENGTH = 90;
+    /** Los tirantes de los que cuelga cuando no va pegado a lo de arriba. */
+    private static final Color ROD = new Color(70, 80, 112);
     private static final Color SHAFT = new Color(150, 220, 255, 46);
     private static final Color SHAFT_END = new Color(150, 220, 255, 0);
 
@@ -73,6 +75,8 @@ final class Duct {
     private final List<Rectangle2D.Double> plates = new ArrayList<>();
     private final List<Grate> grates = new ArrayList<>();
     private final List<Mouth> mouths = new ArrayList<>();
+    /** La y de lo que tiene encima, para los tirantes; si va pegado, la suya. */
+    private double ceiling;
     /** Cuánto se ve la cara de delante: 1 opaca. */
     private double alpha = 1;
 
@@ -98,6 +102,17 @@ final class Duct {
             plates.add(new Rectangle2D.Double(b.getMaxX() - t, b.y + t, t, b.height - 2 * t));
         } else {
             mouths.add(new Mouth(b.getMaxX(), -1, floorY()));
+        }
+    }
+
+    /** Busca de qué cuelga: lo más bajo que tenga encima, a todo su ancho. */
+    void hangFrom(List<Rectangle2D.Double> solids) {
+        Rectangle2D.Double b = data.box();
+        ceiling = 0;
+        for (Rectangle2D.Double solid : solids) {
+            if (solid.getMaxY() <= b.y && solid.x < b.getMaxX() && solid.getMaxX() > b.x) {
+                ceiling = Math.max(ceiling, solid.getMaxY());
+            }
         }
     }
 
@@ -158,6 +173,10 @@ final class Duct {
     /** El fondo del tubo y la luz que cae por las rejillas: detrás de los personajes. */
     void renderBack(Graphics2D g) {
         Rectangle2D.Double b = data.box();
+        g.setColor(ROD);
+        for (double at : new double[] { b.x + 16, b.getCenterX(), b.getMaxX() - 20 }) {
+            g.fillRect((int) at, (int) ceiling, 4, (int) (b.y - ceiling));
+        }
         tile(g, Scenery.image("conducto_dentro"), (int) b.x, (int) b.y, (int) b.width, (int) b.height);
         for (Grate grate : grates) {
             double top = b.getMaxY();

@@ -324,6 +324,7 @@ public final class World {
         }
         for (Level.Duct data : level.ducts()) {
             Duct duct = new Duct(data);
+            duct.hangFrom(solids);
             ducts.add(duct);
             for (Rectangle2D.Double solid : duct.solids()) {
                 solids.add(solid);

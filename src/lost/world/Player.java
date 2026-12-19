@@ -1024,6 +1024,7 @@ final class Player extends Entity {
     private static final double MOUTH_BELOW = 36;
     private static final double MOUTH_LEVEL = 12;
     private static final double MOUTH_CORNER = 24;
+    private static final double MOUTH_CORNER_MARGIN = 8;
 
     /**
      * Junto a una boca, entra agachada: empujando hacia ella desde algo a su altura o, en el aire, empujando o con
@@ -1043,7 +1044,7 @@ final class Player extends Entity {
                 boolean away = moveX * in < -AIM_THRESHOLD || vx * in < -STILL_SPEED;
                 // Saltando pegada a la boca se metería por debajo y daría con la cabeza: se la deja fuera.
                 double head = y - candidate.box().getMaxY();
-                if (!onGround && vy < 0 && (push || crouchHeld) && gap < 0 && gap >= -MOUTH_CORNER && head >= 0
+                if (!onGround && vy < 0 && (push || crouchHeld) && gap < MOUTH_CORNER_MARGIN && gap >= -MOUTH_CORNER && head >= 0
                         && head <= MOUTH_CORNER) {
                     x += in * (gap - 2); // Dos píxeles fuera: lo que se avanza en un paso desde parada.
                     gap = 2;

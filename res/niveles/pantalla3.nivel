@@ -172,6 +172,9 @@ salida 10300 600 200 160
 
 # --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
 # Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
+# Conducto (19/12/2026): bajo la losa de la planta baja de la segunda sala ejecutiva, sobre la ronda del ninja.
+conducto 1800 1820 440 72
+rejilla 2020 1880
 escondite armario 520 2000   # planta ejecutiva 1, abajo
 escondite armario 610 1780   # planta ejecutiva 1, arriba
 escondite armario 1520 2000   # planta ejecutiva 2, abajo

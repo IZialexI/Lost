@@ -150,6 +150,10 @@ ascensor 9140 840 120 160
 # --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
 # --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
 # Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
+# Conducto (19/12/2026): bajo la losa de la planta baja del segundo laboratorio, sobre las dos rondas.
+conducto 1820 1400 560 72
+rejilla 2020 1460
+rejilla 2300 1460
 escondite armario 470 1600   # laboratorios 1, abajo
 escondite armario 300 1200   # laboratorios 1, arriba
 escondite armario 1640 1600   # laboratorios 2, abajo

@@ -158,6 +158,14 @@ camara 6840 260 1200 560 7440 520
 # Un ligero en la planta alta y un pesado abajo: nunca miran el mismo piso.
 enemigo ligero 7450 600 1 patrulla 7300 7660
 enemigo pesado 7600 820 -1 patrulla 7500 7720
+# --- Conductos (19/12/2026): conducto <x> <y> <ancho> <alto> y rejilla <x> <suelo del tubo>. Solo cabe Eclipse agachada.
+# El primero se enseña solo: cuelga sobre la ronda del ligero de la planta alta, con su luz encima.
+conducto 7340 418 300 72
+rejilla 7500 478
+# El del almacén cuelga de la pasarela: una rejilla sobre la ronda del ligero y otra sobre la del pesado.
+conducto 11060 630 500 72
+rejilla 11160 690
+rejilla 11460 690
 # Salas de sigilo: de espaldas a la puerta o de ronda; cada uno lejos del otro (el aviso llega a 300 px).
 
 seccion oficinas_2
@@ -382,6 +390,9 @@ ambiente 16040 17840 0.64 0a0614
 luz techo 16440 122 700 8ab8ff 0.4
 luz techo 17340 122 700 8ab8ff 0.4
 luz radial 16240 1100 300 a050ff 0.4 neon
+# Las bocas del primer conducto, bien a la vista.
+luz techo 7330 262 260 90f0ff 0.9
+luz techo 7650 262 260 90f0ff 0.9
 # Salas con pisos: una o dos lámparas bajo cada losa.
 luz techo 7300 262 340 fff0d0 0.9
 luz techo 7700 262 340 fff0d0 0.9
