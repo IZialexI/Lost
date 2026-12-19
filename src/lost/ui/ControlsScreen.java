@@ -36,8 +36,8 @@ public final class ControlsScreen {
     public enum Result { BACK, NONE }
 
     private static final String RESET_LABEL = "Restablecer predeterminados";
-    private static final int FIRST_ROW_Y = 148;
-    private static final int ROW_HEIGHT = 42;
+    private static final int FIRST_ROW_Y = 128;
+    private static final int ROW_HEIGHT = 36;
     private static final int GLYPH_SIZE = 26;
     /** La fila que espera pulsación se avisa en dorado, como la barra de la prueba de entrada. */
     private static final Color PENDING = new Color(240, 200, 60);
@@ -128,8 +128,8 @@ public final class ControlsScreen {
         band.layoutAndDraw(g, width, FIRST_ROW_Y + 26);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            MenuPainter.panel(g, 24, 104, width - 48, (rows.size() + 1) * ROW_HEIGHT + 44);
-            MenuPainter.title(copy, width, "Controles", 44f, 90);
+            MenuPainter.panel(g, 24, 96, width - 48, (rows.size() + 1) * ROW_HEIGHT + 40);
+            MenuPainter.title(copy, width, "Controles", 44f, 80);
 
             // El glifo del mando sale con el aspecto del último mando usado;
             // con teclado, Xbox por defecto (el resto de pantallas solo pinta
@@ -137,9 +137,9 @@ public final class ControlsScreen {
             DeviceType pad = device == DeviceType.PLAYSTATION ? DeviceType.PLAYSTATION : DeviceType.XBOX;
             copy.setFont(Fonts.text(22f));
             copy.setColor(MenuPainter.DIM);
-            copy.drawString("Acción", 60, 132);
-            copy.drawString("Teclado y ratón", 460, 132);
-            copy.drawString("Mando", 760, 132);
+            copy.drawString("Acción", 60, 118);
+            copy.drawString("Teclado y ratón", 460, 118);
+            copy.drawString("Mando", 760, 118);
 
             for (int i = 0; i <= rows.size(); i++) {
                 renderRow(copy, i, pad);

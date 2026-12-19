@@ -33,11 +33,6 @@ public final class Fonts {
         return TEXT.deriveFont(size);
     }
 
-    /** ¿Estas dos fuentes cubren todo el texto? Si no, {@link java.awt.Font#canDisplayUpTo} dice dónde falta un glifo. */
-    public static boolean covers(Font font, String text) {
-        return font.canDisplayUpTo(text) == -1;
-    }
-
     private static Font load(String path) {
         try (InputStream in = Fonts.class.getResourceAsStream("/" + path)) {
             if (in == null) {

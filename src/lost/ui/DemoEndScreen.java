@@ -43,6 +43,7 @@ public final class DemoEndScreen {
         try {
             MenuPainter.title(copy, width, "FIN DE LA DEMO", 56f, 250);
 
+            MenuPainter.panel(copy, width / 2 - 260, 300, 520, 64);
             copy.setFont(Fonts.text(36f));
             copy.setColor(MenuPainter.IDLE);
             MenuPainter.centered(copy, width, "Gracias por jugar.", 340);

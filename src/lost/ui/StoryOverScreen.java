@@ -50,6 +50,7 @@ public final class StoryOverScreen {
         try {
             MenuPainter.title(copy, width, "HAS CAÍDO", 56f, 170);
 
+            MenuPainter.panel(copy, width / 2 - 390, 232, 780, 60);
             copy.setFont(Fonts.text(40f));
             copy.setColor(MenuPainter.IDLE);
             MenuPainter.centered(copy, width, "Último punto de control: " + checkpointName, 270);

@@ -52,6 +52,8 @@ public final class GameOverScreen {
         try {
             MenuPainter.title(copy, width, "FIN DE LA PARTIDA", 48f, 170);
 
+            MenuPainter.panel(copy, width / 2 - 340, 216, 680, 124);
+            copy.setColor(MenuPainter.TEXT);
             copy.setFont(Fonts.text(40f));
             MenuPainter.centered(copy, width, "Rondas sobrevividas: " + roundsSurvived, 260);
             MenuPainter.centered(copy, width, "Récord: " + record, 310);
