@@ -648,6 +648,8 @@ pies**.
 | `sala <x> <y> <ancho> <alto>` | Habitación del tramo; los enemigos que siguen son de ella |
 | `enemigo ligero\|pesado\|ninja\|dron <x> <pies> [mira] [patrulla <x1> <x2> \| quieto]` | Enemigo del tramo (y de la última sala); `mira` 1 o -1 (por defecto -1); `patrulla`: sin activar hace la ronda entre esas dos x; sin `patrulla` recibe una **ronda automática** (ver «Sigilo → Rondas»); `quieto`: se queda parado y mirando adonde mira. En el `dron`, la segunda cifra no son los pies sino **la altura de su centro** (≈ 215 px sobre el suelo); ver «Dron» |
 | `escondite contenedor\|armario\|taquilla <x> <pies>` | Escondite sin colisión donde Eclipse puede meterse (`res/escenarios/escondite_<tipo>.png` y `escondite_<tipo>_dentro.png`); `x` = centro, `pies` = suelo. Ver «Sigilo → Escondites» |
+| `conducto <x> <y> <ancho> <alto> [cerrado_izq] [cerrado_der]` | Conducto de ventilación (caja exterior; alto 70-74, chapa de 12 px arriba y abajo, que crea la propia orden). Bocas abiertas en los extremos salvo que se cierren. Ver «Conductos» |
+| `rejilla <x> <y>` | Rejilla de 64 px en el suelo de un conducto ya escrito: `x` = centro, `y` = suelo del tubo (`y + alto - 12` del conducto), a 40 px o más de sus extremos |
 | `oleada <n>` | Los enemigos que siguen son de la oleada n de su tramo (por defecto, la 1). De la 2 en adelante no están al empezar: llegan, ya en combate y con el aviso «REFUERZOS», al caer la anterior |
 | `salida <x> <y> <ancho> <alto>` | Salida al aire libre: se abre al limpiar su tramo (todas sus oleadas) y, al entrar, lanza la cinemática final |
 | `lluvia <desde x> <hasta x>` | Tramo a la intemperie: llueve |
@@ -799,8 +801,8 @@ y dentro tienen **2 o 3 pisos** de losas de 20 px (`suelo`). Cifras *propuestas*
 - **Tres pisos**: losas a 200 y 400 px del suelo (libres: 180, 180 y 160 px). **Dos pisos**: losa a 220 px (libres: 200 y 320).
 - **Huecos de mantenimiento** de 160 px con un escalón (`plataforma` de 90 px) a media altura y pegado a un lado: saltos de
   100-110 px. Los otros 70 px quedan libres para que hasta el pesado suba desde abajo. Cada losa tiene **al menos dos subidas**.
-- **Sin rampas y sin conductos bajos**: en un conducto de 60 px no cabe ningún guardia (miden 62-80) y el `NavGraph` los
-  mandaría contra él (*propuesta*: dejarlos fuera).
+- **Sin rampas** (*propuesta*). Los pasos bajos solo existen como **conductos** (ver «Conductos»), que el `NavGraph` no
+  cuenta como suelo: así nadie intenta meterse ni se queda contra ellos.
 - Las losas tapan los conos. Guardias pesados, ligeros y ninjas siguen a Eclipse a cualquier piso (`Sim.checksSalas`).
 - Luces de techo bajo cada losa y decorado por pisos.
 - `World.rayLength` descarta primero los sólidos que quedan fuera del alcance del rayo: con los pisos, la capa de luz se
@@ -811,6 +813,49 @@ y dentro tienen **2 o 3 pisos** de losas de 20 px (`suelo`). Cifras *propuestas*
 | 1 (oficinas) | 2 pisos, un hueco a cada lado | 3 pisos, dos huecos por losa | 3 pisos con atrio central arriba |
 | 2 (laboratorios) | 3 pisos | 2 pisos y una mesa alta | 3 pisos, hueco alto pegado a la pared |
 | 3 (planta ejecutiva) | 2 pisos | 3 pisos, dos huecos por losa | 3 pisos, pasarela alta abierta a los dos lados |
+
+### Conductos (`world/Duct`, `world/DuctTakedown`, 19/12/2026)
+Tubos de chapa colgados del techo, de una losa o de una pasarela por los que solo cabe Eclipse. Rutas **opcionales**:
+las salas se pasan igual sin ellos. Todas las cifras son *propuestas*.
+- **El tubo**: 72 px de alto, 48 de hueco (agachada mide 34, de pie 64) y chapa de 12. Sus sólidos son de verdad: las balas
+  dan en ellos. El gancho no agarra sus esquinas; sí sus **bocas**.
+- **Entrar**: saltando hacia una boca (se perdona: a 20 px de ella y con los pies entre 30 px por encima y 36 por debajo de
+  su suelo, empujando o con agacharse pulsado; si va a dar con la cabeza por debajo junto a la boca, se la aparta), andando
+  desde una plataforma a su altura, o con el gancho. Entra agachada.
+- **Salir**: por las bocas, o con **abajo + saltar** sobre una rejilla.
+- **Sin sitio no se levanta** (regla general, `Player.isCramped`, vale también para el túnel de 60 px de la Pantalla 1):
+  aunque suelte agacharse, no salta, ataca, carga, cura, engancha ni contraataca; el dash es un deslizamiento. Lo que la
+  pondría de pie (acabar un deslizamiento, caer abatida, aparecer junto al compañero) la deja agachada.
+- **Oculta**: dentro no la ven ni la oyen (deslizarse sí suena) y ni golpes ni balas la tocan. Si la perseguían y nadie la
+  vio meterse, la pierden; si la vieron, esperan **repartidos por las salidas** (bocas y rejillas), a 60-100 px de cada una,
+  sin atacar. Es la misma regla que los escondites (`GameRules.playerHid`). Los enemigos y el dron no entran ni lo usan.
+- **Dibujo**: chapa opaca con juntas, remaches y rendijas; con alguien dentro la cara se funde a un 22 % en 0,2 s. Las
+  rejillas dejan caer un haz de luz. Si no va pegado a lo de arriba, cuelga de tirantes.
+
+**Remates desde la rejilla.** Agachada sobre ella (±40 px) con un enemigo **que no está en combate** debajo (a ≤ 60 px del
+centro de la rejilla, hasta 220 px por debajo y visible a través de ella) sale una flecha sobre él y los glifos:
+
+| Remate | Cómo | Quién | Dura | Qué pasa |
+|---|---|---|---|---|
+| Subirlo | atacar | ligero y ninja (el pesado no cabe) | 0,7 s | Sin ruido ni cuerpo; ella sigue dentro, al borde del hueco |
+| Caer encima | abajo + atacar | los tres | 0,5 s | Golpe sordo (ruido de distracción, 160 px); acaba agachada en la sala |
+
+- Invulnerable mientras dura. Testigos, como el remate normal (`World.alertWitnesses`). El dron no se puede rematar.
+- La rejilla usada para **subir** queda **abierta y colgando** el resto del intento: no vuelve a servir para subir (sí para
+  caer encima, asomada al borde); dentro del tubo se **salta** el hueco (saltar junto a él, mirando al otro lado) y andando
+  hacia él se cae. Un guardia sin activar que pasa por debajo se para **2 s** a mirarla con el «?», una vez.
+- Caer encima no abre la rejilla (*propuesta*: el precio ya es quedar a la vista en la sala).
+- Animaciones: `conducto_agarrar`, `conducto_caer` y `conducto_rematar` (`.sim/sprites/make.py`). El que sube usa su postura de
+  siempre, con un forcejeo y un **cable** desde la rejilla (*propuesta*: la tira de «lanzado» parecía que salía volando).
+
+**Dónde están** (en `res/niveles/`):
+
+| Pantalla | Dónde | Rejillas (quién pasa) | Cómo se llega |
+|---|---|---|---|
+| 1 | Primera sala de oficinas, planta alta (x 7340-7640) | una (ligero) | saltando desde la planta alta, por cualquiera de las dos bocas, iluminadas |
+| 1 | Almacén, colgado bajo la pasarela (x 11060-11560) | dos (ligero y pesado) | saltando desde el suelo |
+| 2 | Segundo laboratorio, planta baja (x 1820-2380) | dos (ligero y pesado) | saltando desde el suelo |
+| 3 | Segunda sala ejecutiva, planta baja (x 1800-2240) | una (ninja) | saltando desde el suelo |
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
 - **Pantalla 1**: una planta de la torre corporativa, **17840 × 1500 px** (casi 14 pantallas de ancho),
@@ -1248,3 +1293,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Arreglos de menús y HUD (revisión de Atlas): en Controles la banda se pinta **encima** del panel (antes quedaba apagada) y los textos de fila empiezan en x=110, tras el marcador, sin tocarse; la ayuda del HUD cuenta ya los tres modos de deslizamiento (agachado + Dash, agacharse corriendo o al caer) y el HUD se lee mejor: ronda y ayuda a **18 px** (la ayuda, partida en **2 líneas** de ≤ 1232 px, sin pisar la fila de glifos) y contador de recarga a **14 px**; en la prueba de entrada el título lleva el estilo cian con sombra magenta, los nombres de tecla («Tabulador», «Escape», «Options») se leen a **16 px** ensanchando la tecla (`Glyphs.draw` con tamaño mínimo de texto) y el panel crece a **566 px** de alto para que el stick quede dentro; «HAS CAÍDO» dibuja la I mayúscula normal con la tilde pintada encima (la Press Start 2P la sacaba minúscula). *Propuestas*: todos los números (110, 18, 14, 16, 566) son a ojo.
 - 19/12/2026 — Integración (rama dic19/integracion): juntadas las tandas de sigilo, dron y salas con las de ajustes y menús. Ajustes del cruce: el fondo de los menús pinta los escondites; «?» y «!» usan la fuente del juego; en el menú de Entrenamiento, con la fila del dron, las filas suben (desde y 300, cada 54 px) y la franja de abajo crece a 120 px para que no se pisen con la ayuda del HUD. Comprobado en la Sim: ruido del deslizamiento al correr, fondo sin drones ni conos, el gancho ancho no empotra a Eclipse en las salas con pisos ni agarra un dron que cae. *Propuestas*: 300, 54 y 120.
 - 19/12/2026 — Revisión final de Atlas: en «HAS CAÍDO» la tilde es una tilde (dos bloques de la rejilla de la fuente; antes parecía la de una «ñ») y la sombra magenta vuelve a quedar detrás del cian, como en los demás títulos; la franja de abajo de la pausa crece a 120 px, como la del Entrenamiento, para tapar la ayuda del HUD, que ahora ocupa dos líneas.
+- 19/12/2026 — Conductos (rama dic19/conductos, pendiente de que Zia la pruebe): órdenes `conducto` y `rejilla`, regla general de «sin sitio no se levanta» (arregla el túnel de 60 px de la Pantalla 1), ocultación y espera en las salidas, remates «subirlo» y «caer encima» con rejillas que se quedan abiertas, y cuatro conductos en los niveles. El gancho a una boca acaba agachada dentro. En la primera sala de oficinas el cartel pasa de x 7500 a 7720 para no estorbar la rejilla. *Propuestas*: todos los números.

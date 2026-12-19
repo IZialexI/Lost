@@ -1785,13 +1785,15 @@ final class Player extends Entity {
 
     /** Tira en línea recta hasta el agarre. El dash y el ataque lo cancelan. */
     private void updateHook(PlayerInput input, World world, double moveX, double moveY, double dt) {
-        if (input.wasPressed(Action.DASH)) {
+        // Pasando ya por la boca de un conducto no se puede cortar el tirón: de pie se quedaría dentro de la chapa.
+        boolean threading = hookTarget.mouth() != null && !fits(HEIGHT);
+        if (input.wasPressed(Action.DASH) && !threading) {
             startDash(input, moveX, moveY);
             if (state != State.HOOK) {
                 return;
             }
         }
-        if (attackPressed(input)) {
+        if (attackPressed(input) && !threading) {
             vx *= DASH_END_SPEED_KEPT;
             vy *= DASH_END_SPEED_KEPT;
             startAttack(moveX, moveY);

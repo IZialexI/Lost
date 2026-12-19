@@ -497,11 +497,6 @@ abstract class Enemy extends Entity {
         return visibleFrame();
     }
 
-    /** Colgando en el aire mientras tiran de él. */
-    BufferedImage danglingFrame(double time) {
-        return thrownAnimation.loop(time, 8);
-    }
-
     /** Desplomándose: la tira del derribo, hasta {@code progress}. */
     BufferedImage downedFrame(double progress) {
         return knockedAnimation.during(progress);

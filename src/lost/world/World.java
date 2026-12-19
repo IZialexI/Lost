@@ -574,6 +574,7 @@ public final class World {
             enemy.render(copy);
             copy.dispose();
         }
+        renderVictims(g, false); // Al que le cae encima, por debajo de ella.
         for (int i = 0; i < players.size(); i++) {
             if (isCutscene() && !rules.cutscene().shows(i) || players.get(i).isHidden()) {
                 continue; // Escondida, se ve el escondite con ella dentro, no ella.
@@ -582,13 +583,19 @@ public final class World {
             players.get(i).render(copy);
             copy.dispose();
         }
-        for (DuctTakedown.Victim victim : victims) {
-            victim.render(g);
-        }
+        renderVictims(g, true); // El que sube, por encima de ella: desaparece tras la chapa.
         for (Duct duct : ducts) {
             duct.renderFront(g);
         }
         renderShockwave(g);
+    }
+
+    private void renderVictims(Graphics2D g, boolean pulled) {
+        for (DuctTakedown.Victim victim : victims) {
+            if (victim.isPulled() == pulled) {
+                victim.render(g);
+            }
+        }
     }
 
     /** Lo que brilla: balas, chispas, destellos y los textos flotantes. No lo oscurece la luz. */

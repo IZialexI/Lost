@@ -1,5 +1,6 @@
 package lost.world;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -32,6 +33,7 @@ final class DuctTakedown {
     static final double FALL_TIME = 0.22;
     /** El golpe sordo de caerle encima: hasta dónde se oye. */
     static final double DROP_NOISE = 160;
+    private static final Color CABLE = new Color(205, 190, 235);
     private static final Color MARK = new Color(80, 240, 255, 220);
     private static final Color MARK_EDGE = new Color(0, 0, 0, 180);
 
@@ -72,7 +74,9 @@ final class DuctTakedown {
     /** El aviso discreto sobre el enemigo marcado: una punta de flecha que late. */
     static void renderMark(Graphics2D g, Enemy enemy, double clock) {
         int x = (int) enemy.centerX();
-        int y = (int) (enemy.y - 14 + Math.round(Math.sin(clock * 6) * 2));
+        // Con el «?» puesto, la marca va por encima de él.
+        int lift = enemy.isStaringAtGrate() || enemy.isNoticing() ? 48 : 14;
+        int y = (int) (enemy.y - lift + Math.round(Math.sin(clock * 6) * 2));
         g.setColor(MARK_EDGE);
         g.fillPolygon(new int[] { x - 9, x + 9, x }, new int[] { y - 8, y - 8, y + 3 }, 3);
         g.setColor(MARK);
@@ -142,10 +146,23 @@ final class DuctTakedown {
             Graphics2D clip = (Graphics2D) g.create();
             // Lo que pasa de la chapa ya está dentro: no se ve.
             clip.clipRect((int) x - 200, (int) top, 400, 600);
-            double ease = t * t;
-            Sprite.draw(clip, time < GRAB_TIME ? enemy.standingFrame() : enemy.danglingFrame(time),
-                    x + (option.grate().x() - x) * Math.min(1, t * 2), feet + (top - 2 - feet) * ease, facing, null);
+            // Sube de pie, forcejeando: de lado a lado mientras tiran.
+            double at = x + (option.grate().x() - x) * Math.min(1, t * 2) + (t > 0 ? Math.round(Math.sin(time * 40)) * 2 : 0);
+            double base = feet + (top - 2 - feet) * t * t;
+            Sprite.draw(clip, enemy.standingFrame(), at, base, facing, null);
             clip.dispose();
+
+            // El cable con el que lo tiene cogido: baja hasta él en lo que tarda en echarle mano.
+            double reach = Math.min(1, time / GRAB_TIME);
+            double fromX = option.grate().x();
+            double fromY = option.grate().y();
+            double neck = base - enemy.height + 14;
+            if (neck > fromY) {
+                g.setColor(CABLE);
+                g.setStroke(new BasicStroke(2));
+                g.drawLine((int) fromX, (int) fromY, (int) (fromX + (at - fromX) * reach), (int) (fromY + (neck - fromY) * reach));
+                g.setStroke(new BasicStroke());
+            }
         }
     }
 }
