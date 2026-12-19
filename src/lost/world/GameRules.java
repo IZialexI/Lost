@@ -66,6 +66,10 @@ interface GameRules {
         return 0;
     }
 
+    /** Ha muerto de un golpe ruidoso uno que no estaba en combate: a los cercanos les llega el aviso. */
+    default void loudKill(World world, Enemy victim) {
+    }
+
     /** ¿Nadie puede verla ahora aunque esté a la vista? (recién reaparecida en un punto de control). */
     default boolean isConcealed(Player player) {
         return false;

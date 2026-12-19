@@ -169,25 +169,32 @@ public final class LevelParser {
         return new Level.Block(box, material, grabbable);
     }
 
-    /** {@code enemigo <tipo> <x> <pies> [mira] [patrulla <x1> <x2>]}. */
+    /**
+     * {@code enemigo <tipo> <x> <pies> [mira] [patrulla <x1> <x2> | quieto]}. Sin {@code patrulla} los de Historia reciben
+     * una ronda automática por su superficie; {@code quieto} es para quien debe quedarse parado.
+     */
     private Level.EnemySpawn enemy(String[] words) {
         int facing = -1;
         double left = Double.NaN;
         double right = Double.NaN;
+        boolean still = false;
         int i = 4;
-        if (i < words.length && !words[i].equals("patrulla")) {
+        if (i < words.length && !words[i].equals("patrulla") && !words[i].equals("quieto")) {
             facing = (int) Math.signum(number(words, i));
             i++;
         }
         if (i < words.length) {
-            if (!words[i].equals("patrulla")) {
-                throw new IllegalArgumentException("se esperaba «patrulla» y no «" + words[i] + "»");
+            if (words[i].equals("quieto")) {
+                still = true;
+            } else if (words[i].equals("patrulla")) {
+                left = Math.min(number(words, i + 1), number(words, i + 2));
+                right = Math.max(number(words, i + 1), number(words, i + 2));
+            } else {
+                throw new IllegalArgumentException("se esperaba «patrulla» o «quieto» y no «" + words[i] + "»");
             }
-            left = Math.min(number(words, i + 1), number(words, i + 2));
-            right = Math.max(number(words, i + 1), number(words, i + 2));
         }
         return new Level.EnemySpawn(enemyType(words[1]), number(words, 2), number(words, 3), sections.size() - 1, room,
-                facing, left, right, wave);
+                facing, left, right, wave, still);
     }
 
     /** {@code luz radial|techo x y radio rrggbb intensidad [neon|averia]}. */

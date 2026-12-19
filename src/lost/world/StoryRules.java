@@ -214,16 +214,27 @@ final class StoryRules implements GameRules {
             if (!enemy.isAlert() || !fighting.add(enemy)) {
                 continue; // Sin activar, o ya avisó (o le avisaron) antes.
             }
-            Level.EnemySpawn spawn = spawns.get(enemy);
-            for (Enemy mate : world.enemies()) {
-                Level.EnemySpawn other = spawns.get(mate);
-                if (!mate.isAlert() && spawn != null && other != null && other.room() == spawn.room()
-                        && mate.distanceTo(enemy) <= ALARM_RANGE) {
-                    mate.alert();
-                    fighting.add(mate);
-                }
+            raiseAlarm(world, enemy);
+        }
+    }
+
+    /** Avisa a los de su sala que no están en combate y tiene a {@link #ALARM_RANGE} o menos: entran a la vez. */
+    private void raiseAlarm(World world, Enemy source) {
+        Level.EnemySpawn spawn = spawns.get(source);
+        for (Enemy mate : world.enemies()) {
+            Level.EnemySpawn other = spawns.get(mate);
+            if (mate != source && mate.isAlive() && !mate.isAlert() && spawn != null && other != null && other.room() == spawn.room()
+                    && mate.distanceTo(source) <= ALARM_RANGE) {
+                mate.alert();
+                fighting.add(mate);
             }
         }
+    }
+
+    @Override
+    public void loudKill(World world, Enemy victim) {
+        fighting.add(victim);
+        raiseAlarm(world, victim);
     }
 
     @Override

@@ -312,7 +312,7 @@ final class Player extends Entity {
     private static final Color HEAL_BAR = new Color(90, 230, 120);
 
     private enum State {
-        NORMAL, CROUCH, ATTACK, RUN_ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HOOK, HEAL, DEAD
+        NORMAL, CROUCH, ATTACK, RUN_ATTACK, CHARGE, SPECIAL_DASH, DASH, SLIDE, WALL, HOOK, HEAL, TAKEDOWN, DEAD
     }
 
     /** Resultado de que un ataque enemigo alcance al jugador. */
@@ -482,9 +482,9 @@ final class Player extends Entity {
         }
 
         // Si hay contraataque, sustituye a lo que haría ese botón normalmente.
-        boolean handled = isCounterAvailable() && tryCounter(input, moveX, moveY)
+        boolean handled = state != State.TAKEDOWN && (isCounterAvailable() && tryCounter(input, moveX, moveY)
                 || tryRebound(moveX)
-                || input.wasPressed(Action.HOOK) && canHook() && startHook(world, moveX, moveY);
+                || input.wasPressed(Action.HOOK) && canHook() && startHook(world, moveX, moveY));
         if (!handled) {
             switch (state) {
                 case NORMAL -> {
@@ -540,6 +540,14 @@ final class Player extends Entity {
                     }
                 }
                 case RUN_ATTACK -> updateRunAttack(input, moveX, moveY);
+                case TAKEDOWN -> {
+                    // Plantada tras él: no se mueve ni cae hasta acabar el gesto.
+                    vx = 0;
+                    vy = 0;
+                    if (stateTime >= TAKEDOWN_TIME) {
+                        setState(State.NORMAL);
+                    }
+                }
                 case HOOK -> updateHook(input, world, moveX, moveY, dt);
                 case CHARGE -> {
                     // Plantado y flotando: ni se mueve ni cae mientras carga.
@@ -632,7 +640,7 @@ final class Player extends Entity {
         // El dash, el dash especial y la carga van en línea recta o flotan: sin gravedad.
         // Pegado a la pared tampoco cae, ni atacando desde ella.
         boolean noGravity = state == State.DASH || state == State.SPECIAL_DASH || state == State.CHARGE
-                || state == State.WALL || (state == State.ATTACK && attackFromWall);
+                || state == State.WALL || state == State.TAKEDOWN || (state == State.ATTACK && attackFromWall);
         if (!noGravity) {
             boolean canFastFall = state == State.NORMAL || state == State.ATTACK;
             // Solo cuenta en el aire y con abajo pulsado; tocar suelo o soltar lo reinicia.
@@ -671,8 +679,8 @@ final class Player extends Entity {
      * @param push   multiplica el empujón horizontal que se lleva si le da.
      */
     HitOutcome receiveAttack(Enemy source, double fromX, double damage, double push) {
-        if (state == State.DEAD) {
-            return HitOutcome.AVOIDED;
+        if (state == State.DEAD || state == State.TAKEDOWN) {
+            return HitOutcome.AVOIDED; // En pleno remate es invulnerable.
         }
         if (state == State.DASH || state == State.SPECIAL_DASH) {
             if (!perfectDodgeUsed && stateTime <= PERFECT_DODGE_TIME) {
@@ -760,6 +768,45 @@ final class Player extends Entity {
         }
         vx = direction * speed;
         vy = Math.min(vy, -KNOCKBACK_Y * 0.5);
+    }
+
+    // Remate silencioso (ver World#tryTakedown).
+    /** Lo que dura el remate: breve, y ella es invulnerable mientras tanto. */
+    static final double TAKEDOWN_TIME = 0.45;
+    /** Alcance del remate en el suelo y en el aire (distancia entre centros), en píxeles. */
+    static final double TAKEDOWN_REACH = 90;
+    static final double TAKEDOWN_AIR_REACH = 130;
+
+    /** Ancho y alto de pie, para que el mundo compruebe si cabe en un sitio. */
+    static double standingWidth() {
+        return WIDTH;
+    }
+
+    static double standingHeight() {
+        return HEIGHT;
+    }
+
+    /** ¿Puede empezar un remate ahora? De pie, agachada o en el aire, y sin el ataque bloqueado por un parry. */
+    boolean canTakeDown() {
+        return attackLock <= 0 && !hidden && (state == State.NORMAL || state == State.CROUCH);
+    }
+
+    /** Empieza el remate: aparece con los pies en ese sitio, mirando hacia {@code side}, sin moverse. */
+    void startTakedown(double centerX, double feetY, int side) {
+        setState(State.TAKEDOWN);
+        x = centerX - width / 2;
+        y = feetY - height;
+        vx = 0;
+        vy = 0;
+        onGround = true;
+        facing = side;
+        comboTimer = 0;
+        comboStep = 0;
+    }
+
+    /** ¿Está en pleno remate? */
+    boolean isTakingDown() {
+        return state == State.TAKEDOWN;
     }
 
     // Ruido de Eclipse (ver World#noise): radios en píxeles.
@@ -1028,6 +1075,7 @@ final class Player extends Entity {
                     : vy > 0 ? PlayerAnimations.WALL_DOWN.loop(stateTime, 10)
                     : PlayerAnimations.WALL.loop(stateTime, 3);
             case HEAL -> PlayerAnimations.HEAL.loop(stateTime, 6);
+            case TAKEDOWN -> PlayerAnimations.RUN_ATTACK.during(stateTime / TAKEDOWN_TIME);
             case DEAD -> PlayerAnimations.DOWNED.during(stateTime / DOWNED_POSE_TIME);
         };
     }

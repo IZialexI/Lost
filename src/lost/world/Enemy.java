@@ -107,6 +107,7 @@ abstract class Enemy extends Entity {
     /** Para los efectos: sangre y chispas del último golpe, hasta que {@link World} las recoge. */
     private double blood;
     private boolean guarded;
+    private boolean loudKill;
     private int hitDirection = 1;
 
     private static final double PARRY_STUN = 0.25;
@@ -394,16 +395,21 @@ abstract class Enemy extends Entity {
         if (world.isConcealed(player)) {
             return false; // Escondida o recién reaparecida: no la ve nadie.
         }
+        return sees(world, (Entity) player);
+    }
+
+    /** ¿Ve a ese cuerpo (otro enemigo, por ejemplo)? Mismo cono, mismos sólidos. */
+    boolean sees(World world, Entity target) {
         double eyeX = centerX();
         double eyeY = eyeY();
-        double dx = player.centerX() - eyeX;
+        double dx = target.centerX() - eyeX;
         if (dx * facing <= 0) {
             return false; // Detrás no ve.
         }
-        for (double ty : new double[] { player.y + 6, player.centerY(), player.y + player.height - 6 }) {
+        for (double ty : new double[] { target.y + 6, target.centerY(), target.y + target.height - 6 }) {
             double dy = ty - eyeY;
             if (Math.hypot(dx, dy) <= VISION_RANGE && Math.abs(Math.atan2(dy, Math.abs(dx))) <= VISION_HALF_ANGLE
-                    && world.lineOfSight(eyeX, eyeY, player.centerX(), ty)) {
+                    && world.lineOfSight(eyeX, eyeY, target.centerX(), ty)) {
                 return true;
             }
         }
@@ -914,6 +920,7 @@ abstract class Enemy extends Entity {
      */
     private void absorb(double damage, double staminaLoss, boolean heavy) {
         double before = health;
+        boolean quiet = !isAlert();
         // Escalando tampoco hay guardia: ese golpe también sangra.
         boolean unshielded = broken || isClimbing() && vulnerableWhileClimbing();
         if (!isAlert()) {
@@ -929,6 +936,7 @@ abstract class Enemy extends Entity {
             loseStamina(staminaLoss);
         }
         alert(); // Quien recibe un golpe ya sabe que hay alguien.
+        loudKill |= quiet && health <= 0; // Matar de un golpe a quien no pelea hace ruido: avisa a los cercanos.
         // Todo lo que le quita vida pasa por aquí: también el golpe que lo mata.
         sounds.play(isAlive() ? Sound.HIT : Sound.KILL);
         struck(!isAlive() ? Impact.FATAL : heavy ? Impact.HEAVY : Impact.LIGHT);
@@ -939,6 +947,27 @@ abstract class Enemy extends Entity {
         } else {
             guarded = true;
         }
+    }
+
+    /**
+     * Remate silencioso: muere sin más. Ni sonido, ni aviso a los cercanos, ni sacudida de pantalla; solo un poco de
+     * sangre, hacia {@code direction}.
+     */
+    void takeDown(int direction) {
+        if (!isAlive()) {
+            return;
+        }
+        hitDirection = direction;
+        health = 0;
+        blood += 1;
+        hurtFlash = HURT_FLASH_TIME;
+    }
+
+    /** ¿Ha muerto de un golpe «ruidoso» sin estar en combate? Lo pone a falso: el mundo avisa a los cercanos una vez. */
+    boolean consumeLoudKill() {
+        boolean loud = loudKill;
+        loudKill = false;
+        return loud;
     }
 
     /** Sangre que ha dejado el golpe de este paso (la vida que ha perdido sin guardia), y la pone a 0. */

@@ -319,6 +319,9 @@ public final class World {
         clock += dt;
         inputs.set(0, input);
         for (int i = 0; i < players.size(); i++) {
+            if (!isCutscene() && inputs.get(i) != null && inputs.get(i).wasPressed(Action.ATTACK)) {
+                tryTakedown(players.get(i)); // Antes que el ataque normal: si hay remate, no hay tajo.
+            }
             // En una cinemática cada jugador sigue su guion, no su mando.
             players.get(i).update(isCutscene() ? rules.cutscene().inputOf(i) : inputs.get(i), this, dt);
         }
@@ -354,6 +357,11 @@ public final class World {
         screenShake.update(realDt);
         updateCamera(realDt);
 
+        for (Enemy enemy : enemies) {
+            if (!enemy.isAlive() && enemy.consumeLoudKill()) {
+                rules.loudKill(this, enemy); // Matar de un golpe «con ruido»: avisa a los cercanos.
+            }
+        }
         enemies.removeIf(enemy -> !enemy.isAlive());
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
@@ -601,6 +609,81 @@ public final class World {
         }
         return navGraph;
     }
+
+    /**
+     * Remate silencioso: con el botón de atacar y un enemigo que no pelea a {@link Player#TAKEDOWN_REACH} (a
+     * {@link Player#TAKEDOWN_AIR_REACH} desde el aire), Eclipse aparece justo detrás de él (o delante, si detrás no
+     * cabe) y lo elimina sin ruido. Solo lo ven los enemigos que miran al muerto o a ella: esos empiezan a darse cuenta.
+     *
+     * @return si ha habido remate.
+     */
+    boolean tryTakedown(Player player) {
+        if (!player.isAlive() || !player.canTakeDown()) {
+            return false;
+        }
+        double reach = player.onGround ? Player.TAKEDOWN_REACH : Player.TAKEDOWN_AIR_REACH;
+        Enemy target = null;
+        Point2D.Double spot = null;
+        double best = Double.MAX_VALUE;
+        for (Enemy enemy : enemies) {
+            if (!enemy.isAlive() || enemy.isAlert() || enemy.isThrown()) {
+                continue;
+            }
+            double dx = enemy.centerX() - player.centerX();
+            double dy = enemy.centerY() - player.centerY();
+            double distance = Math.hypot(dx, dy);
+            // En el suelo, además, a su altura: un enemigo de otra planta no cuenta por estar cerca en línea recta.
+            if (distance > reach || distance >= best || player.onGround && Math.abs(dy) > TAKEDOWN_FLOOR_TOLERANCE
+                    || !lineOfSight(player.centerX(), player.centerY(), enemy.centerX(), enemy.centerY())) {
+                continue;
+            }
+            Point2D.Double where = takedownSpot(enemy);
+            if (where != null) {
+                target = enemy;
+                spot = where;
+                best = distance;
+            }
+        }
+        if (target == null) {
+            return false;
+        }
+        int side = target.centerX() >= spot.x ? 1 : -1;
+        player.startTakedown(spot.x, spot.y, side);
+        target.takeDown(side);
+        effects.blood(target.centerX(), target.centerY() - 6, side, BLOOD_BASE);
+        for (Enemy witness : enemies) {
+            // Quien mira al muerto o a ella ha visto algo; el resto no se entera.
+            if (witness != target && witness.isAlive() && !witness.isAlert() && !witness.isNoticing()
+                    && (witness.sees(this, player) || witness.sees(this, (Entity) target))) {
+                witness.notice();
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Dónde se planta Eclipse para rematarlo: justo detrás de él, o delante si detrás no cabe (sólido) ni tiene suelo.
+     * Pies sobre la misma superficie que él. {@code null} si no cabe en ningún lado.
+     */
+    private Point2D.Double takedownSpot(Enemy enemy) {
+        double gap = enemy.width / 2 + Player.standingWidth() / 2 + TAKEDOWN_GAP;
+        double feet = enemy.y + enemy.height;
+        for (int side : new int[] { -enemy.facing, enemy.facing }) {
+            double cx = enemy.centerX() + side * gap;
+            Rectangle2D.Double body = new Rectangle2D.Double(cx - Player.standingWidth() / 2, feet - Player.standingHeight(),
+                    Player.standingWidth(), Player.standingHeight() - 1);
+            Rectangle2D.Double ground = new Rectangle2D.Double(cx - 4, feet, 8, 3);
+            if (!collidesWithSolid(body) && collidesWithSolid(ground)) {
+                return new Point2D.Double(cx, feet);
+            }
+        }
+        return null;
+    }
+
+    /** Hueco entre ella y el enemigo tras aparecer detrás de él. */
+    private static final double TAKEDOWN_GAP = 6;
+    /** En el suelo, lo que puede haber de diferencia de altura entre los centros para rematar. */
+    private static final double TAKEDOWN_FLOOR_TOLERANCE = 48;
 
     /** Los pasos, carreras y caídas de cada jugador vivo suenan (ver {@link Player#noiseRadius}). */
     private void makeFootstepNoise() {

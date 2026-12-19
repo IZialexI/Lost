@@ -73,10 +73,12 @@ public record Level(String name, String subtitle, double width, double height, S
      * @param room    habitación, índice en {@link Level#rooms()}, o -1 si no es de ninguna.
      * @param facing  hacia dónde mira al aparecer (1 derecha, -1 izquierda).
      * @param wave   oleada dentro de su tramo: la 1 está desde el principio; las demás llegan, ya en combate, al caer la anterior.
-     * @param patrolLeft  sin activar, patrulla entre estas dos x (centro de los pies); {@code NaN} si se queda quieto.
+     * @param patrolLeft  sin activar, patrulla entre estas dos x (centro de los pies); {@code NaN} si no tiene ronda escrita
+     *                    (en Historia recibe una automática, salvo si es {@code still}).
+     * @param still       {@code quieto} en el nivel: se queda parado, sin ronda automática.
      */
     public record EnemySpawn(EnemyType type, double x, double feetY, int section, int room, int facing,
-            double patrolLeft, double patrolRight, int wave) {
+            double patrolLeft, double patrolRight, int wave, boolean still) {
 
         public boolean patrols() {
             return !Double.isNaN(patrolLeft);
