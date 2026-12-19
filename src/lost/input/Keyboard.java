@@ -19,6 +19,8 @@ import java.util.Arrays;
  *   <li>{@code previous}: la foto del paso anterior, para saber si una tecla
  *       se acaba de pulsar.</li>
  * </ul>
+ * Además, {@code tapped} recuerda lo que se ha pulsado desde la última foto: en
+ * un PC lento, un toque corto empieza y acaba entre dos pasos y, sin él, se perdería.
  * Los métodos {@code synchronized} evitan que los dos hilos toquen
  * {@code live} a la vez.
  */
@@ -34,6 +36,7 @@ public class Keyboard extends KeyAdapter {
     private static final int KEY_COUNT = MOUSE_RIGHT + 1;
 
     private final boolean[] live = new boolean[KEY_COUNT];
+    private final boolean[] tapped = new boolean[KEY_COUNT];
     private final boolean[] current = new boolean[KEY_COUNT];
     private final boolean[] previous = new boolean[KEY_COUNT];
 
@@ -55,12 +58,16 @@ public class Keyboard extends KeyAdapter {
     /** Suelta todas las teclas y botones (por ejemplo, cuando la ventana pierde el foco). */
     public synchronized void releaseAll() {
         Arrays.fill(live, false);
+        Arrays.fill(tapped, false);
     }
 
     /** Toma la foto del teclado. Se llama una vez al principio de cada paso. */
     public synchronized void poll() {
         System.arraycopy(current, 0, previous, 0, KEY_COUNT);
-        System.arraycopy(live, 0, current, 0, KEY_COUNT);
+        for (int keyCode = 0; keyCode < KEY_COUNT; keyCode++) {
+            current[keyCode] = live[keyCode] || tapped[keyCode]; // Un toque ya soltado cuenta al menos un paso.
+        }
+        Arrays.fill(tapped, false);
     }
 
     /** ¿Está la tecla pulsada? Útil para acciones continuas, como andar. */
@@ -107,6 +114,7 @@ public class Keyboard extends KeyAdapter {
     private void set(int keyCode, boolean pressed) {
         if (isValid(keyCode)) {
             live[keyCode] = pressed;
+            tapped[keyCode] |= pressed;
         }
     }
 
