@@ -26,10 +26,19 @@ final class Hook {
      *
      * @param inward hacia dónde queda lo alto del sólido desde la esquina: 1 o -1.
      */
-    record Target(double x, double y, int inward, Enemy enemy) {
+    record Target(double x, double y, int inward, Enemy enemy, Duct.Mouth mouth) {
     }
 
+    /** A qué altura sobre el suelo de un conducto se engancha en su boca. */
+    private static final double MOUTH_AIM = 18;
+
     private Hook() {
+    }
+
+    /** Como {@link #find(List, Predicate, List, List, double, double, double, double, double, double)} sin conductos. */
+    static Target find(List<Rectangle2D.Double> solids, Predicate<Rectangle2D.Double> grabbable, List<Enemy> enemies,
+            double fromX, double fromY, double dirX, double dirY, double bodyWidth, double bodyHeight) {
+        return find(solids, grabbable, enemies, List.of(), fromX, fromY, dirX, dirY, bodyWidth, bodyHeight);
     }
 
     /**
@@ -39,7 +48,7 @@ final class Hook {
      * @return el mejor agarre, o {@code null} si no hay ninguno.
      */
     static Target find(List<Rectangle2D.Double> solids, Predicate<Rectangle2D.Double> grabbable, List<Enemy> enemies,
-            double fromX, double fromY, double dirX, double dirY, double bodyWidth, double bodyHeight) {
+            List<Duct> ducts, double fromX, double fromY, double dirX, double dirY, double bodyWidth, double bodyHeight) {
         double length = Math.hypot(dirX, dirY);
         double ux = dirX / length;
         double uy = dirY / length;
@@ -57,7 +66,19 @@ final class Hook {
                 if (off <= HALF_BAND && off < bestOff
                         && fits(solids, x - bodyWidth / 2, solid.y - bodyHeight, bodyWidth, bodyHeight)
                         && isClear(solids, fromX, fromY, x, solid.y)) {
-                    best = new Target(x, solid.y, inward, null);
+                    best = new Target(x, solid.y, inward, null, null);
+                    bestOff = off;
+                }
+            }
+        }
+        // Las bocas de los conductos: se apunta justo delante, y al llegar entra agachada.
+        for (Duct duct : ducts) {
+            for (Duct.Mouth mouth : duct.mouths()) {
+                double x = mouth.x() - mouth.inward() * 4;
+                double y = mouth.floorY() - MOUTH_AIM;
+                double off = offLine(x - fromX, y - fromY, ux, uy);
+                if (off <= HALF_BAND && off < bestOff && isClear(solids, fromX, fromY, x, y)) {
+                    best = new Target(x, y, mouth.inward(), null, mouth);
                     bestOff = off;
                 }
             }
@@ -68,7 +89,7 @@ final class Hook {
             double halfSide = (Math.abs(uy) * enemy.width + Math.abs(ux) * enemy.height) / 2;
             if (enemy.isAlive() && !enemy.isThrown() && off <= HALF_BAND + halfSide && off < bestOff
                     && isClear(solids, fromX, fromY, enemy.centerX(), enemy.centerY())) {
-                best = new Target(enemy.centerX(), enemy.centerY(), 0, enemy);
+                best = new Target(enemy.centerX(), enemy.centerY(), 0, enemy, null);
                 bestOff = off;
             }
         }

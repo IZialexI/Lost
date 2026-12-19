@@ -343,6 +343,19 @@ final class Player extends Entity {
     private boolean crouchHeld;
     /** Escondida en un escondite: nadie la ve ni la oye. */
     private boolean hidden;
+    /** El conducto en el que está metida, o {@code null}. */
+    private Duct duct;
+    /** El mundo, para saber si hay sitio para ponerse de pie; {@code null} hasta el primer paso. */
+    private World world;
+    /** La rejilla por la que se está dejando caer: hasta pasarla, no la sostiene. */
+    private Rectangle2D.Double dropping;
+    /** Dónde estaba (esquina) la última vez que no estaba en un conducto: desde ahí se mira si la vieron entrar. */
+    private double openX;
+    private double openY;
+    /** Salto corto de un lado a otro de una rejilla abierta: segundos que le quedan y de dónde a dónde. */
+    private double hopTimer;
+    private double hopFrom;
+    private double hopTo;
     private double coyoteTimer;
     private double jumpBuffer;
     /** Se está manteniendo el botón del salto que lo empezó (para el salto corto). */
@@ -463,6 +476,7 @@ final class Player extends Entity {
         turnPose -= dt;
         backflip -= dt;
         reboundTimer -= dt;
+        this.world = world;
         hookCooldown -= dt;
         kickWindow -= dt;
         kickPose -= dt;
@@ -493,8 +507,18 @@ final class Player extends Entity {
             wallCoyoteTimer = 0; // Con suelo debajo manda el salto normal.
         }
 
+        if (hopTimer > 0) {
+            updateHop(dt);
+            return;
+        }
+        if (dropping != null && y >= dropping.getMaxY()) {
+            dropping = null;
+        }
+        tryEnterDuct(world, moveX);
+
         // Si hay contraataque, sustituye a lo que haría ese botón normalmente.
-        boolean handled = state != State.TAKEDOWN && (isCounterAvailable() && tryCounter(input, moveX, moveY)
+        boolean cramped = isCramped(); // Sin sitio para levantarse no hay contraataques, rebotes ni gancho.
+        boolean handled = state != State.TAKEDOWN && !cramped && (isCounterAvailable() && tryCounter(input, moveX, moveY)
                 || tryRebound(moveX)
                 || input.wasPressed(Action.HOOK) && canHook() && startHook(world, moveX, moveY));
         if (!handled) {
@@ -529,8 +553,10 @@ final class Player extends Entity {
                         facing = moveX > 0 ? 1 : -1;
                     }
                     // Se puede hacer de todo, pero levantándose: cualquier acción cambia de estado.
-                    startActions(input, moveX, moveY);
-                    if (state == State.CROUCH && (!onGround || !input.isDown(Action.CROUCH))) {
+                    if (!tryLeaveByGrate(moveY)) {
+                        startActions(input, moveX, moveY);
+                    }
+                    if (state == State.CROUCH && (!onGround || !input.isDown(Action.CROUCH)) && !isCramped()) {
                         setState(State.NORMAL); // Soltó el botón, saltó o se salió del borde.
                     }
                 }
@@ -620,7 +646,7 @@ final class Player extends Entity {
                 case SLIDE -> {
                     // Frena poco a poco: sale disparado y termina a media velocidad.
                     vx = facing * (slideSpeed + (SLIDE_SPEED / 2 - slideSpeed) * stateTime / SLIDE_TIME);
-                    if (input.wasPressed(Action.JUMP)) {
+                    if (input.wasPressed(Action.JUMP) && !isCramped()) {
                         // Cancele: el salto sale del deslizamiento conservando la velocidad.
                         endSlide();
                         jump();
@@ -698,8 +724,8 @@ final class Player extends Entity {
      * @param push   multiplica el empujón horizontal que se lleva si le da.
      */
     HitOutcome receiveAttack(Enemy source, double fromX, double damage, double push) {
-        if (state == State.DEAD || state == State.TAKEDOWN || hidden) {
-            return HitOutcome.AVOIDED; // En pleno remate es invulnerable; escondida, no la alcanza nada.
+        if (state == State.DEAD || state == State.TAKEDOWN || isOutOfReach()) {
+            return HitOutcome.AVOIDED; // En pleno remate es invulnerable; escondida o en un conducto, no la alcanza nada.
         }
         if (state == State.DASH || state == State.SPECIAL_DASH) {
             if (!perfectDodgeUsed && stateTime <= PERFECT_DODGE_TIME) {
@@ -807,7 +833,7 @@ final class Player extends Entity {
 
     /** ¿Puede empezar un remate ahora? De pie, agachada o en el aire, y sin el ataque bloqueado por un parry. */
     boolean canTakeDown() {
-        return attackLock <= 0 && !hidden && (state == State.NORMAL || state == State.CROUCH);
+        return attackLock <= 0 && !hidden && duct == null && !isCramped() && (state == State.NORMAL || state == State.CROUCH);
     }
 
     /** Empieza el remate: aparece con los pies en ese sitio, mirando hacia {@code side}, sin moverse. */
@@ -864,6 +890,187 @@ final class Player extends Entity {
             case NORMAL, RUN_ATTACK -> Math.abs(vx) > RUN_NOISE_SPEED ? NOISE_RUN : Math.abs(vx) > MOVING_SPEED ? NOISE_WALK : 0;
             default -> 0; // Agachada, quieta atacando, curándose, dash...
         };
+    }
+
+    /** El conducto en el que está, o {@code null}. */
+    Duct duct() {
+        return duct;
+    }
+
+    /** Lo dice {@link World} en cada paso, según dónde esté. */
+    void enterDuct(Duct now) {
+        duct = now;
+        if (now == null) {
+            openX = x;
+            openY = y;
+        }
+    }
+
+    /** Hace algo con ella puesta donde estaba antes de meterse en el conducto, y la devuelve a su sitio. */
+    void atLastOpenSpot(Runnable action) {
+        double nowX = x;
+        double nowY = y;
+        x = openX;
+        y = openY;
+        action.run();
+        x = nowX;
+        y = nowY;
+    }
+
+    /** ¿No la puede tocar ni ver nadie? (escondida o en un conducto). */
+    boolean isOutOfReach() {
+        return hidden || duct != null;
+    }
+
+    /** ¿Cabe de pie donde tiene los pies? */
+    private boolean fits(double newHeight) {
+        if (world == null) {
+            return true;
+        }
+        // Medio píxel menos por abajo: el suelo que pisa no cuenta.
+        Rectangle2D.Double body = new Rectangle2D.Double(x, y + height - newHeight, width, newHeight - 0.5);
+        for (Rectangle2D.Double solid : world.getSolids()) {
+            if (!ignores(solid) && solid.intersects(body)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** ¿No tiene sitio para levantarse? (dentro de un conducto o de un túnel bajo). */
+    boolean isCramped() {
+        return height < HEIGHT && !fits(HEIGHT);
+    }
+
+    /** Al aparecer en un sitio bajo (junto a un compañero metido en un conducto), aparece ya agachada. */
+    void fitInto(World world) {
+        this.world = world;
+        openX = x;
+        openY = y;
+        if (!fits(HEIGHT)) {
+            setState(State.CROUCH);
+        }
+    }
+
+    @Override
+    protected boolean ignores(Rectangle2D.Double solid) {
+        return solid == dropping;
+    }
+
+    // Entrar en un conducto: lo que se perdona para no tener que acertar el píxel, en píxeles.
+    private static final double MOUTH_REACH = 20;
+    private static final double MOUTH_ABOVE = 30;
+    private static final double MOUTH_BELOW = 36;
+    private static final double MOUTH_LEVEL = 12;
+    private static final double MOUTH_CORNER = 24;
+
+    /**
+     * Junto a una boca, entra agachada: empujando hacia ella desde algo a su altura o, en el aire, empujando o con
+     * agacharse pulsado y con los pies más o menos a la altura de su suelo. Alejándose de ella, no.
+     */
+    private void tryEnterDuct(World world, double moveX) {
+        if (duct != null || state != State.NORMAL && state != State.CROUCH) {
+            return;
+        }
+        double feet = y + height;
+        for (Duct candidate : world.ducts()) {
+            for (Duct.Mouth mouth : candidate.mouths()) {
+                int in = mouth.inward();
+                double gap = in > 0 ? mouth.x() - (x + width) : x - mouth.x();
+                double high = mouth.floorY() - feet; // Positivo: los pies por encima del suelo del conducto.
+                boolean push = moveX * in > AIM_THRESHOLD;
+                boolean away = moveX * in < -AIM_THRESHOLD || vx * in < -STILL_SPEED;
+                // Saltando pegada a la boca se metería por debajo y daría con la cabeza: se la deja fuera.
+                double head = y - candidate.box().getMaxY();
+                if (!onGround && vy < 0 && (push || crouchHeld) && gap < 0 && gap >= -MOUTH_CORNER && head >= 0
+                        && head <= MOUTH_CORNER) {
+                    x += in * (gap - 2); // Dos píxeles fuera: lo que se avanza en un paso desde parada.
+                    gap = 2;
+                    vx = 0;
+                }
+                boolean level = onGround ? push && Math.abs(high) <= MOUTH_LEVEL
+                        : (push || crouchHeld) && high <= MOUTH_ABOVE && high >= -MOUTH_BELOW;
+                if (!away && level && gap <= MOUTH_REACH && gap >= -MOUTH_LEVEL && crouchInto(mouth)) {
+                    vx = in * CROUCH_SPEED;
+                    return;
+                }
+            }
+        }
+    }
+
+    /** La mete agachada justo dentro de esa boca; {@code false} si no hay sitio. */
+    private boolean crouchInto(Duct.Mouth mouth) {
+        double inside = mouth.inward() > 0 ? mouth.x() + 4 : mouth.x() - 4 - width;
+        if (world.collidesWithSolid(new Rectangle2D.Double(inside, mouth.floorY() - CROUCH_HEIGHT, width,
+                CROUCH_HEIGHT - 0.5))) {
+            return false;
+        }
+        setState(State.CROUCH);
+        x = inside;
+        y = mouth.floorY() - height;
+        vx = 0;
+        vy = 0;
+        onGround = true;
+        facing = mouth.inward();
+        jumpBuffer = 0;
+        jumpHeld = false;
+        airDashAvailable = true;
+        return true;
+    }
+
+    /** Lo que se puede apartar de una rejilla (de su centro) para dejarse caer por ella. */
+    private static final double GRATE_DROP_RANGE = 34;
+    /** Saltar un hueco abierto: desde lo cerca que hay que estar y lo que tarda. */
+    private static final double HOP_REACH = 30;
+    private static final double HOP_TIME = 0.25;
+
+    /**
+     * Dentro de un conducto: abajo + saltar sobre una rejilla deja caer por ella; saltar al borde de una abierta la
+     * pasa de un saltito.
+     *
+     * @return si ha hecho alguna de las dos.
+     */
+    private boolean tryLeaveByGrate(double moveY) {
+        if (duct == null || !onGround || jumpBuffer <= 0) {
+            return false;
+        }
+        for (Duct.Grate grate : duct.grates()) {
+            double half = grate.box().width / 2;
+            double reach = grate.isOpen() ? half + width / 2 + HOP_REACH : GRATE_DROP_RANGE;
+            if (Math.abs(centerX() - grate.x()) > reach) {
+                continue;
+            }
+            if (moveY > FAST_FALL_INPUT) {
+                jumpBuffer = 0;
+                dropThrough(grate);
+                return true;
+            }
+            if (grate.isOpen() && (grate.x() - centerX()) * facing > 0) {
+                jumpBuffer = 0;
+                hopFrom = x;
+                hopTo = facing > 0 ? grate.box().getMaxX() + 2 : grate.box().x - width - 2;
+                hopTimer = HOP_TIME;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void dropThrough(Duct.Grate grate) {
+        x = Math.clamp(x, grate.box().x, grate.box().getMaxX() - width);
+        vx = 0;
+        dropping = grate.isOpen() ? null : grate.box();
+        onGround = false;
+        coyoteTimer = 0;
+        y += 1;
+    }
+
+    private void updateHop(double dt) {
+        hopTimer -= dt;
+        double t = 1 - Math.max(hopTimer, 0) / HOP_TIME;
+        x = hopFrom + (hopTo - hopFrom) * t;
+        vx = 0;
+        vy = 0;
     }
 
     /** ¿Está escondida? Nadie la ve ni la oye. */
@@ -1276,6 +1483,13 @@ final class Player extends Entity {
     }
 
     private void startActions(PlayerInput input, double moveX, double moveY) {
+        if (isCramped()) {
+            // Sin sitio para levantarse no se salta, ni se ataca, ni se carga, ni se cura: como mucho, deslizarse.
+            if (input.wasPressed(Action.DASH)) {
+                startDash(input, moveX, moveY);
+            }
+            return;
+        }
         if (jumpBuffer > 0 && coyoteTimer > 0) {
             boolean flip = backpedal > 0; // Saltar retrocediendo: voltereta hacia atrás.
             jump();
@@ -1311,7 +1525,7 @@ final class Player extends Entity {
 
     /** ¿Se acaba de pulsar atacar y se puede? El bloqueo por parry enemigo lo impide. */
     private boolean attackPressed(PlayerInput input) {
-        return attackLock <= 0 && input.wasPressed(Action.ATTACK);
+        return attackLock <= 0 && !isCramped() && input.wasPressed(Action.ATTACK);
     }
 
     /** Duración del golpe en curso: el primero del combo es el rápido; los encadenados, más largos. */
@@ -1471,13 +1685,13 @@ final class Player extends Entity {
 
     /** El gancho sale de pie, agachado o desde la pared, y con la recarga lista. */
     private boolean canHook() {
-        return hookCooldown <= 0 && (state == State.NORMAL || state == State.CROUCH || state == State.WALL);
+        return hookCooldown <= 0 && !isCramped() && (state == State.NORMAL || state == State.CROUCH || state == State.WALL);
     }
 
     /** El agarre hacia donde se apunta; sin marcar nada, en diagonal hacia delante y arriba. */
     private Hook.Target findHook(World world, double moveX, double moveY) {
         boolean aiming = Math.hypot(moveX, moveY) >= AIM_THRESHOLD;
-        return Hook.find(world.getSolids(), world::isGrabbable, world.enemies(), centerX(), centerY(),
+        return Hook.find(world.getSolids(), world::isGrabbable, world.enemies(), world.ducts(), centerX(), centerY(),
                 aiming ? moveX : facing, aiming ? moveY : -1, width, height);
     }
 
@@ -1525,9 +1739,12 @@ final class Player extends Entity {
             return;
         }
         // Donde tiene que acabar: a caballo del borde, o pegado al costado del enemigo y a su altura.
-        double goalX = enemy == null ? hookTarget.x() - width / 2
+        Duct.Mouth mouth = hookTarget.mouth();
+        double goalX = mouth != null ? mouth.x() + mouth.inward() * (width / 2 + 4) - width / 2
+                : enemy == null ? hookTarget.x() - width / 2
                 : hookSide < 0 ? enemy.x - width : enemy.x + enemy.width;
-        double goalY = enemy == null ? hookTarget.y() - height : enemy.y + enemy.height - height;
+        double goalY = mouth != null ? mouth.floorY() - height
+                : enemy == null ? hookTarget.y() - height : enemy.y + enemy.height - height;
         double distance = Math.hypot(goalX - x, goalY - y);
         boolean touching = enemy != null && bounds().intersects(enemy.bounds());
         if (distance > HOOK_SPEED * dt && !touching) {
@@ -1542,7 +1759,9 @@ final class Player extends Entity {
         airDashAvailable = true;
         dashCooldown = 0;
         setState(State.NORMAL);
-        if (enemy == null) {
+        if (mouth != null) {
+            crouchInto(mouth);
+        } else if (enemy == null) {
             vx = hookTarget.inward() * HOOK_LEDGE_PUSH;
             vy = -HOOK_LEDGE_POP;
         } else {
@@ -1740,8 +1959,15 @@ final class Player extends Entity {
         if (dashCooldown > 0 || !(onGround || airDashAvailable)) {
             return;
         }
-        sounds.play(Sound.DASH);
         double length = Math.hypot(moveX, moveY);
+        if (isCramped()) {
+            if (onGround) { // Aquí el dash, con agacharse o sin él, es un deslizamiento.
+                sounds.play(Sound.DASH);
+                startSlide(Math.abs(moveX) > AIM_THRESHOLD ? (int) Math.signum(moveX) : facing, false);
+            }
+            return;
+        }
+        sounds.play(Sound.DASH);
         double dirX = length < AIM_THRESHOLD ? 0 : moveX / length;
         double dirY = length < AIM_THRESHOLD ? 0 : moveY / length;
         if (isClingingToWall() && dirX * wallSide > 0) {
@@ -1941,10 +2167,19 @@ final class Player extends Entity {
         }
         state = next;
         stateTime = 0;
-        setHeight(switch (next) {
+        double wanted = switch (next) {
             case SLIDE -> SLIDE_HEIGHT;
             case CROUCH -> CROUCH_HEIGHT;
             default -> HEIGHT;
-        });
+        };
+        // La regla general: si no hay sitio para levantarse, no se levanta. Lo que la dejaría de pie (acabar un
+        // deslizamiento, un golpe, caer abatida) la deja agachada.
+        if (wanted > height && !fits(wanted)) {
+            wanted = CROUCH_HEIGHT;
+            if (next == State.NORMAL) {
+                state = State.CROUCH;
+            }
+        }
+        setHeight(wanted);
     }
 }

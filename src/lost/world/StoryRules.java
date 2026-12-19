@@ -49,6 +49,8 @@ final class StoryRules implements GameRules {
     static final double STAKEOUT_MIN = 120;
     private static final double STAKEOUT_STEP = 20;
     private static final int STAKEOUT_SLOTS = 3;
+    /** Bajo un conducto, con varias salidas, se ponen así de cerca de la suya. */
+    static final double DUCT_STAKEOUT_MIN = 60;
     /** Ronda automática: alcance a cada lado, margen contra bordes y paredes, y recorrido mínimo. */
     static final double AUTO_PATROL_RANGE = 240;
     static final double AUTO_PATROL_MARGIN = 20;
@@ -294,13 +296,13 @@ final class StoryRules implements GameRules {
     }
 
     /**
-     * Eclipse se mete en un escondite. <b>Si alguien la ve</b> (un enemigo en combate con línea de visión hacia ella, o
+     * Eclipse se mete en un escondite o en un conducto. <b>Si alguien la ve</b> (un enemigo en combate con línea de visión hacia ella, o
      * uno sin activar que la tiene en su cono), ese y los que avise esperan fuera a que salga. <b>Si nadie la ve</b>,
      * los que la perseguían (los que no tienen a otro jugador a la vista) pierden el rastro: van al último sitio donde
      * la vieron, buscan unos 3 s y vuelven a patrullar, otra vez sin activar.
      */
     @Override
-    public void playerHid(World world, Player player, Hideout hideout) {
+    public void playerHid(World world, Player player, List<Point2D.Double> exits) {
         List<Enemy> witnesses = new ArrayList<>();
         for (Enemy enemy : world.enemies()) {
             if (!enemy.isAlive() || enemy.isThrown()) {
@@ -316,12 +318,12 @@ final class StoryRules implements GameRules {
         if (witnesses.isEmpty()) {
             boolean someoneElse = false;
             for (Player other : world.players()) {
-                someoneElse |= other != player && other.isAlive() && !other.isHidden();
+                someoneElse |= other != player && other.isAlive() && !other.isOutOfReach();
             }
             if (!someoneElse) {
                 for (Enemy enemy : world.enemies()) {
                     if (enemy.isAlert() && enemy.isAlive()) {
-                        enemy.loseTrack(hideout.x(), hideout.feetY());
+                        enemy.loseTrack(exits.getFirst().x, exits.getFirst().y);
                         fighting.remove(enemy); // Si vuelve a verla, podrá avisar otra vez.
                     }
                 }
@@ -337,13 +339,35 @@ final class StoryRules implements GameRules {
                 raiseAlarm(world, witness);
             }
         }
-        int[] onSide = new int[2];
-        for (Enemy enemy : world.enemies()) {
-            if (enemy.isAlert() && enemy.isAlive()) {
-                int side = enemy.centerX() >= hideout.x() ? 1 : 0;
-                double distance = STAKEOUT_MIN + (onSide[side]++ % STAKEOUT_SLOTS) * STAKEOUT_STEP;
-                enemy.stakeOut(player, hideout.x(), hideout.feetY(), distance);
+        stakeExits(world, player, exits);
+    }
+
+    /**
+     * Los que están en combate se reparten por las salidas (cada uno a la más cercana que no esté ya llena) y, en cada
+     * lado de cada una, se ponen a 120, 140 y 160 px. Con un solo sitio (un escondite) es lo de siempre; con varias
+     * salidas (un conducto) se acercan más, a mirar cada una.
+     */
+    private void stakeExits(World world, Player player, List<Point2D.Double> exits) {
+        List<Enemy> waiting = world.enemies().stream().filter(e -> e.isAlert() && e.isAlive()).toList();
+        int full = (waiting.size() + exits.size() - 1) / exits.size();
+        int[] taken = new int[exits.size()];
+        int[][] onSide = new int[exits.size()][2];
+        double near = exits.size() == 1 ? STAKEOUT_MIN : DUCT_STAKEOUT_MIN;
+        for (Enemy enemy : waiting) {
+            int best = -1;
+            double bestCost = Double.MAX_VALUE;
+            for (int i = 0; i < exits.size(); i++) {
+                double cost = Math.hypot(exits.get(i).x - enemy.centerX(), exits.get(i).y - enemy.y - enemy.height);
+                if (taken[i] < full && cost < bestCost) {
+                    best = i;
+                    bestCost = cost;
+                }
             }
+            Point2D.Double exit = exits.get(best);
+            taken[best]++;
+            int side = enemy.centerX() >= exit.x ? 1 : 0;
+            double distance = near + (onSide[best][side]++ % STAKEOUT_SLOTS) * STAKEOUT_STEP;
+            enemy.stakeOut(player, exit.x, exit.y, distance);
         }
     }
 

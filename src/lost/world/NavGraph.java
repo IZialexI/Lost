@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Por dónde pueden ir los enemigos: un grafo simple sobre los sólidos del nivel.
@@ -69,8 +70,16 @@ final class NavGraph {
     private final List<Surface> surfaces = new ArrayList<>();
     private final Map<Mobility, List<List<Link>>> links = new HashMap<>();
 
+    /** Sólidos que estorban pero no sirven de suelo (los conductos): no salen caras de ellos. */
+    private final Set<Rectangle2D.Double> noFooting;
+
     NavGraph(List<Rectangle2D.Double> solids) {
+        this(solids, Set.of());
+    }
+
+    NavGraph(List<Rectangle2D.Double> solids, Set<Rectangle2D.Double> noFooting) {
         this.solids = List.copyOf(solids);
+        this.noFooting = noFooting;
         buildSurfaces();
     }
 
@@ -181,6 +190,9 @@ final class NavGraph {
     private void buildSurfaces() {
         List<double[]> pieces = new ArrayList<>(); // left, right, y
         for (Rectangle2D.Double solid : solids) {
+            if (noFooting.contains(solid)) {
+                continue;
+            }
             List<double[]> free = new ArrayList<>();
             free.add(new double[] { solid.x, solid.getMaxX() });
             for (Rectangle2D.Double other : solids) {

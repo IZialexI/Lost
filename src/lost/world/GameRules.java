@@ -2,6 +2,7 @@ package lost.world;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
+import java.util.List;
 import java.util.Map;
 
 import lost.input.DeviceType;
@@ -71,10 +72,10 @@ interface GameRules {
     }
 
     /**
-     * Un jugador va a esconderse en {@code hideout} (aún no está dentro: se le puede ver). Los enemigos que lo ven
-     * esperan fuera; si nadie lo ve, pierden su rastro.
+     * Un jugador se mete en un escondite o en un conducto (aún no está dentro: se le puede ver). Los enemigos que lo
+     * ven esperan junto a las {@code exits} (puntos del suelo); si nadie lo ve, pierden su rastro.
      */
-    default void playerHid(World world, Player player, Hideout hideout) {
+    default void playerHid(World world, Player player, List<Point2D.Double> exits) {
     }
 
     /** ¿Nadie puede verla ahora aunque esté a la vista? (recién reaparecida en un punto de control). */

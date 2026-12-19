@@ -45,6 +45,7 @@ public final class LevelParser {
     private Level.Exit exit;
     private final List<Level.Rain> rains = new ArrayList<>();
     private final List<Level.Hideout> hideouts = new ArrayList<>();
+    private final List<Level.Duct> ducts = new ArrayList<>();
     /** Oleada en curso: los enemigos que vengan son de ella. Vuelve a 1 al empezar otra sección. */
     private int wave = 1;
     /** Sala en curso: los enemigos que vengan son de ella. Se cierra al empezar otra sección. */
@@ -142,9 +143,51 @@ public final class LevelParser {
                     words.length > 4 ? color(words[4]) : 0x080a18));
             case "luz" -> lights.add(light(words));
             case "escondite" -> hideouts.add(new Level.Hideout(hideoutType(words[1]), number(words, 2), number(words, 3)));
+            case "conducto" -> ducts.add(duct(words));
+            case "rejilla" -> grate(number(words, 1), number(words, 2));
             case "decorado" -> decor.add(new Level.Decor(words[1], number(words, 2), number(words, 3)));
             default -> throw new IllegalArgumentException("orden desconocida «" + words[0] + "»");
         }
+    }
+
+    /** Grosor de la chapa de un conducto, hueco de una rejilla y lo mínimo de chapa entre ella y el extremo. */
+    public static final double DUCT_PLATE = 12;
+    public static final double GRATE_WIDTH = 64;
+    private static final double GRATE_MARGIN = 40;
+    /** El interior de un conducto: cabe Eclipse agachada (34), no de pie (64). */
+    private static final double DUCT_MIN_INSIDE = 46;
+    private static final double DUCT_MAX_INSIDE = 50;
+
+    /** {@code conducto x y ancho alto [cerrado_izq] [cerrado_der]}. */
+    private static Level.Duct duct(String[] words) {
+        Rectangle2D.Double box = rect(words, 1);
+        double inside = box.height - 2 * DUCT_PLATE;
+        if (inside < DUCT_MIN_INSIDE || inside > DUCT_MAX_INSIDE) {
+            throw new IllegalArgumentException("el alto de un conducto va de 70 a 74");
+        }
+        boolean left = false;
+        boolean right = false;
+        for (int i = 5; i < words.length; i++) {
+            switch (words[i]) {
+                case "cerrado_izq" -> left = true;
+                case "cerrado_der" -> right = true;
+                default -> throw new IllegalArgumentException("se esperaba cerrado_izq o cerrado_der, no «" + words[i] + "»");
+            }
+        }
+        return new Level.Duct(box, left, right, new ArrayList<>());
+    }
+
+    /** {@code rejilla x y}: en el suelo del conducto (ya escrito) que pasa por ahí. */
+    private void grate(double x, double y) {
+        for (Level.Duct duct : ducts) {
+            Rectangle2D.Double box = duct.box();
+            if (Math.abs(box.getMaxY() - DUCT_PLATE - y) < 1 && x - GRATE_WIDTH / 2 >= box.x + GRATE_MARGIN
+                    && x + GRATE_WIDTH / 2 <= box.getMaxX() - GRATE_MARGIN) {
+                duct.grates().add(new Level.Grate(x, y));
+                return;
+            }
+        }
+        throw new IllegalArgumentException("la rejilla no cae en el suelo de ningún conducto (a 40 px de sus extremos)");
     }
 
     /** {@code solido x y ancho alto [material] [noagarre]}; sin material, sale de la forma. */
@@ -281,6 +324,7 @@ public final class LevelParser {
         backdrops.replaceAll(b -> Double.isNaN(b.floorY()) ? new Level.Backdrop(b.fromX(), b.toX(), b.theme(), start.y) : b);
         return new Level(name, subtitle, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
-                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains), music, List.copyOf(hideouts));
+                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains), music, List.copyOf(hideouts),
+                ducts.stream().map(d -> new Level.Duct(d.box(), d.closedLeft(), d.closedRight(), List.copyOf(d.grates()))).toList());
     }
 }

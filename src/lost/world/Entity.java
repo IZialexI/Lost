@@ -82,7 +82,7 @@ abstract class Entity {
 
         x += vx * dt;
         for (Rectangle2D.Double solid : world.getSolids()) {
-            if (vx != 0 && solid.intersects(x, y, width, height)) {
+            if (vx != 0 && !ignores(solid) && solid.intersects(x, y, width, height)) {
                 x = vx > 0 ? solid.x - width : solid.x + solid.width;
                 vx = 0;
                 collided = true;
@@ -92,7 +92,7 @@ abstract class Entity {
         onGround = false;
         y += vy * dt;
         for (Rectangle2D.Double solid : world.getSolids()) {
-            if (vy != 0 && solid.intersects(x, y, width, height)) {
+            if (vy != 0 && !ignores(solid) && solid.intersects(x, y, width, height)) {
                 if (vy > 0) {
                     y = solid.y - height;
                     onGround = true;
@@ -108,13 +108,18 @@ abstract class Entity {
             // carga): se sondra 1 px bajo los pies para que onGround no
             // dependa de que la gravedad lo haya empujado contra el suelo.
             for (Rectangle2D.Double solid : world.getSolids()) {
-                if (solid.intersects(x, y + height, width, 1)) {
+                if (!ignores(solid) && solid.intersects(x, y + height, width, 1)) {
                     onGround = true;
                     break;
                 }
             }
         }
         return collided;
+    }
+
+    /** ¿Atraviesa ahora este sólido? (Eclipse dejándose caer por una rejilla). */
+    protected boolean ignores(Rectangle2D.Double solid) {
+        return false;
     }
 
     /**

@@ -777,7 +777,7 @@ abstract class Enemy extends Entity {
      */
     protected final void fight(World world, double dt) {
         Player target = world.nearestLivingPlayer(this);
-        if (stakeOwner != null && !stakeOwner.isHidden()) {
+        if (stakeOwner != null && !stakeOwner.isOutOfReach()) {
             stakeOwner = null; // Ha salido: a pelear, pero con un respiro antes del primer ataque.
             graceLeft = STAKEOUT_GRACE;
             cancelAttack();

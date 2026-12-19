@@ -35,11 +35,13 @@ import java.util.List;
  * @param music    pista de {@code res/musica/} que suena en la pantalla, o {@code null}.
  * @param rains    tramos horizontales a la intemperie, donde llueve.
  * @param hideouts escondites donde Eclipse puede meterse (contenedor, armario, taquilla).
+ * @param ducts    conductos de ventilación, con sus rejillas.
  */
 public record Level(String name, String subtitle, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
         List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
-        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music, List<Hideout> hideouts) {
+        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music, List<Hideout> hideouts,
+        List<Duct> ducts) {
 
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }
@@ -112,6 +114,17 @@ public record Level(String name, String subtitle, double width, double height, S
         public String word() {
             return word;
         }
+    }
+
+    /**
+     * Un conducto de ventilación: el tubo de chapa que ocupa {@code box}, colgado de un techo o de una losa. Las
+     * boca de cada lado va abierta salvo que se cierre (si da a una pared).
+     */
+    public record Duct(Rectangle2D.Double box, boolean closedLeft, boolean closedRight, List<Grate> grates) {
+    }
+
+    /** Una rejilla en el suelo de un conducto: centrada en {@code x}, con su cara de arriba en {@code y}. */
+    public record Grate(double x, double y) {
     }
 
     /** Entre estas dos x llueve. */

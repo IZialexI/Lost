@@ -144,6 +144,9 @@ public final class World {
     private static final int MAX_NEON_LIGHTS = 16;
     /** Un enemigo más lejos de la vista que esto (px) no puede iluminarla: su cono de visión es lo que más llega. */
     private static final double ENEMY_LIGHT_REACH = Enemy.VISION_RANGE + 40;
+    /** La poca luz que dejan pasar las rejillas de los conductos hacia abajo. */
+    private static final double GRATE_LIGHT_RADIUS = 80;
+    private static final double GRATE_LIGHT = 0.4;
     /** Brillo mínimo alrededor de cada jugador. */
     private static final double PLAYER_GLOW_RADIUS = 150;
     private static final double PLAYER_GLOW = 0.5;
@@ -157,6 +160,10 @@ public final class World {
     private final GameRules rules;
     /** Los escondites del nivel, con quién hay dentro. */
     private final List<Hideout> hideouts = new ArrayList<>();
+    /** Los conductos de ventilación; sus sólidos están en {@link #solids}. */
+    private final List<Duct> ducts = new ArrayList<>();
+    /** Sólidos que no sirven de suelo a los enemigos: los de los conductos. */
+    private final Set<Rectangle2D.Double> noFooting = Collections.newSetFromMap(new IdentityHashMap<>());
     /** Por jugador: ¿tenía «arriba» pulsado el paso anterior? (para el flanco) y cuánto falta para poder cambiar. */
     private final boolean[] upHeld = new boolean[2];
     private final double[] hideLock = new double[2];
@@ -313,6 +320,16 @@ public final class World {
                 notGrabbable.add(solid);
             }
         }
+        for (Level.Duct data : level.ducts()) {
+            Duct duct = new Duct(data);
+            ducts.add(duct);
+            for (Rectangle2D.Double solid : duct.solids()) {
+                solids.add(solid);
+                materials.put(solid, Level.Material.INVISIBLE); // Los pinta el conducto, no el escenario.
+                notGrabbable.add(solid); // Al gancho se ofrecen las bocas, no sus esquinas.
+                noFooting.add(solid);
+            }
+        }
         List<Camera.FixedZone> zones = new ArrayList<>();
         for (Level.CameraZone zone : level.cameras()) {
             zones.add(new Camera.FixedZone(zone.area(), zone.center()));
@@ -347,6 +364,10 @@ public final class World {
             }
             // En una cinemática cada jugador sigue su guion, no su mando.
             players.get(i).update(isCutscene() ? rules.cutscene().inputOf(i) : inputs.get(i), this, dt);
+            updateDuctCover(players.get(i));
+        }
+        for (Duct duct : ducts) {
+            duct.update(dt, players.stream().anyMatch(p -> p.duct() == duct));
         }
         resolveShockwave();
         makeFootstepNoise();
@@ -498,6 +519,10 @@ public final class World {
         for (Hideout hideout : hideouts) {
             hideout.render(scene); // Son decorado del sitio: sin ellos faltarían muebles en las salas.
         }
+        for (Duct duct : ducts) {
+            duct.renderBack(scene);
+            duct.renderFront(scene);
+        }
         lighting.renderFixtures(scene, camera.view());
         scene.dispose();
 
@@ -519,6 +544,9 @@ public final class World {
         lighting.renderFixtures(g, camera.view());
         effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
+        for (Duct duct : ducts) {
+            duct.renderBack(g);
+        }
         for (Enemy enemy : enemies) {
             if (!camera.sees(enemy.bounds(), ENEMY_LIGHT_REACH)) {
                 continue;
@@ -543,6 +571,9 @@ public final class World {
             Graphics2D copy = (Graphics2D) g.create();
             players.get(i).render(copy);
             copy.dispose();
+        }
+        for (Duct duct : ducts) {
+            duct.renderFront(g);
         }
         renderShockwave(g);
     }
@@ -595,6 +626,11 @@ public final class World {
             lighting.addLight(blast.x(), blast.y(), blast.radius() * 2.2, BLAST_LIGHT, Math.max(0, life));
         }
         rules.collectLights(lighting, clock);
+        for (Duct duct : ducts) {
+            for (Duct.Grate grate : duct.grates()) {
+                lighting.addLight(grate.x(), duct.box().getMaxY() + 20, GRATE_LIGHT_RADIUS, 0x90D8FF, GRATE_LIGHT);
+            }
+        }
         for (Enemy enemy : enemies) {
             if (camera.sees(enemy.bounds(), ENEMY_LIGHT_REACH)) {
                 enemy.collectLights(this, lighting); // Su cono de visión y la porra eléctrica.
@@ -686,7 +722,7 @@ public final class World {
      */
     NavGraph navGraph() {
         if (navGraph == null || navSolids != solids.size()) {
-            navGraph = new NavGraph(solids);
+            navGraph = new NavGraph(solids, noFooting);
             navSolids = solids.size();
         }
         return navGraph;
@@ -799,7 +835,8 @@ public final class World {
         }
         for (Hideout hideout : hideouts) {
             if (hideout.isFree() && hideout.isInFront(player)) {
-                rules.playerHid(this, player, hideout); // Antes de entrar: así se sabe quién la ve esconderse.
+                // Antes de entrar: así se sabe quién la ve esconderse.
+                rules.playerHid(this, player, List.of(new Point2D.Double(hideout.x(), hideout.feetY())));
                 hideout.enter(player);
                 player.setHidden(true);
                 hideLock[index] = Hideout.SWITCH_LOCK;
@@ -850,7 +887,7 @@ public final class World {
 
     /** ¿Está donde nadie la ve (escondida, o recién reaparecida en un punto de control)? */
     boolean isConcealed(Player player) {
-        return player.isHidden() || rules.isConcealed(player);
+        return player.isOutOfReach() || rules.isConcealed(player);
     }
 
     /**
@@ -1046,16 +1083,54 @@ public final class World {
 
     /**
      * El jugador vivo más cercano a {@code from}, o {@code null} si todos
-     * caen (o están escondidos): los enemigos van a por el que más tienen delante.
+     * caen (o están escondidos o en un conducto): los enemigos van a por el que más tienen delante.
      */
     Player nearestLivingPlayer(Entity from) {
         Player nearest = null;
         for (Player player : players) {
-            if (player.isAlive() && !player.isHidden() && (nearest == null || from.distanceTo(player) < from.distanceTo(nearest))) {
+            if (player.isAlive() && !player.isOutOfReach() && (nearest == null || from.distanceTo(player) < from.distanceTo(nearest))) {
                 nearest = player;
             }
         }
         return nearest;
+    }
+
+    /**
+     * ¿Está ese jugador dentro de un conducto? Al meterse, las reglas deciden quién lo ha visto (con ella donde aún
+     * estaba fuera): los que sí esperan en las salidas; si nadie, la pierden.
+     */
+    private void updateDuctCover(Player player) {
+        Duct now = null;
+        for (Duct duct : ducts) {
+            if (duct.contains(player.centerX(), player.y + player.height / 2)) {
+                now = duct;
+            }
+        }
+        if (now != null && player.duct() == null) {
+            List<Point2D.Double> exits = floorBelow(now.exits());
+            player.atLastOpenSpot(() -> rules.playerHid(this, player, exits));
+        }
+        player.enterDuct(now);
+    }
+
+    /** Lleva cada salida hasta el suelo que tiene debajo, sin contar los conductos: ahí se espera. */
+    private List<Point2D.Double> floorBelow(List<Point2D.Double> exits) {
+        List<Point2D.Double> floors = new ArrayList<>();
+        for (Point2D.Double exit : exits) {
+            double floor = level.height();
+            for (Rectangle2D.Double solid : solids) {
+                if (!noFooting.contains(solid) && solid.x <= exit.x && solid.getMaxX() >= exit.x && solid.y >= exit.y
+                        && solid.y < floor) {
+                    floor = solid.y;
+                }
+            }
+            floors.add(new Point2D.Double(exit.x, floor));
+        }
+        return floors;
+    }
+
+    List<Duct> ducts() {
+        return ducts;
     }
 
     /** La ronda en curso, empezando en 1 (0 en los modos sin rondas). */
@@ -1152,7 +1227,7 @@ public final class World {
                 continue;
             }
             for (Player player : players) {
-                if (player.isHidden() || !hitbox.intersects(player.bounds())) {
+                if (player.isOutOfReach() || !hitbox.intersects(player.bounds())) {
                     continue;
                 }
                 Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled(),
@@ -1246,7 +1321,7 @@ public final class World {
             } else {
                 // Una bala solo puede alcanzar a un jugador: al primero que la toca.
                 for (Player player : players) {
-                    if (!player.isAlive() || player.isHidden() || !bullet.bounds().intersects(player.bounds())) {
+                    if (!player.isAlive() || player.isOutOfReach() || !bullet.bounds().intersects(player.bounds())) {
                         continue;
                     }
                     switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
@@ -1465,7 +1540,7 @@ public final class World {
     private void pushPlayerOutOfEnemies() {
         for (Player player : players) {
             if (player.isDashing() || player.isPiercing() || player.isSliding() || player.isHooking()
-                    || !player.isAlive() || player.isHidden()) {
+                    || !player.isAlive() || player.isOutOfReach()) {
                 continue;
             }
             for (Enemy enemy : enemies) {
@@ -1546,6 +1621,7 @@ public final class World {
     private Player createPlayer(int index, double centerX, double feetY, double health) {
         Player player = new Player(centerX, feetY, index == 1, health, sounds);
         player.x -= player.width / 2; // Los sitios de salida son el centro de los pies.
+        player.fitInto(this); // Junto a un compañero metido en un conducto, sale ya agachado.
         return player;
     }
 
