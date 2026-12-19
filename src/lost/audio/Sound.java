@@ -34,6 +34,8 @@ public enum Sound {
     ELEVATOR("ascensor", 1, 0.7, true),
     /** Un enemigo ha visto a alguien: es el aviso del sigilo, a la vez que su «!». */
     ALERT("alerta", 1, 0.7, true),
+    /** El dron se estrella y explota: el sonido más fuerte del juego, porque mata a todo lo que alcanza. */
+    EXPLOSION("explosion", 1, 0.9, true),
     /** El tiempo se frena y vuelve a la normalidad: estos dos marcan el cambio, así que no se frenan. */
     TIME_SLOWS("lento", 1, 0.8, false),
     TIME_RESUMES("normal", 1, 0.8, false);
