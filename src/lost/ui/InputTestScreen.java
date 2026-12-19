@@ -58,9 +58,7 @@ public final class InputTestScreen {
     public void render(Graphics2D g, DeviceType device, List<DeviceState> devices) {
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(Fonts.title(44f));
-            MenuPainter.centered(copy, width, "Prueba de entrada", 70);
+            MenuPainter.title(copy, width, "Prueba de entrada", 44f, 70);
 
             int shown = Math.min(devices.size(), MAX_DEVICES);
             int columnWidth = width / MAX_DEVICES;
@@ -75,7 +73,10 @@ public final class InputTestScreen {
 
     /** Un dispositivo: su nombre, una fila por acción (iluminada si se mantiene) y su stick. */
     private void renderDevice(Graphics2D g, DeviceState device, int left, int top) {
-        MenuPainter.panel(g, left - 16, top - 46, width / MAX_DEVICES - 48, 470);
+        // El panel crece lo justo para que el stick (con el punto hasta el
+        // borde del recorrido) quede dentro; sin stick, el de siempre.
+        int panelHeight = device.hasStick() ? 566 : 470;
+        MenuPainter.panel(g, left - 16, top - 46, width / MAX_DEVICES - 48, panelHeight);
         g.setColor(MenuPainter.TEXT);
         g.setFont(Fonts.text(32f));
         g.drawString(device.name(), left, top);
@@ -86,7 +87,9 @@ public final class InputTestScreen {
             boolean lit = device.held().contains(action);
             g.setColor(lit ? ROW_LIT : ROW_IDLE);
             g.fillRoundRect(left, y, rowWidth, ROW_HEIGHT - 4, 10, 10);
-            Glyphs.draw(g, action, device.type(), left + 8, y + 3, ROW_HEIGHT - 10);
+            // Texto mínimo de 16 px: con el glifo de 19 px los nombres de
+            // tecla («ESCAPE», «Options»…) salían a ~10 px y no se leían.
+            Glyphs.draw(g, action, device.type(), left + 8, y + 3, ROW_HEIGHT - 10, 16f);
             g.setColor(lit ? Color.WHITE : MenuPainter.DIM);
             g.setFont(Fonts.text(22f));
             g.drawString(action.getLabel(), left + 130, y + ROW_HEIGHT / 2 + 3);

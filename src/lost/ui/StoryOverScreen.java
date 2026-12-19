@@ -1,5 +1,7 @@
 package lost.ui;
 
+import java.awt.BasicStroke;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -48,7 +50,7 @@ public final class StoryOverScreen {
     public void render(Graphics2D g, DeviceType device) {
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            MenuPainter.title(copy, width, "HAS CAÍDO", 56f, 170);
+            renderTitle(copy);
 
             MenuPainter.panel(copy, width / 2 - 390, 232, 780, 60);
             copy.setFont(Fonts.text(40f));
@@ -60,5 +62,40 @@ public final class StoryOverScreen {
             copy.dispose();
         }
         MenuPainter.hints(g, height, device, "Menú");
+    }
+
+    /**
+     * «HAS CAÍDO» a mano: la Press Start 2P dibuja la «Í» como si fuera
+     * minúscula, así que se escribe la I mayúscula normal y se le pinta la
+     * tilde encima. Mismo estilo que {@link MenuPainter#title}: cian con
+     * sombra magenta desplazada 4 px.
+     */
+    private void renderTitle(Graphics2D g) {
+        float size = 56f;
+        g.setFont(Fonts.title(size));
+        FontMetrics fm = g.getFontMetrics();
+        String prefix = "HAS CA";
+        String rest = "DO";
+        int x = (width - fm.stringWidth(prefix + "I" + rest)) / 2;
+        int iX = x + fm.stringWidth(prefix);
+        int iWidth = fm.charWidth('I');
+        int baseline = 170;
+        for (int pass = 0; pass < 2; pass++) {
+            int dx = pass * 4; // La sombra magenta va desplazada, como en los títulos.
+            g.setColor(pass == 0 ? MenuPainter.MAGENTA : MenuPainter.CYAN);
+            g.drawString(prefix, x + dx, baseline + dx);
+            g.drawString("I", iX + dx, baseline + dx);
+            g.drawString(rest, iX + iWidth + dx, baseline + dx);
+        }
+        // La tilde, un zigzag pixel por encima de la I (el glyph ocupa todo
+        // el alto tipográfico, así que se apoya con un hueco justo sobre él).
+        g.setColor(MenuPainter.CYAN);
+        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        int mid = iX + iWidth / 2;
+        int top = baseline - (int) size - 12;
+        g.drawLine(mid - 9, top + 5, mid - 3, top);
+        g.drawLine(mid - 3, top, mid + 3, top + 5);
+        g.drawLine(mid + 3, top + 5, mid + 9, top);
+        g.setStroke(new BasicStroke());
     }
 }

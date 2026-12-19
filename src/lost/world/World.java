@@ -1318,9 +1318,9 @@ public final class World {
 
     private void renderHud(Graphics2D g, DeviceType device) {
         // Ronda actual, arriba a la derecha, con el mismo estilo de texto
-        // del resto del HUD.
+        // del resto del HUD (18 px, para que se lea sin esfuerzo).
         g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 18f));
         String roundText = rules.hudText();
         g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
         rules.renderHud(g, device, width);
@@ -1341,12 +1341,14 @@ public final class World {
             x += Glyphs.drawPrompt(g, action, action == Action.EXIT ? "Pausa" : action.getLabel(), device, x, y, size) + 20;
         }
         g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
+        // A 18 px la ayuda no cabe en una línea: va partida en dos, por
+        // encima de la fila de glifos (cuyo borde superior queda en y - 24).
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 18f));
         String move = device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta";
-        g.drawString("Moverse: " + move + "   ·   Correr: mantener Dash" +
-                "   ·   Deslizarse: agachado + Dash, o agacharse al caer"
-                + "   ·   Caer rápido: abajo en el aire   ·   Onda: Dash abajo en el aire"
-                + "   ·   Especial: mantener y soltar", 24, y - 9);
+        g.drawString("Moverse: " + move + "   ·   Correr: mantener Dash"
+                + "   ·   Deslizarse: agachado + Dash, al agacharse corriendo o al agacharse al caer", 24, y - 57);
+        g.drawString("Caer rápido: abajo en el aire   ·   Onda: Dash abajo en el aire"
+                + "   ·   Especial: mantener y soltar", 24, y - 33);
     }
 
     /**
@@ -1432,7 +1434,8 @@ public final class World {
         g.setColor(new Color(POWER.getRed(), POWER.getGreen(), POWER.getBlue(), 160));
         g.fillRect(x, y + size - fillHeight, size, fillHeight);
         g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 10f));
+        // A 14 px el número sigue cabiendo en el cuadrado de 22 px.
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 14f));
         g.drawString(String.format("%.1f", remaining), x + 2, y + size - 3);
         return x + size + 8;
     }

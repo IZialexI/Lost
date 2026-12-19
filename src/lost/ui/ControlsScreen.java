@@ -39,6 +39,8 @@ public final class ControlsScreen {
     private static final int FIRST_ROW_Y = 128;
     private static final int ROW_HEIGHT = 36;
     private static final int GLYPH_SIZE = 26;
+    /** El marcador de la banda acaba en x=98; el texto de las filas empieza tras un hueco. */
+    private static final int LABEL_X = 110;
     /** La fila que espera pulsación se avisa en dorado, como la barra de la prueba de entrada. */
     private static final Color PENDING = new Color(240, 200, 60);
 
@@ -125,10 +127,12 @@ public final class ControlsScreen {
     }
 
     public void render(Graphics2D g, DeviceType device) {
-        band.layoutAndDraw(g, width, FIRST_ROW_Y + 26);
         Graphics2D copy = (Graphics2D) g.create();
         try {
+            // Orden de capas: panel, luego la banda y al final los textos.
+            // Al revés la banda quedaba apagada bajo el panel translúcido.
             MenuPainter.panel(g, 24, 96, width - 48, (rows.size() + 1) * ROW_HEIGHT + 40);
+            band.layoutAndDraw(copy, width, FIRST_ROW_Y + 26);
             MenuPainter.title(copy, width, "Controles", 44f, 80);
 
             // El glifo del mando sale con el aspecto del último mando usado;
@@ -137,7 +141,7 @@ public final class ControlsScreen {
             DeviceType pad = device == DeviceType.PLAYSTATION ? DeviceType.PLAYSTATION : DeviceType.XBOX;
             copy.setFont(Fonts.text(22f));
             copy.setColor(MenuPainter.DIM);
-            copy.drawString("Acción", 60, 118);
+            copy.drawString("Acción", LABEL_X, 118);
             copy.drawString("Teclado y ratón", 460, 118);
             copy.drawString("Mando", 760, 118);
 
@@ -165,7 +169,7 @@ public final class ControlsScreen {
         g.setColor(waiting ? PENDING : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
         g.setFont(Fonts.text(26f));
         String label = index < rows.size() ? rows.get(index).getLabel() : RESET_LABEL;
-        g.drawString(label, 60, top + 26);
+        g.drawString(label, LABEL_X, top + 26);
         if (index < rows.size()) {
             Action action = rows.get(index);
             Glyphs.draw(g, action, DeviceType.KEYBOARD, 460, top, GLYPH_SIZE);

@@ -54,6 +54,16 @@ public final class Glyphs {
      * @return el ancho dibujado, para poder colocar lo siguiente a su derecha.
      */
     public static int draw(Graphics2D g, Action action, DeviceType device, int x, int y, int size) {
+        return draw(g, action, device, x, y, size, 0);
+    }
+
+    /**
+     * Igual que {@link #draw}, pero con un tamaño mínimo de texto para las
+     * teclas y botones con nombre («ESCAPE», «Options»…): en glifos
+     * pequeños el 55 % del tamaño sale ilegible, y la tecla se ensancha
+     * lo necesario para que quepa.
+     */
+    public static int draw(Graphics2D g, Action action, DeviceType device, int x, int y, int size, float minTextSize) {
         // Se trabaja sobre una copia del contexto gráfico: así los cambios de
         // color, fuente o grosor de línea no afectan a quien nos llama.
         Graphics2D copy = (Graphics2D) g.create();
@@ -62,14 +72,14 @@ public final class Glyphs {
                 return switch (action.getKey()) {
                     case Keyboard.MOUSE_LEFT, Keyboard.MOUSE_MIDDLE, Keyboard.MOUSE_RIGHT ->
                         drawMouse(copy, action.getKey(), x, y, size);
-                    default -> drawLabel(copy, KeyEvent.getKeyText(action.getKey()), KEY_FILL, KEY_TEXT, x, y, size);
+                    default -> drawLabel(copy, KeyEvent.getKeyText(action.getKey()), KEY_FILL, KEY_TEXT, x, y, size, minTextSize);
                 };
             }
             Button button = action.getButton();
             return switch (button) {
                 case SOUTH, EAST, WEST, NORTH -> drawFaceButton(copy, button, device, x, y, size);
                 case DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT -> drawDpad(copy, button, x, y, size);
-                default -> drawLabel(copy, label(button, device), BUTTON_FILL, BUTTON_TEXT, x, y, size);
+                default -> drawLabel(copy, label(button, device), BUTTON_FILL, BUTTON_TEXT, x, y, size, minTextSize);
             };
         } finally {
             copy.dispose();
@@ -231,9 +241,10 @@ public final class Glyphs {
     }
 
     /** Rectángulo redondeado con texto: teclas y botones con nombre. */
-    private static int drawLabel(Graphics2D g, String text, Color fill, Color textColor, int x, int y, int size) {
-        g.setFont(Fonts.text(size * 0.55f));
-        // Como mínimo es cuadrado; si el texto es largo ("Intro"), se ensancha.
+    private static int drawLabel(Graphics2D g, String text, Color fill, Color textColor, int x, int y, int size,
+            float minTextSize) {
+        g.setFont(Fonts.text(Math.max(minTextSize, size * 0.55f)));
+        // Como mínimo es cuadrado; si el texto es largo ("Tabulador"), se ensancha.
         int width = Math.max(size, g.getFontMetrics().stringWidth(text) + size / 2);
 
         g.setColor(fill);
