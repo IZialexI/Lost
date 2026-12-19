@@ -117,7 +117,7 @@ public record Level(String name, String subtitle, double width, double height, S
     }
 
     /**
-     * Un conducto de ventilación: el tubo de chapa que ocupa {@code box}, colgado de un techo o de una losa. Las
+     * Un conducto de ventilación: el tubo de chapa que ocupa {@code box}, colgado de un techo o de una losa. La
      * boca de cada lado va abierta salvo que se cierre (si da a una pared).
      */
     public record Duct(Rectangle2D.Double box, boolean closedLeft, boolean closedRight, List<Grate> grates) {
