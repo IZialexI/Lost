@@ -444,6 +444,35 @@ public final class World {
         renderAnnouncement(g);
     }
 
+    /**
+     * Solo el escenario, para el fondo de los menús: parallax, sólidos, decorado,
+     * lámparas, lluvia y luz, sin jugadores, enemigos, conos, HUD ni avisos. La
+     * vista se centra en ({@code centerX}, {@code centerY}), limitada a los
+     * bordes del nivel. No llama a {@link #update} ni cambia nada de la partida.
+     *
+     * @param time segundos de animación del escenario (lluvia, parpadeos de neón).
+     */
+    public void renderBackdrop(Graphics2D g, double centerX, double centerY, double time) {
+        camera.setCenter(centerX, centerY);
+        int viewX = camera.viewX();
+        int viewY = camera.viewY();
+        scenery.renderBackground(g, viewX, viewY, 0, 0, time);
+
+        Graphics2D scene = (Graphics2D) g.create();
+        scene.translate(-viewX, -viewY);
+        scenery.renderSolids(scene, solids, materials, this, camera);
+        scenery.renderDecor(scene, camera);
+        lighting.renderFixtures(scene, camera.view());
+        scene.dispose();
+
+        rain.render(g, viewX, viewY, time);
+        if (lighting.isActive()) {
+            // Solo las luces fijas del nivel: aquí no hay nadie que brille.
+            lighting.addFixedLights(time, camera.view());
+            lighting.render(g, viewX, viewY, 0, 0);
+        }
+    }
+
     /** Todo lo que el mundo oscurece con la luz: escenario, sangre, polvo y personajes. */
     private void renderScene(Graphics2D g) {
         scenery.renderSolids(g, solids, materials, this, camera);

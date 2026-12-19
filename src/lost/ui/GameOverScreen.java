@@ -48,7 +48,6 @@ public final class GameOverScreen {
 
     /** Dibuja las cifras y las opciones con los glifos del dispositivo activo. */
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);

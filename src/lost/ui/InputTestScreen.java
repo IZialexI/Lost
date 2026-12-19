@@ -56,7 +56,6 @@ public final class InputTestScreen {
     }
 
     public void render(Graphics2D g, DeviceType device, List<DeviceState> devices) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);

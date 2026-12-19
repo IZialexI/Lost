@@ -73,7 +73,6 @@ public final class LevelSelectScreen {
 
     /** Dibuja el selector: título y las pantallas centradas. */
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);

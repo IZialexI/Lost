@@ -23,6 +23,7 @@ import lost.ui.Fonts;
 import lost.ui.GameOverScreen;
 import lost.ui.InputTestScreen;
 import lost.ui.LevelSelectScreen;
+import lost.ui.MenuBackdrop;
 import lost.ui.LevelTransition;
 import lost.ui.MenuScreen;
 import lost.ui.OptionsScreen;
@@ -90,6 +91,10 @@ public final class Game implements Runnable {
     private final ProgressStore progressStore = ProgressStore.defaults();
     /** Qué pantallas se han terminado: aparte de la partida, para que el selector las recuerde. */
     private final CompletedStore completedStore = CompletedStore.defaults();
+    /** La última pantalla jugada: el fondo de los menús es esa pantalla al volver de una partida. */
+    private final LastLevelStore lastLevelStore = LastLevelStore.defaults();
+    /** El fondo en movimiento de todos los menús (la última pantalla jugada); lo avanza y lo pinta {@code Game}. */
+    private MenuBackdrop backdrop;
     private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT, mixer);
     private final Window window;
 
@@ -145,6 +150,7 @@ public final class Game implements Runnable {
         menu.setRecord(record);
         bindings.load(); // Los controles guardados, si los hay; si no, los predeterminados.
         optionsStore.load(); // Opciones guardadas (sangre...).
+        backdrop = new MenuBackdrop(lastLevel(), WIDTH, HEIGHT);
     }
 
     /** Arranca el bucle en un hilo propio para no bloquear el de Swing. */
@@ -193,6 +199,29 @@ public final class Game implements Runnable {
         window.close();
     }
 
+    /** La última pantalla jugada, o la primera si no hay registro o su fichero ya no existe. */
+    private String lastLevel() {
+        String file = lastLevelStore.load();
+        return file != null && LevelParser.exists(file) ? file : FIRST_STORY_LEVEL;
+    }
+
+    /**
+     * Se guarda al empezar cualquier partida (Historia, Supervivencia o
+     * Entrenamiento): el fondo de los menús pasa a ser esa pantalla al volver.
+     */
+    private void rememberLevel(String levelFile) {
+        lastLevelStore.save(levelFile);
+        backdrop = new MenuBackdrop(levelFile, WIDTH, HEIGHT);
+    }
+
+    /** Los estados que se ven sobre el fondo de los menús. En la pausa y el menú de enemigos se ve la partida congelada debajo. */
+    private boolean onBackdrop(State state) {
+        return switch (state) {
+            case MENU, STORY_MENU, LEVEL_SELECT, OPTIONS, CONTROLS, INPUT_TEST, SOUND, GAMEOVER, STORY_OVER, DEMO_END -> true;
+            default -> false;
+        };
+    }
+
     /** Avanza la lógica del estado actual un paso fijo. */
     private void update() {
         input.poll();
@@ -200,6 +229,9 @@ public final class Game implements Runnable {
             // Esc / Start abre la pausa o vuelve atrás: suena como confirmar. En la
             // prueba de entrada no hace nada hasta mantenerlo.
             mixer.play(Sound.PARRY);
+        }
+        if (onBackdrop(state)) {
+            backdrop.advance(SECONDS_PER_UPDATE); // El fondo se mueve en todos los menús, sin saltos entre ellos.
         }
         switch (state) {
             case MENU -> updateMenu();
@@ -535,6 +567,7 @@ public final class Game implements Runnable {
     private void startTraining() {
         inStory = false;
         inTraining = true;
+        rememberLevel("entrenamiento");
         if (trainingScreen == null) {
             trainingScreen = new TrainingScreen(WIDTH, HEIGHT, mixer); // Entrando desde el menú principal: cantidades por defecto.
         }
@@ -544,6 +577,7 @@ public final class Game implements Runnable {
     private void startSurvival() {
         inStory = false; // En Supervivencia no hay progreso que guardar.
         inTraining = false;
+        rememberLevel("supervivencia");
         startGame(new World(WIDTH, HEIGHT, mixer), this::showSurvivalEnd);
     }
 
@@ -555,6 +589,7 @@ public final class Game implements Runnable {
     private void startStory(String level, int checkpoint, World.Carry carry) {
         storyLevel = level;
         storyEntry = carry;
+        rememberLevel(level);
         transition = null; // Un reintento o una pantalla nueva no heredan un fundido a medias.
         inStory = true;
         inTraining = false;
@@ -632,6 +667,9 @@ public final class Game implements Runnable {
     private void render(Graphics2D g) {
         g.setFont(Fonts.text(16)); // La fuente del juego: el HUD y quien no ponga fuente propia heredan esta.
         DeviceType device = input.getActiveDevice();
+        if (onBackdrop(state)) {
+            backdrop.render(g); // Detrás de la pantalla: el fondo es el mismo en todos los menús.
+        }
         switch (state) {
             case MENU -> menu.render(g, device);
             case OPTIONS -> options.render(g, device, window.isFullscreen(), GameOptions.blood());

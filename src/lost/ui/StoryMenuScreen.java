@@ -56,7 +56,6 @@ public final class StoryMenuScreen {
 
     /** Dibuja el menú; con partida guardada, dónde se quedó, en pequeño bajo el título. */
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);

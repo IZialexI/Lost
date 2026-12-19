@@ -25,11 +25,6 @@ final class MenuPainter {
         // Solo métodos estáticos.
     }
 
-    static void background(Graphics2D g, int width, int height) {
-        g.setColor(BACKGROUND);
-        g.fillRect(0, 0, width, height);
-    }
-
     /**
      * Triángulo relleno como marcador o flecha (dir 1 a la derecha, -1 a la izquierda), centrado
      * verticalmente en {@code centerY}: «Jersey 10» no trae «▶» ni «◀» y saldrían como cuadrado.

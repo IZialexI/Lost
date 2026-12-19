@@ -49,7 +49,6 @@ public final class MenuScreen {
 
     /** Dibuja el menú: título, récord, opciones y los glifos del dispositivo activo. */
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);

@@ -49,7 +49,6 @@ public final class OptionsScreen {
     public void render(Graphics2D g, DeviceType device, boolean fullscreen, boolean blood) {
         list.setLabel(FULLSCREEN_INDEX, LABELS[FULLSCREEN_INDEX] + (fullscreen ? ": sí" : ": no"));
         list.setLabel(BLOOD_INDEX, LABELS[BLOOD_INDEX] + (blood ? ": sí" : ": no"));
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
