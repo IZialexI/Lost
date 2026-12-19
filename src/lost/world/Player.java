@@ -195,6 +195,11 @@ final class Player extends Entity {
 
     // Deslizamiento.
     private static final double SLIDE_SPEED = 650;
+    /**
+     * Corriendo por el suelo (540), agacharse desliza; andando (250), no.
+     * Este umbral separa los dos casos: por debajo se agacha como siempre.
+     */
+    private static final double RUN_SLIDE_MIN_SPEED = 400;
     private static final double SLIDE_TIME = 0.42;
     /** Velocidad mínima hacia delante al saltar desde el deslizamiento (si ya iba más rápido, se conserva). */
     private static final double SLIDE_JUMP_SPEED = 1000;
@@ -491,6 +496,13 @@ final class Player extends Entity {
                             if (justLanded && direction != 0) {
                                 sounds.play(Sound.DASH); // Los que vienen de un dash ya han sonado.
                                 startSlide(direction, false);
+                            } else if (Math.abs(vx) >= RUN_SLIDE_MIN_SPEED) {
+                                // Corriendo: agacharse desliza hacia donde se corría. La
+                                // velocidad se guarda antes, porque startSlide la resetea.
+                                double carried = Math.abs(vx);
+                                startSlide((int) Math.signum(vx), false);
+                                slideSpeed = Math.max(carried, SLIDE_SPEED);
+                                sounds.play(Sound.DASH);
                             } else {
                                 setState(State.CROUCH);
                             }

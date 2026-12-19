@@ -65,8 +65,12 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
     cancela el deslizamiento y el dash **en tierra** (en el aire, el dash no
     se cancela): el salto arrastra `vx` tal cual, sin recortes.
   - **Deslizamiento** (0,42 s): el cuerpo baja a menos de la mitad y pasa por
-    debajo de las balas. Se hace de dos formas:
+    debajo de las balas. Se hace de tres formas:
     - **agachado + dash**, en el suelo, hacia donde se marque o se mire;
+    - **agacharse corriendo por el suelo** (|vx| ≥ 400 px/s, `RUN_SLIDE_MIN_SPEED`):
+      desliza hacia donde corría conservando la velocidad que llevaba, con el
+      mínimo de siempre (650 px/s); andando —por debajo de 400, como el 250— se
+      agacha como siempre. El deslizamiento al caer manda sobre este.
     - **agacharse mantenido justo al caer**, venga de un dash, un salto o un
       borde. Va hacia donde se empuja o, sin empujar, hacia donde lleva la
       inercia (desde 250 px/s); cayendo a plomo solo se agacha.
