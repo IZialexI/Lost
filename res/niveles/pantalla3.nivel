@@ -88,7 +88,7 @@ seccion planta_ejecutiva
 control 40 1800 300 200
 sala 40 1440 1260 560
 camara 0 1440 1300 560 650 1700
-enemigo ligero 690 1880 1
+enemigo ligero 690 1880 1 patrulla 650 760
 enemigo pesado 980 2000 1 patrulla 760 1200
 sala 1340 1440 1200 560
 camara 1340 1440 1200 560 1940 1700

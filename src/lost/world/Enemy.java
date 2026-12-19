@@ -224,6 +224,12 @@ abstract class Enemy extends Entity {
     private double patrolLeft = Double.NaN;
     private double patrolRight = Double.NaN;
     private double patrolPause;
+    /** Retraso antes de empezar la ronda (para desfasarlas). */
+    private double idleDelay;
+    /** Sin ronda por falta de sitio: se gira de vez en cuando, cada {@code idleTurnEvery} segundos. */
+    private boolean turnsInPlace;
+    private double idleTurn;
+    private double idleTurnEvery;
     /** No anda más allá del borde de lo que pisa (el guardia ligero de una plataforma no se tira). */
     private boolean keepsToLedges;
 
@@ -290,6 +296,21 @@ abstract class Enemy extends Entity {
     void patrol(double left, double right) {
         patrolLeft = left;
         patrolRight = right;
+    }
+
+    /**
+     * Como {@link #patrol(double, double)}, pero empieza quieto {@code delay} segundos: así no van todos a la vez.
+     */
+    void patrol(double left, double right, double delay) {
+        patrol(left, right);
+        idleDelay = delay;
+    }
+
+    /** Sin sitio para una ronda: se queda donde está, pero se gira cada {@code every} segundos (la primera, a los {@code first}). */
+    void lookAround(double first, double every) {
+        turnsInPlace = true;
+        idleTurn = first;
+        idleTurnEvery = every;
     }
 
     /** Segundos que tarda en entrar en combate desde que se da cuenta: cada tipo, a lo suyo. */
@@ -718,7 +739,18 @@ abstract class Enemy extends Entity {
     /** La ronda sin activar: anda hasta una punta, se para un momento, se gira y vuelve. */
     private void patrol(double dt) {
         walkSpeed = 0;
+        if (idleDelay > 0) {
+            idleDelay -= dt;
+            return;
+        }
         if (Double.isNaN(patrolLeft)) {
+            if (turnsInPlace) {
+                idleTurn -= dt;
+                if (idleTurn <= 0) {
+                    facing = -facing; // Mira hacia el otro lado: un guardia quieto no se queda clavado.
+                    idleTurn = idleTurnEvery;
+                }
+            }
             return;
         }
         if (patrolPause > 0) {

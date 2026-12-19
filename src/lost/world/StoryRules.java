@@ -41,6 +41,11 @@ final class StoryRules implements GameRules {
     static final double ALARM_RANGE = 300;
     /** Parte de la vida con la que vuelve un abatido. */
     private static final double REVIVE_HEALTH = 0.5;
+    /** Ronda automática: alcance a cada lado, margen contra bordes y paredes, y recorrido mínimo. */
+    static final double AUTO_PATROL_RANGE = 240;
+    static final double AUTO_PATROL_MARGIN = 20;
+    static final double AUTO_PATROL_MIN = 60;
+    private static final double AUTO_PATROL_STEP = 8;
     /** Lo máximo que dura la protección de la reaparición, quieto. */
     static final double RESPAWN_GRACE = 6;
     /** Lo que se puede mover (px) sin perder la protección: un respiro, no una carrera. */
@@ -77,6 +82,7 @@ final class StoryRules implements GameRules {
 
     @Override
     public void start(World world) {
+        int patrolled = 0;
         for (Level.EnemySpawn spawn : level.enemies()) {
             if (spawn.section() < startSection) {
                 continue; // Tramo ya superado antes del punto de control.
@@ -89,6 +95,8 @@ final class StoryRules implements GameRules {
             enemy.sleep();
             if (spawn.patrols()) {
                 enemy.patrol(spawn.patrolLeft(), spawn.patrolRight());
+            } else if (!spawn.still()) {
+                autoPatrol(world, enemy, patrolled++);
             }
         }
         if (startSection > 0) {
@@ -102,6 +110,48 @@ final class StoryRules implements GameRules {
         if (level.elevator() != null) {
             elevator = new Elevator(level.elevator().area());
         }
+    }
+
+    /**
+     * Ronda automática del que no tiene {@code patrulla} en el nivel ni es {@code quieto}: hasta
+     * {@link #AUTO_PATROL_RANGE} px a cada lado de donde nace, sin salirse de lo que pisa ni atravesar nada, con
+     * {@link #AUTO_PATROL_MARGIN} px de margen contra bordes y paredes. Si no llega a {@link #AUTO_PATROL_MIN} px de
+     * recorrido se queda en su sitio, pero se gira cada 2-3 s. Cada ronda empieza a destiempo (la {@code index}-ésima).
+     */
+    private void autoPatrol(World world, Enemy enemy, int index) {
+        NavGraph.Surface surface = world.navGraph().under(enemy.centerX(), enemy.y + enemy.height, enemy.width / 2);
+        double left = enemy.centerX();
+        double right = enemy.centerX();
+        if (surface != null) {
+            left = freeEnd(world, enemy, surface, -1);
+            right = freeEnd(world, enemy, surface, 1);
+        }
+        if (right - left < AUTO_PATROL_MIN) {
+            enemy.lookAround(2 + (index % 5) * 0.25, 2 + (index % 3) * 0.5);
+        } else {
+            enemy.patrol(left, right, (index % 6) * 0.5);
+        }
+    }
+
+    /** Hasta dónde llega el centro del enemigo andando hacia ese lado, ya con el margen (o a {@link #AUTO_PATROL_RANGE}). */
+    private static double freeEnd(World world, Enemy enemy, NavGraph.Surface surface, int dir) {
+        double from = enemy.centerX();
+        double feet = enemy.y + enemy.height;
+        double edge = dir > 0 ? surface.right() : surface.left();
+        double reached = from;
+        boolean blocked = false;
+        for (double d = AUTO_PATROL_STEP; d <= AUTO_PATROL_RANGE; d += AUTO_PATROL_STEP) {
+            double x = from + dir * d;
+            java.awt.geom.Rectangle2D.Double body = new java.awt.geom.Rectangle2D.Double(
+                    x - enemy.width / 2, feet - enemy.height, enemy.width, enemy.height - 2);
+            if (dir * (edge - x) < 0 || world.collidesWithSolid(body)) {
+                blocked = true;
+                break;
+            }
+            reached = x;
+        }
+        double end = blocked ? reached - dir * AUTO_PATROL_MARGIN : reached;
+        return dir * (end - from) < 0 ? from : end;
     }
 
     /** Crea ese enemigo en su sitio, ya en combate, y lo mete en el mundo. */
