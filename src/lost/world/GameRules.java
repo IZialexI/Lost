@@ -70,6 +70,13 @@ interface GameRules {
     default void loudKill(World world, Enemy victim) {
     }
 
+    /**
+     * Un jugador va a esconderse en {@code hideout} (aún no está dentro: se le puede ver). Los enemigos que lo ven
+     * esperan fuera; si nadie lo ve, pierden su rastro.
+     */
+    default void playerHid(World world, Player player, Hideout hideout) {
+    }
+
     /** ¿Nadie puede verla ahora aunque esté a la vista? (recién reaparecida en un punto de control). */
     default boolean isConcealed(Player player) {
         return false;

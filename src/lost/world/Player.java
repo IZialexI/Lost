@@ -461,6 +461,12 @@ final class Player extends Entity {
         kickWindow -= dt;
         kickPose -= dt;
 
+        if (hidden) {
+            vx = 0;
+            vy = 0;
+            stateTime = 0; // Dentro del escondite no pasa nada: ni curar, ni gancho, ni nada.
+            return;
+        }
         if (state == State.DEAD) {
             hookAim = null;
             vx = approach(vx, 0, GROUND_ACCELERATION * dt);
@@ -679,8 +685,8 @@ final class Player extends Entity {
      * @param push   multiplica el empujón horizontal que se lleva si le da.
      */
     HitOutcome receiveAttack(Enemy source, double fromX, double damage, double push) {
-        if (state == State.DEAD || state == State.TAKEDOWN) {
-            return HitOutcome.AVOIDED; // En pleno remate es invulnerable.
+        if (state == State.DEAD || state == State.TAKEDOWN || hidden) {
+            return HitOutcome.AVOIDED; // En pleno remate es invulnerable; escondida, no la alcanza nada.
         }
         if (state == State.DASH || state == State.SPECIAL_DASH) {
             if (!perfectDodgeUsed && stateTime <= PERFECT_DODGE_TIME) {
@@ -852,8 +858,25 @@ final class Player extends Entity {
         return hidden;
     }
 
+    /** ¿Puede meterse en un escondite ahora? En el suelo, de pie o agachada, sin acciones en curso. */
+    boolean canHide() {
+        return state != State.DEAD && !hidden && onGround && (state == State.NORMAL || state == State.CROUCH);
+    }
+
+    /**
+     * Se mete en (o sale de) un escondite. Dentro no se mueve ni cae, no la ven ni la oyen, no le dan balas ni golpes,
+     * y no puede curarse ni usar el gancho (no se actualiza). Al meterse deja lo que hacía: quieta y de pie.
+     */
     void setHidden(boolean hidden) {
         this.hidden = hidden;
+        if (hidden) {
+            setState(State.NORMAL);
+            vx = 0;
+            vy = 0;
+            hookAim = null;
+            comboTimer = 0;
+            comboStep = 0;
+        }
     }
 
     /** ¿Tiene el ataque bloqueado por un parry enemigo? */

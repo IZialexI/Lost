@@ -149,6 +149,16 @@ enemigo ligero 10780 760 -1
 enemigo ninja 10640 80 -1
 salida 10300 600 200 160
 
+# --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
+# Propuesta provisional: uno por sala de cámara fija y uno por tramo con enemigos; la tarea SALAS los recolocará.
+escondite armario 650 2000   # planta ejecutiva (sala 1)
+escondite armario 1870 2000   # planta ejecutiva (sala 2)
+escondite armario 2830 2000   # planta ejecutiva (sala 3)
+escondite armario 4830 2000   # ático
+escondite contenedor 6530 1160   # fachada
+escondite contenedor 7890 760   # azotea
+escondite contenedor 9990 760   # helipuerto
+
 # --- Fondos ---
 fondo 0 3800 ejecutiva 2000
 fondo 3800 5580 atico 2000

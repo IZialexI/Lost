@@ -202,6 +202,21 @@ enemigo ninja 16740 1300 1
 ascensor 16860 1140 120 160
 
 # --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
+# --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
+# Propuesta provisional: uno por sala de cámara fija y uno por tramo con enemigos; la tarea SALAS los recolocará.
+escondite taquilla 2870 1280   # plataformas
+escondite taquilla 4850 820   # entreplanta
+escondite contenedor 6110 380   # mantenimiento
+escondite armario 7510 820   # oficinas
+escondite armario 8610 820   # oficinas_2
+escondite armario 9920 820   # oficinas_3
+escondite contenedor 11280 820   # almacen
+escondite contenedor 12380 820   # almacen_2
+escondite contenedor 13140 820   # galeria
+escondite contenedor 14330 820   # galeria_2
+escondite taquilla 15430 820   # pasillo
+escondite contenedor 16920 1300   # sala_final
+
 fondo 0 2400 vestibulo 1400
 fondo 2400 5400 atrio 1400
 fondo 5400 6800 mantenimiento 820

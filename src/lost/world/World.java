@@ -144,6 +144,11 @@ public final class World {
     private final int height;
     private final Level level;
     private final GameRules rules;
+    /** Los escondites del nivel, con quién hay dentro. */
+    private final List<Hideout> hideouts = new ArrayList<>();
+    /** Por jugador: ¿tenía «arriba» pulsado el paso anterior? (para el flanco) y cuánto falta para poder cambiar. */
+    private final boolean[] upHeld = new boolean[2];
+    private final double[] hideLock = new double[2];
     private final List<Rectangle2D.Double> solids = new ArrayList<>();
     /** Sólidos cuyos bordes no se pueden agarrar con el gancho (por identidad: dos iguales pueden ser distintos). */
     private final Set<Rectangle2D.Double> notGrabbable = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -305,6 +310,9 @@ public final class World {
         lighting = new Lighting(level, width, height);
         rain = new Rain(level.rains(), width, height);
 
+        for (Level.Hideout hideout : level.hideouts()) {
+            hideouts.add(new Hideout(hideout));
+        }
         players.add(createPlayer(0, Player.MAX_HEALTH));
         inputs.add(null); // La entrada del jugador 1 llega en update().
         rules.start(this);
@@ -319,6 +327,9 @@ public final class World {
         clock += dt;
         inputs.set(0, input);
         for (int i = 0; i < players.size(); i++) {
+            if (!isCutscene()) {
+                updateHideout(i, dt);
+            }
             if (!isCutscene() && inputs.get(i) != null && inputs.get(i).wasPressed(Action.ATTACK)) {
                 tryTakedown(players.get(i)); // Antes que el ataque normal: si hay remate, no hay tajo.
             }
@@ -457,6 +468,9 @@ public final class World {
     private void renderScene(Graphics2D g) {
         scenery.renderSolids(g, solids, materials, this, camera);
         scenery.renderDecor(g, camera);
+        for (Hideout hideout : hideouts) {
+            hideout.render(g);
+        }
         lighting.renderFixtures(g, camera.view());
         effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
@@ -478,8 +492,8 @@ public final class World {
             copy.dispose();
         }
         for (int i = 0; i < players.size(); i++) {
-            if (isCutscene() && !rules.cutscene().shows(i)) {
-                continue;
+            if (isCutscene() && !rules.cutscene().shows(i) || players.get(i).isHidden()) {
+                continue; // Escondida, se ve el escondite con ella dentro, no ella.
             }
             Graphics2D copy = (Graphics2D) g.create();
             players.get(i).render(copy);
@@ -560,7 +574,7 @@ public final class World {
         }
         // Eclipse tiene que leerse siempre, también en la penumbra.
         for (Player player : players) {
-            if (player.isAlive()) {
+            if (player.isAlive() && !player.isHidden()) {
                 lighting.addLight(player.centerX(), player.centerY(), PLAYER_GLOW_RADIUS, Lighting.PLAYER_GLOW_RGB, PLAYER_GLOW);
             }
         }
@@ -684,6 +698,74 @@ public final class World {
     private static final double TAKEDOWN_GAP = 6;
     /** En el suelo, lo que puede haber de diferencia de altura entre los centros para rematar. */
     private static final double TAKEDOWN_FLOOR_TOLERANCE = 48;
+
+    /**
+     * Esconderse y salir (ver {@link Hideout}). Entrar: en el suelo, delante de un escondite libre, pulsar arriba (el
+     * flanco, como en el ascensor). Salir: arriba otra vez, saltar o atacar (si hay alguien a alcance de remate, se
+     * le remata, ver {@link #tryTakedown}).
+     */
+    private void updateHideout(int index, double dt) {
+        Player player = players.get(index);
+        PlayerInput input = inputs.get(index);
+        hideLock[index] -= dt;
+        boolean up = input != null && input.moveY() < -Hideout.UP_THRESHOLD;
+        boolean upPressed = up && !upHeld[index];
+        upHeld[index] = up;
+        if (input == null || hideouts.isEmpty()) {
+            return;
+        }
+        if (player.isHidden()) {
+            boolean leave = upPressed && hideLock[index] <= 0 || input.wasPressed(Action.JUMP) || input.wasPressed(Action.ATTACK);
+            if (leave) {
+                Hideout hideout = hideoutOf(player);
+                if (hideout != null) {
+                    hideout.leave();
+                }
+                player.setHidden(false);
+                hideLock[index] = Hideout.SWITCH_LOCK;
+            }
+            return;
+        }
+        if (!upPressed || hideLock[index] > 0 || !player.canHide()) {
+            return;
+        }
+        for (Hideout hideout : hideouts) {
+            if (hideout.isFree() && hideout.isInFront(player)) {
+                rules.playerHid(this, player, hideout); // Antes de entrar: así se sabe quién la ve esconderse.
+                hideout.enter(player);
+                player.setHidden(true);
+                hideLock[index] = Hideout.SWITCH_LOCK;
+                return;
+            }
+        }
+    }
+
+    /** El escondite en el que está ese jugador, o {@code null}. */
+    private Hideout hideoutOf(Player player) {
+        for (Hideout hideout : hideouts) {
+            if (hideout.occupant() == player) {
+                return hideout;
+            }
+        }
+        return null;
+    }
+
+    /** Los avisos de «Esconderse» y «Salir» sobre los escondites. */
+    private void renderHideoutPrompts(Graphics2D g, DeviceType device) {
+        for (Player player : players) {
+            if (!player.isAlive() || isCutscene()) {
+                continue;
+            }
+            for (Hideout hideout : hideouts) {
+                boolean mine = hideout.occupant() == player;
+                if (mine || hideout.isFree() && !player.isHidden() && hideout.isInFront(player)) {
+                    int x = (int) hideout.x() - camera.viewX() - 54;
+                    int y = (int) hideout.feetY() - camera.viewY() - 120;
+                    Glyphs.drawPrompt(g, Action.MOVE_UP, mine ? "Salir" : "Esconderse", device, x, y, 26);
+                }
+            }
+        }
+    }
 
     /** Los pasos, carreras y caídas de cada jugador vivo suenan (ver {@link Player#noiseRadius}). */
     private void makeFootstepNoise() {
@@ -892,12 +974,12 @@ public final class World {
 
     /**
      * El jugador vivo más cercano a {@code from}, o {@code null} si todos
-     * caen: los enemigos van a por el que más tienen delante.
+     * caen (o están escondidos): los enemigos van a por el que más tienen delante.
      */
     Player nearestLivingPlayer(Entity from) {
         Player nearest = null;
         for (Player player : players) {
-            if (player.isAlive() && (nearest == null || from.distanceTo(player) < from.distanceTo(nearest))) {
+            if (player.isAlive() && !player.isHidden() && (nearest == null || from.distanceTo(player) < from.distanceTo(nearest))) {
                 nearest = player;
             }
         }
@@ -957,7 +1039,7 @@ public final class World {
                 continue;
             }
             for (Player player : players) {
-                if (!hitbox.intersects(player.bounds())) {
+                if (player.isHidden() || !hitbox.intersects(player.bounds())) {
                     continue;
                 }
                 Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled(),
@@ -1051,7 +1133,7 @@ public final class World {
             } else {
                 // Una bala solo puede alcanzar a un jugador: al primero que la toca.
                 for (Player player : players) {
-                    if (!player.isAlive() || !bullet.bounds().intersects(player.bounds())) {
+                    if (!player.isAlive() || player.isHidden() || !bullet.bounds().intersects(player.bounds())) {
                         continue;
                     }
                     switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
@@ -1262,7 +1344,7 @@ public final class World {
     private void pushPlayerOutOfEnemies() {
         for (Player player : players) {
             if (player.isDashing() || player.isPiercing() || player.isSliding() || player.isHooking()
-                    || !player.isAlive()) {
+                    || !player.isAlive() || player.isHidden()) {
                 continue;
             }
             for (Enemy enemy : enemies) {
@@ -1422,6 +1504,7 @@ public final class World {
         for (int i = 0; i < players.size(); i++) {
             renderPlayerHud(g, players.get(i), device, i * rowHeight);
         }
+        renderHideoutPrompts(g, device);
 
         // Abajo, en la franja del suelo: botones y, encima, las combinaciones.
         int size = 24;

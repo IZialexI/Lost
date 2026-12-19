@@ -60,6 +60,10 @@ abstract class Enemy extends Entity {
     private static final double LOOK_TURN_TIME = 1;
     /** Tope de cada trayecto (ir o volver): si no llega, lo deja y sigue con lo suyo. */
     static final double SEARCH_TRAVEL_LIMIT = 10;
+    /** Andando a esperar fuera de un escondite: casi como perseguir. */
+    private static final double STAKEOUT_SPEED = 170;
+    /** Al salir ella de su escondite, lo que tardan en atacar la primera vez: que no sea una trampa injusta. */
+    static final double STAKEOUT_GRACE = 0.4;
     /** El «!» se queda un momento al entrar en combate. */
     private static final double EXCLAIM_TIME = 0.5;
     // Campo de visión sin activar: un cono hacia donde mira, que tapan los sólidos.
@@ -206,6 +210,16 @@ abstract class Enemy extends Entity {
     private double noticeTime;
     /** Cuenta atrás del «!» tras entrar en combate. */
     private double exclaim;
+    // Escondites: dónde la vio por última vez (en combate), dónde espera si la vio esconderse y el margen al salir ella.
+    private double knownX = Double.NaN;
+    private double knownFeetY;
+    private double restX = Double.NaN;
+    private double restFeetY;
+    private Player stakeOwner;
+    private double stakeX;
+    private double stakeFeetY;
+    private double hideoutAt;
+    private double graceLeft;
     /** Segundos que le quedan de seguir oyendo el último ruido de pasos. */
     private double heardTimer;
     /** Dónde la vio o la oyó por última vez (centro de los pies), mientras se da cuenta. */
@@ -376,10 +390,59 @@ abstract class Enemy extends Entity {
         heardTimer = 0;
     }
 
-    /** Ha perdido de vista a quien perseguía: sale del combate y va a mirar dónde lo vio por última vez. */
-    void loseTrack(double x, double feetY) {
-        investigate(x, feetY);
+    /**
+     * Ha perdido de vista a quien perseguía (se ha escondido sin que lo vieran): sale del combate, va a mirar dónde lo
+     * vio por última vez (o, si no lo sabe, a {@code fallbackX}), busca {@link #LOOK_TIME} s con el «?» y vuelve a su
+     * ronda. Sin barras y sin recuperar la vida perdida.
+     */
+    void loseTrack(double fallbackX, double fallbackFeetY) {
+        boolean known = !Double.isNaN(knownX);
+        cancelAttack();
+        if (!Double.isNaN(restX)) {
+            homeX = restX;
+            homeFeetY = restFeetY;
+        }
+        investigate(known ? knownX : fallbackX, known ? knownFeetY : fallbackFeetY);
         exclaim = 0;
+        stakeOwner = null;
+        graceLeft = 0;
+        knownX = Double.NaN;
+    }
+
+    /** Dónde está «su sitio» (donde nació): a él vuelve tras perder el rastro, para retomar la ronda. */
+    void rememberHome(double x, double feetY) {
+        restX = x;
+        restFeetY = feetY;
+    }
+
+    /**
+     * Ha visto esconderse a {@code owner} en un escondite de ({@code hideoutX}, {@code feetY}): se acerca y espera fuera,
+     * a {@code distance} px de él (cada uno a la suya, para no taparle la salida), sin atacar ni rendirse. Cuando
+     * {@code owner} sale, tarda {@link #STAKEOUT_GRACE} s en atacar.
+     */
+    void stakeOut(Player owner, double hideoutX, double feetY, double distance) {
+        cancelAttack();
+        stakeOwner = owner;
+        int side = centerX() >= hideoutX ? 1 : -1;
+        stakeX = hideoutX + side * distance;
+        stakeFeetY = feetY;
+        hideoutAt = hideoutX;
+        route = null;
+        replanTimer = 0;
+    }
+
+    /** ¿Espera fuera de un escondite? */
+    boolean isStakingOut() {
+        return stakeOwner != null;
+    }
+
+    /** Esperando fuera: va a su sitio (a unos 120-160 px del escondite) y mira hacia él. */
+    private void waitOutside(World world, double dt) {
+        walkSpeed = 0;
+        if (!walkTo(world, stakeX, stakeFeetY, STAKEOUT_SPEED, dt)) {
+            int side = hideoutAt >= centerX() ? 1 : -1;
+            turnToward(side, dt);
+        }
     }
 
     /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
@@ -626,7 +689,7 @@ abstract class Enemy extends Entity {
         } else if (awareness == Awareness.SEARCHING) {
             search(world, dt);
         } else {
-            think(world, dt);
+            fight(world, dt);
         }
         if (traversal != null) {
             return; // Acaba de empezar a subir o a saltar.
@@ -644,6 +707,41 @@ abstract class Enemy extends Entity {
             // Tirado mientras escalaba: el golpe contra el suelo le quita estamina.
             fallingFromClimb = false;
             loseStamina(CLIMB_FALL_STAMINA);
+        }
+    }
+
+    /**
+     * En combate: persigue y ataca ({@link #think}); si todos los jugadores vivos están escondidos y vio a uno meterse,
+     * espera fuera; y si acaba de salir, tarda {@link #STAKEOUT_GRACE} en volver a atacar.
+     */
+    private void fight(World world, double dt) {
+        Player target = world.nearestLivingPlayer(this);
+        if (stakeOwner != null && !stakeOwner.isHidden()) {
+            stakeOwner = null; // Ha salido: a pelear, pero con un respiro antes del primer ataque.
+            graceLeft = STAKEOUT_GRACE;
+            cancelAttack();
+        }
+        if (target != null) {
+            rememberKnown(world, target);
+        }
+        if (graceLeft > 0) {
+            graceLeft -= dt;
+            walkSpeed = 0;
+            if (target != null) {
+                turnToward(target.centerX() >= centerX() ? 1 : -1, dt);
+            }
+        } else if (target == null && stakeOwner != null) {
+            waitOutside(world, dt);
+        } else {
+            think(world, dt);
+        }
+    }
+
+    /** Apunta dónde está ahora si lo ve (sin límite de alcance: solo los sólidos tapan), por si lo pierde. */
+    private void rememberKnown(World world, Player target) {
+        if (world.lineOfSight(centerX(), eyeY(), target.centerX(), target.centerY())) {
+            knownX = target.centerX();
+            knownFeetY = target.y + target.height;
         }
     }
 

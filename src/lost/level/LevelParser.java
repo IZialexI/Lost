@@ -44,6 +44,7 @@ public final class LevelParser {
     private final List<Level.Light> lights = new ArrayList<>();
     private Level.Exit exit;
     private final List<Level.Rain> rains = new ArrayList<>();
+    private final List<Level.Hideout> hideouts = new ArrayList<>();
     /** Oleada en curso: los enemigos que vengan son de ella. Vuelve a 1 al empezar otra sección. */
     private int wave = 1;
     /** Sala en curso: los enemigos que vengan son de ella. Se cierra al empezar otra sección. */
@@ -140,6 +141,7 @@ public final class LevelParser {
             case "ambiente" -> ambients.add(new Level.Ambient(number(words, 1), number(words, 2), number(words, 3),
                     words.length > 4 ? color(words[4]) : 0x080a18));
             case "luz" -> lights.add(light(words));
+            case "escondite" -> hideouts.add(new Level.Hideout(hideoutType(words[1]), number(words, 2), number(words, 3)));
             case "decorado" -> decor.add(new Level.Decor(words[1], number(words, 2), number(words, 3)));
             default -> throw new IllegalArgumentException("orden desconocida «" + words[0] + "»");
         }
@@ -227,6 +229,15 @@ public final class LevelParser {
         return Integer.parseInt(word, 16);
     }
 
+    private static Level.HideoutType hideoutType(String word) {
+        for (Level.HideoutType type : Level.HideoutType.values()) {
+            if (type.word().equals(word)) {
+                return type;
+            }
+        }
+        throw new IllegalArgumentException("escondite desconocido «" + word + "» (contenedor, armario o taquilla)");
+    }
+
     private static Level.EnemyType enemyType(String word) {
         return switch (word) {
             case "ligero" -> Level.EnemyType.LIGHT_GUARD;
@@ -268,6 +279,6 @@ public final class LevelParser {
         backdrops.replaceAll(b -> Double.isNaN(b.floorY()) ? new Level.Backdrop(b.fromX(), b.toX(), b.theme(), start.y) : b);
         return new Level(name, subtitle, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
-                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains), music);
+                List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains), music, List.copyOf(hideouts));
     }
 }

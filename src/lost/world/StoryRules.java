@@ -41,6 +41,12 @@ final class StoryRules implements GameRules {
     static final double ALARM_RANGE = 300;
     /** Parte de la vida con la que vuelve un abatido. */
     private static final double REVIVE_HEALTH = 0.5;
+    /** Quien está en combate «ve esconderse» a un jugador hasta esta distancia (con línea de visión). */
+    static final double HIDE_WITNESS_RANGE = 800;
+    /** Esperando fuera de un escondite: a 120, 140 y 160 px de él, por turnos. */
+    static final double STAKEOUT_MIN = 120;
+    private static final double STAKEOUT_STEP = 20;
+    private static final int STAKEOUT_SLOTS = 3;
     /** Ronda automática: alcance a cada lado, margen contra bordes y paredes, y recorrido mínimo. */
     static final double AUTO_PATROL_RANGE = 240;
     static final double AUTO_PATROL_MARGIN = 20;
@@ -166,6 +172,7 @@ final class StoryRules implements GameRules {
         if (spawn.type() == Level.EnemyType.LIGHT_GUARD) {
             enemy.keepToLedges(); // El tirador defiende su plataforma: no se tira de ella.
         }
+        enemy.rememberHome(spawn.x(), spawn.feetY());
         world.addEnemy(enemy);
         spawns.put(enemy, spawn);
         return enemy;
@@ -277,6 +284,60 @@ final class StoryRules implements GameRules {
                     && mate.distanceTo(source) <= ALARM_RANGE) {
                 mate.alert();
                 fighting.add(mate);
+            }
+        }
+    }
+
+    /**
+     * Eclipse se mete en un escondite. <b>Si alguien la ve</b> (un enemigo en combate con línea de visión hacia ella, o
+     * uno sin activar que la tiene en su cono), ese y los que avise esperan fuera a que salga. <b>Si nadie la ve</b>,
+     * los que la perseguían (los que no tienen a otro jugador a la vista) pierden el rastro: van al último sitio donde
+     * la vieron, buscan unos 3 s y vuelven a patrullar, otra vez sin activar.
+     */
+    @Override
+    public void playerHid(World world, Player player, Hideout hideout) {
+        List<Enemy> witnesses = new ArrayList<>();
+        for (Enemy enemy : world.enemies()) {
+            if (!enemy.isAlive() || enemy.isThrown()) {
+                continue;
+            }
+            boolean sees = enemy.isAlert()
+                    ? enemy.distanceTo(player) <= HIDE_WITNESS_RANGE && world.lineOfSight(enemy.centerX(), enemy.centerY(), player.centerX(), player.centerY())
+                    : enemy.sees(world, player);
+            if (sees) {
+                witnesses.add(enemy);
+            }
+        }
+        if (witnesses.isEmpty()) {
+            boolean someoneElse = false;
+            for (Player other : world.players()) {
+                someoneElse |= other != player && other.isAlive() && !other.isHidden();
+            }
+            if (!someoneElse) {
+                for (Enemy enemy : world.enemies()) {
+                    if (enemy.isAlert() && enemy.isAlive()) {
+                        enemy.loseTrack(hideout.x(), hideout.feetY());
+                        fighting.remove(enemy); // Si vuelve a verla, podrá avisar otra vez.
+                    }
+                }
+            }
+            return;
+        }
+        // La ven: ellos y los que avisan entran en combate y esperan fuera (cada uno a su distancia, para no taparle la salida).
+        for (Enemy witness : witnesses) {
+            if (!witness.isAlert()) {
+                witness.alert();
+            }
+            if (fighting.add(witness)) {
+                raiseAlarm(world, witness);
+            }
+        }
+        int[] onSide = new int[2];
+        for (Enemy enemy : world.enemies()) {
+            if (enemy.isAlert() && enemy.isAlive()) {
+                int side = enemy.centerX() >= hideout.x() ? 1 : 0;
+                double distance = STAKEOUT_MIN + (onSide[side]++ % STAKEOUT_SLOTS) * STAKEOUT_STEP;
+                enemy.stakeOut(player, hideout.x(), hideout.feetY(), distance);
             }
         }
     }

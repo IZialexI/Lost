@@ -34,11 +34,12 @@ import java.util.List;
  * @param exit     salida que lanza la cinemática final, o {@code null}.
  * @param music    pista de {@code res/musica/} que suena en la pantalla, o {@code null}.
  * @param rains    tramos horizontales a la intemperie, donde llueve.
+ * @param hideouts escondites donde Eclipse puede meterse (contenedor, armario, taquilla).
  */
 public record Level(String name, String subtitle, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
         List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
-        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music) {
+        List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music, List<Hideout> hideouts) {
 
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }
@@ -91,6 +92,26 @@ public record Level(String name, String subtitle, double width, double height, S
 
     /** La salida al aire libre: limpio su tramo ({@code section}), entrar en ella lanza la cinemática final. */
     public record Exit(Rectangle2D.Double area, int section) {
+    }
+
+    /** Un escondite de este {@code type} (contenedor, armario o taquilla) con los pies de quien se esconde en ({@code x}, {@code feetY}). */
+    public record Hideout(HideoutType type, double x, double feetY) {
+    }
+
+    /** Qué escondites hay: el contenedor es bajo y ancho; el armario y la taquilla, altos. */
+    public enum HideoutType {
+        CONTAINER("contenedor"), CABINET("armario"), LOCKER("taquilla");
+
+        private final String word;
+
+        HideoutType(String word) {
+            this.word = word;
+        }
+
+        /** Como se escribe en el nivel y en el nombre del dibujo ({@code escondite_<word>.png}). */
+        public String word() {
+            return word;
+        }
     }
 
     /** Entre estas dos x llueve. */
