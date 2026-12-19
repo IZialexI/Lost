@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.util.List;
 
@@ -78,7 +77,7 @@ public final class LevelSelectScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
+            copy.setFont(Fonts.title(56f));
             MenuPainter.centered(copy, width, "Selector de niveles", 180);
             list.render(copy, width, 300);
         } finally {

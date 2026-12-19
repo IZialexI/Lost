@@ -90,7 +90,7 @@ public final class Glyphs {
 
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, size * 0.5f));
+            copy.setFont(Fonts.text(size * 0.6f));
             int textWidth = copy.getFontMetrics().stringWidth(label);
             drawCenteredText(copy, label, PROMPT_TEXT, x + glyphWidth + gap, y, textWidth, size);
             return glyphWidth + gap + textWidth;
@@ -107,7 +107,7 @@ public final class Glyphs {
         if (device == DeviceType.PLAYSTATION) {
             drawPlayStationSymbol(g, button, x, y, size);
         } else {
-            g.setFont(g.getFont().deriveFont(Font.BOLD, size * 0.6f));
+            g.setFont(Fonts.text(size * 0.7f));
             drawCenteredText(g, xboxLetter(button), xboxColor(button), x, y, size, size);
         }
         return size;
@@ -232,7 +232,7 @@ public final class Glyphs {
 
     /** Rectángulo redondeado con texto: teclas y botones con nombre. */
     private static int drawLabel(Graphics2D g, String text, Color fill, Color textColor, int x, int y, int size) {
-        g.setFont(g.getFont().deriveFont(Font.BOLD, size * 0.45f));
+        g.setFont(Fonts.text(size * 0.55f));
         // Como mínimo es cuadrado; si el texto es largo ("Intro"), se ensancha.
         int width = Math.max(size, g.getFontMetrics().stringWidth(text) + size / 2);
 

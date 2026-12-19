@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.AudioOptions;
@@ -79,9 +78,9 @@ public final class SoundScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
+            copy.setFont(Fonts.title(56f));
             MenuPainter.centered(copy, width, "Sonido", 180);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 40f));
+            copy.setFont(Fonts.text(50f));
             for (int row = 0; row < LABELS.length; row++) {
                 renderRow(copy, row);
             }
@@ -99,7 +98,7 @@ public final class SoundScreen {
         int left = width / 2 - 320;
         g.setColor(selected ? MenuPainter.TEXT : MenuPainter.IDLE);
         if (selected) {
-            g.drawString("▶", left - 50, baseline);
+            MenuPainter.arrow(g, left - 46, baseline - 14, 22, 1);
         }
         g.drawString(LABELS[row], left, baseline);
         if (row == BACK_ROW) {

@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.util.List;
 
@@ -61,7 +60,7 @@ public final class InputTestScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 48f));
+            copy.setFont(Fonts.title(44f));
             MenuPainter.centered(copy, width, "Prueba de entrada", 70);
 
             int shown = Math.min(devices.size(), MAX_DEVICES);
@@ -78,7 +77,7 @@ public final class InputTestScreen {
     /** Un dispositivo: su nombre, una fila por acción (iluminada si se mantiene) y su stick. */
     private void renderDevice(Graphics2D g, DeviceState device, int left, int top) {
         g.setColor(MenuPainter.TEXT);
-        g.setFont(g.getFont().deriveFont(Font.BOLD, 26f));
+        g.setFont(Fonts.text(32f));
         g.drawString(device.name(), left, top);
 
         int rowWidth = width / MAX_DEVICES - 80;
@@ -89,7 +88,7 @@ public final class InputTestScreen {
             g.fillRoundRect(left, y, rowWidth, ROW_HEIGHT - 4, 10, 10);
             Glyphs.draw(g, action, device.type(), left + 8, y + 3, ROW_HEIGHT - 10);
             g.setColor(lit ? Color.WHITE : MenuPainter.DIM);
-            g.setFont(g.getFont().deriveFont(Font.PLAIN, 18f));
+            g.setFont(Fonts.text(22f));
             g.drawString(action.getLabel(), left + 130, y + ROW_HEIGHT / 2 + 3);
             y += ROW_HEIGHT;
         }
@@ -109,14 +108,14 @@ public final class InputTestScreen {
         g.setColor(STICK_DOT);
         g.fillOval(dotX - 8, dotY - 8, 16, 16);
         g.setColor(MenuPainter.DIM);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 16f));
+        g.setFont(Fonts.text(20f));
         g.drawString(String.format("Stick  x %+.2f   y %+.2f", device.stickX(), device.stickY()),
                 centerX + STICK_RADIUS + 16, centerY + 5);
     }
 
     private void renderExitBar(Graphics2D g) {
         g.setColor(MenuPainter.TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 24f));
+        g.setFont(Fonts.text(30f));
         MenuPainter.centered(g, width, "Mantén Salir para volver", height - 50);
         int barWidth = 360;
         int left = (width - barWidth) / 2;

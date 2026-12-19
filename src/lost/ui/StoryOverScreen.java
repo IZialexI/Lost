@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -51,10 +50,10 @@ public final class StoryOverScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
+            copy.setFont(Fonts.title(56f));
             MenuPainter.centered(copy, width, "HAS CAÍDO", 170);
 
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 32f));
+            copy.setFont(Fonts.text(40f));
             copy.setColor(MenuPainter.IDLE);
             MenuPainter.centered(copy, width, "Último punto de control: " + checkpointName, 270);
 

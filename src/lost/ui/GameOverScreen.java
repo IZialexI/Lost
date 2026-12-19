@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -53,10 +52,10 @@ public final class GameOverScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
+            copy.setFont(Fonts.title(48f));
             MenuPainter.centered(copy, width, "FIN DE LA PARTIDA", 170);
 
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 32f));
+            copy.setFont(Fonts.text(40f));
             MenuPainter.centered(copy, width, "Rondas sobrevividas: " + roundsSurvived, 260);
             MenuPainter.centered(copy, width, "Récord: " + record, 310);
 

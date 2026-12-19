@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -54,10 +53,10 @@ public final class MenuScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 96f));
+            copy.setFont(Fonts.title(96f));
             MenuPainter.centered(copy, width, TITLE, 190);
 
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 26f));
+            copy.setFont(Fonts.text(32f));
             copy.setColor(MenuPainter.DIM);
             MenuPainter.centered(copy, width, "Récord: " + record, 240);
 

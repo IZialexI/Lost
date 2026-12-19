@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 /**
@@ -77,11 +76,11 @@ public final class LevelTransition {
         int a = (int) Math.round(255 * Math.max(alpha, 0));
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
+            copy.setFont(Fonts.title(48f));
             copy.setColor(new Color(235, 235, 235, a));
             MenuPainter.centered(copy, width, title.toUpperCase(), height / 2);
             if (!subtitle.isEmpty()) {
-                copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 28f));
+                copy.setFont(Fonts.text(34f));
                 copy.setColor(new Color(175, 175, 190, a));
                 MenuPainter.centered(copy, width, subtitle, height / 2 + 50);
             }

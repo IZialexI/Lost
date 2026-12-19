@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.Sound;
@@ -44,16 +43,16 @@ public final class DemoEndScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
+            copy.setFont(Fonts.title(56f));
             MenuPainter.centered(copy, width, "FIN DE LA DEMO", 250);
 
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 30f));
+            copy.setFont(Fonts.text(36f));
             copy.setColor(MenuPainter.IDLE);
             MenuPainter.centered(copy, width, "Gracias por jugar.", 340);
 
             // «Pulsa [glifo] para volver al menú», centrado: se mide con el glifo dentro.
             int size = 36;
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 30f));
+            copy.setFont(Fonts.text(36f));
             String before = "Pulsa ";
             String after = " para volver al menú";
             int glyph = Glyphs.draw(copy, Action.JUMP, device, -10_000, 0, size);

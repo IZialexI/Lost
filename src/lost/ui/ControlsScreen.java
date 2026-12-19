@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +37,7 @@ public final class ControlsScreen {
 
     private static final String RESET_LABEL = "Restablecer predeterminados";
     private static final int FIRST_ROW_Y = 148;
-    private static final int ROW_HEIGHT = 35;
+    private static final int ROW_HEIGHT = 42;
     private static final int GLYPH_SIZE = 26;
     /** La fila que espera pulsación se avisa en dorado, como la barra de la prueba de entrada. */
     private static final Color PENDING = new Color(240, 200, 60);
@@ -126,14 +125,14 @@ public final class ControlsScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 48f));
+            copy.setFont(Fonts.title(44f));
             MenuPainter.centered(copy, width, "Controles", 90);
 
             // El glifo del mando sale con el aspecto del último mando usado;
             // con teclado, Xbox por defecto (el resto de pantallas solo pinta
             // una columna, y aquí hacen falta las dos).
             DeviceType pad = device == DeviceType.PLAYSTATION ? DeviceType.PLAYSTATION : DeviceType.XBOX;
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 18f));
+            copy.setFont(Fonts.text(22f));
             copy.setColor(MenuPainter.DIM);
             copy.drawString("Acción", 60, 132);
             copy.drawString("Teclado y ratón", 460, 132);
@@ -144,7 +143,7 @@ public final class ControlsScreen {
             }
             if (pending != null) {
                 copy.setColor(PENDING);
-                copy.setFont(copy.getFont().deriveFont(Font.BOLD, 24f));
+                copy.setFont(Fonts.text(30f));
                 MenuPainter.centered(copy, width, "Pulsa una tecla o un botón…  ·  Esc para cancelar", height - 44);
             }
         } finally {
@@ -161,9 +160,12 @@ public final class ControlsScreen {
         boolean selected = index == nav.selected();
         boolean waiting = pending != null && index < rows.size() && rows.get(index) == pending;
         g.setColor(waiting ? PENDING : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 20f));
+        g.setFont(Fonts.text(26f));
         String label = index < rows.size() ? rows.get(index).getLabel() : RESET_LABEL;
-        g.drawString((selected ? "▶ " : "") + label, 60, top + 26);
+        if (selected) {
+            MenuPainter.arrow(g, 26, top + 17, 18, 1);
+        }
+        g.drawString(label, 60, top + 26);
         if (index < rows.size()) {
             Action action = rows.get(index);
             Glyphs.draw(g, action, DeviceType.KEYBOARD, 460, top, GLYPH_SIZE);

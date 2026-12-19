@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.util.Arrays;
 
@@ -16,7 +15,7 @@ import lost.input.PlayerInput;
 final class MenuList {
 
     private static final String SOON = "  (Próximamente)";
-    private static final int SPACING = 56;
+    private static final int SPACING = 68;
 
     private final String[] labels;
     private final boolean[] enabled;
@@ -66,12 +65,18 @@ final class MenuList {
 
     /** Dibuja las opciones centradas; la primera con su base en {@code firstBaselineY}. */
     void render(Graphics2D g, int width, int firstBaselineY) {
-        g.setFont(g.getFont().deriveFont(Font.BOLD, 40f));
+        g.setFont(Fonts.text(50f));
         for (int i = 0; i < labels.length; i++) {
             boolean selected = i == nav.selected();
+            int baseline = firstBaselineY + i * SPACING;
+            String text = labels[i] + (enabled[i] ? "" : disabledSuffix);
+            int x = (width - g.getFontMetrics().stringWidth(text)) / 2;
+            if (selected) {
+                g.setColor(MenuPainter.TEXT);
+                MenuPainter.arrow(g, x - 36, baseline - 14, 22, 1);
+            }
             g.setColor(!enabled[i] ? MenuPainter.DIM : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
-            String text = (selected ? "▶ " : "") + labels[i] + (enabled[i] ? "" : disabledSuffix);
-            MenuPainter.centered(g, width, text, firstBaselineY + i * SPACING);
+            g.drawString(text, x, baseline);
         }
     }
 

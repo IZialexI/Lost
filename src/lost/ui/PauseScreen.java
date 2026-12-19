@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -55,7 +54,7 @@ public final class PauseScreen {
         Graphics2D copy = (Graphics2D) g.create();
         try {
             copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 72f));
+            copy.setFont(Fonts.title(56f));
             MenuPainter.centered(copy, width, "PAUSA", 230);
             list.render(copy, width, 340);
         } finally {

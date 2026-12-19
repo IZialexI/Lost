@@ -19,6 +19,7 @@ import lost.level.Level;
 import lost.level.LevelParser;
 import lost.ui.ControlsScreen;
 import lost.ui.DemoEndScreen;
+import lost.ui.Fonts;
 import lost.ui.GameOverScreen;
 import lost.ui.InputTestScreen;
 import lost.ui.LevelSelectScreen;
@@ -629,6 +630,7 @@ public final class Game implements Runnable {
 
     /** Dibuja el estado actual. No debe cambiar nada del juego, solo pintarlo. */
     private void render(Graphics2D g) {
+        g.setFont(Fonts.text(16)); // La fuente del juego: el HUD y quien no ponga fuente propia heredan esta.
         DeviceType device = input.getActiveDevice();
         switch (state) {
             case MENU -> menu.render(g, device);

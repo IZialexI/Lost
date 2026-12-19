@@ -30,6 +30,19 @@ final class MenuPainter {
         g.fillRect(0, 0, width, height);
     }
 
+    /**
+     * Triángulo relleno como marcador o flecha (dir 1 a la derecha, -1 a la izquierda), centrado
+     * verticalmente en {@code centerY}: «Jersey 10» no trae «▶» ni «◀» y saldrían como cuadrado.
+     */
+    static void arrow(Graphics2D g, int x, int centerY, int size, int dir) {
+        int half = size / 2;
+        if (dir > 0) {
+            g.fillPolygon(new int[] { x, x, x + size }, new int[] { centerY - half, centerY + half, centerY }, 3);
+        } else {
+            g.fillPolygon(new int[] { x + size, x + size, x }, new int[] { centerY - half, centerY + half, centerY }, 3);
+        }
+    }
+
     /** Texto centrado horizontalmente, con su base a la y dada. */
     static void centered(Graphics2D g, int width, String text, int baselineY) {
         FontMetrics metrics = g.getFontMetrics();
