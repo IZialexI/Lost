@@ -857,6 +857,10 @@ public final class World {
     double rayLength(double x, double y, double dx, double dy, double max) {
         double best = max;
         for (Rectangle2D.Double s : solids) {
+            // Lo que queda más lejos que el rayo no puede cortarlo: con los pisos hay muchos sólidos y muchos rayos.
+            if (s.x > x + best || s.x + s.width < x - best || s.y > y + best || s.y + s.height < y - best) {
+                continue;
+            }
             // Método de las franjas: entrada y salida del rayo en cada eje.
             double tMin = 0;
             double tMax = best;

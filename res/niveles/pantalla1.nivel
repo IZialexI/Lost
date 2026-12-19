@@ -185,7 +185,7 @@ enemigo pesado 11550 820 -1 patrulla 11300 11800
 seccion almacen_2
 control 12060 600 100 220
 sala 12060 160 340 660
-enemigo ligero 12250 820 1
+enemigo ligero 12200 820 1 patrulla 12100 12270
 
 seccion galeria
 control 12420 600 140 220
@@ -226,7 +226,7 @@ ascensor 16860 1140 120 160
 # --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
 # Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
 escondite taquilla 2870 1280   # plataformas
-escondite taquilla 4850 820   # entreplanta
+escondite taquilla 5310 820   # entreplanta
 escondite taquilla 6110 380   # mantenimiento
 escondite armario 7320 820   # oficinas, abajo
 escondite armario 6930 600   # oficinas, arriba
@@ -234,10 +234,10 @@ escondite armario 8500 820   # oficinas_2, abajo
 escondite armario 8480 620   # oficinas_2, segundo piso
 escondite armario 9680 820   # oficinas_3, abajo
 escondite armario 9420 420   # oficinas_3, arriba
-escondite contenedor 11280 820   # almacen
+escondite contenedor 11850 820   # almacen
 escondite contenedor 12380 820   # almacen_2
-escondite contenedor 13140 820   # galeria
-escondite contenedor 14330 820   # galeria_2
+escondite contenedor 13410 820   # galeria
+escondite contenedor 14020 820   # galeria_2
 escondite contenedor 16920 1300   # sala_final
 
 fondo 0 2400 vestibulo 1400

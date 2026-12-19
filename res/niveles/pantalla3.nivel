@@ -127,7 +127,7 @@ seccion ático
 control 3780 1840 160 160
 sala 3820 1200 1740 800
 enemigo ligero 4250 1880 1 patrulla 4120 4300
-enemigo pesado 4600 2000 1 patrulla 4360 4840
+enemigo pesado 4600 2000 1 patrulla 4360 4740
 enemigo ninja 4570 1760 1
 enemigo ligero 4930 1880
 enemigo ninja 5200 2000 -1 patrulla 5080 5560
@@ -173,15 +173,15 @@ salida 10300 600 200 160
 # --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
 # Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
 escondite armario 520 2000   # planta ejecutiva 1, abajo
-escondite armario 880 1780   # planta ejecutiva 1, arriba
+escondite armario 610 1780   # planta ejecutiva 1, arriba
 escondite armario 1520 2000   # planta ejecutiva 2, abajo
-escondite armario 1870 1800   # planta ejecutiva 2, segundo piso
+escondite armario 1800 1800   # planta ejecutiva 2, segundo piso
 escondite armario 2830 2000   # planta ejecutiva 3, abajo
 escondite armario 3080 1800   # planta ejecutiva 3, segundo piso
 escondite armario 4830 2000   # ático
 escondite contenedor 6530 1160   # fachada
 escondite contenedor 7890 760   # azotea
-escondite contenedor 9990 760   # helipuerto
+escondite contenedor 9920 760   # helipuerto
 
 # --- Fondos ---
 fondo 0 3800 ejecutiva 2000

@@ -155,11 +155,11 @@ escondite armario 300 1200   # laboratorios 1, arriba
 escondite armario 1640 1600   # laboratorios 2, abajo
 escondite armario 2100 1380   # laboratorios 2, arriba
 escondite armario 3100 1600   # laboratorios 3, abajo
-escondite armario 3700 1400   # laboratorios 3, segundo piso
+escondite armario 3750 1400   # laboratorios 3, segundo piso
 escondite taquilla 4580 1120   # hueco de servicio
 escondite armario 6440 760   # sala de servidores
-escondite contenedor 8100 1000   # patio de servicio
-escondite contenedor 9400 1000   # patio de servicio
+escondite contenedor 7920 1000   # patio de servicio
+escondite contenedor 9260 1000   # patio de servicio
 
 fondo 0 4200 laboratorio 1600
 fondo 4200 5040 hueco 1600
