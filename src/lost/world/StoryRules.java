@@ -41,6 +41,10 @@ final class StoryRules implements GameRules {
     static final double ALARM_RANGE = 300;
     /** Parte de la vida con la que vuelve un abatido. */
     private static final double REVIVE_HEALTH = 0.5;
+    /** Lo máximo que dura la protección de la reaparición, quieto. */
+    static final double RESPAWN_GRACE = 6;
+    /** Lo que se puede mover (px) sin perder la protección: un respiro, no una carrera. */
+    private static final double RESPAWN_MOVE = 48;
     /** El jugador 2 entra o vuelve a este lado del 1. */
     private static final double PARTNER_OFFSET = 60;
 
@@ -52,6 +56,12 @@ final class StoryRules implements GameRules {
     private final Map<Enemy, Level.EnemySpawn> spawns = new IdentityHashMap<>();
     /** Los que ya están en combate y han tenido su ocasión de avisar. */
     private final Set<Enemy> fighting = Collections.newSetFromMap(new IdentityHashMap<>());
+    /**
+     * Quien acaba de reaparecer en un punto de control: nadie lo ve hasta que se mueva, ataque, reciba daño o pasen
+     * {@link #RESPAWN_GRACE} segundos. Los puntos de control caen en mitad de las salas y, sin esto, quien patrulla
+     * o mira hacia allí lo ve nada más cargar y todos entran en combate antes de que el jugador pueda hacer nada.
+     */
+    private final Map<Player, Protection> protections = new IdentityHashMap<>();
     private Elevator elevator;
     private RooftopExit exit;
     /** Los de las oleadas que aún no han llegado, en el orden del fichero. */
@@ -79,6 +89,11 @@ final class StoryRules implements GameRules {
             enemy.sleep();
             if (spawn.patrols()) {
                 enemy.patrol(spawn.patrolLeft(), spawn.patrolRight());
+            }
+        }
+        if (startSection > 0) {
+            for (Player player : world.players()) {
+                protections.put(player, new Protection(player));
             }
         }
         if (level.exit() != null) {
@@ -114,6 +129,7 @@ final class StoryRules implements GameRules {
             return;
         }
         reachCheckpoints(world);
+        updateProtections(dt);
         wakeEnemies(world);
         bringReinforcements(world);
         reviveFallen(world);
@@ -189,7 +205,7 @@ final class StoryRules implements GameRules {
                 continue;
             }
             for (Player player : world.players()) {
-                if (player.isAlive() && enemy.sees(world, player)) {
+                if (player.isAlive() && !protections.containsKey(player) && enemy.sees(world, player)) {
                     enemy.notice();
                 }
             }
@@ -207,6 +223,33 @@ final class StoryRules implements GameRules {
                     fighting.add(mate);
                 }
             }
+        }
+    }
+
+    /** Quita la protección de quien ya se ha movido, ha hecho daño o recibido, o ha esperado demasiado. */
+    private void updateProtections(double dt) {
+        protections.values().removeIf(protection -> protection.ended(dt));
+    }
+
+    /** La protección de un jugador recién reaparecido: dónde estaba, cuánta vida tenía y cuánto le queda. */
+    private static final class Protection {
+        private final Player player;
+        private final double x;
+        private final double y;
+        private final double health;
+        private double left = RESPAWN_GRACE;
+
+        Protection(Player player) {
+            this.player = player;
+            this.x = player.centerX();
+            this.y = player.y;
+            this.health = player.getHealth();
+        }
+
+        boolean ended(double dt) {
+            left -= dt;
+            return left <= 0 || Math.abs(player.centerX() - x) > RESPAWN_MOVE || Math.abs(player.y - y) > RESPAWN_MOVE
+                    || player.getHealth() < health || player.attackHitbox() != null || player.isDashing();
         }
     }
 
