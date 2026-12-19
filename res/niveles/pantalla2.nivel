@@ -122,6 +122,8 @@ enemigo pesado 8280 1000 1 patrulla 8130 8450
 enemigo pesado 10100 1000 -1 patrulla 9950 10250
 enemigo ninja 8900 1000 1
 enemigo ninja 9560 1000 -1 patrulla 9420 9600
+# El dron vigila el patio desde el aire: en el dron, la segunda cifra no son los pies sino la altura de su centro (aquí, 215 px sobre el suelo).
+enemigo dron 9000 785
 ascensor 9140 840 120 160
 
 # --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---

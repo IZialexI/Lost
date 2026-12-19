@@ -174,6 +174,7 @@ public final class LevelParser {
     /**
      * {@code enemigo <tipo> <x> <pies> [mira] [patrulla <x1> <x2> | quieto]}. Sin {@code patrulla} los de Historia reciben
      * una ronda automática por su superficie; {@code quieto} es para quien debe quedarse parado.
+     * En el {@code dron}, que vuela, {@code <pies>} es la altura de su centro.
      */
     private Level.EnemySpawn enemy(String[] words) {
         int facing = -1;

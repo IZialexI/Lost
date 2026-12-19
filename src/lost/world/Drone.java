@@ -32,17 +32,24 @@ final class Drone extends Enemy {
     private static final double MAX_HEALTH = 1;
     private static final double MIN_HOVER = 200;
     private static final double MAX_HOVER = 230;
-    /** Cuánto sube (px) cuando una pared lo frena en seco: así pasa por encima si hay hueco. */
-    private static final double LIFT_OVER_WALL = 140;
+    /**
+     * Si algo lo frena en seco, busca un desvío en vertical (de {@link #DETOUR_STEP} en {@link #DETOUR_STEP} px, arriba o
+     * abajo, el más corto que deje pasar) para rodearlo, lo mantiene {@link #DETOUR_HOLD} s y luego vuelve a su altura.
+     */
+    private static final double DETOUR_STEP = 120;
+    private static final double MAX_DETOUR = 840;
     private static final double BLOCKED_TIME = 0.5;
-    private static final double LIFT_TIME = 1.5;
+    private static final double DETOUR_HOLD = 2;
+    private static final double DETOUR_RETURN_SPEED = 100;
+    /** Cuánto mira por delante al buscar un desvío libre. */
+    private static final double DETOUR_LOOKAHEAD = 90;
 
     private static final double PATROL_SPEED = 110;
     private static final double CHASE_SPEED = 170;
     private static final double SEARCH_SPEED = 130;
     /** Lo rápido que acelera hacia los lados y en vertical. */
     private static final double ACCELERATION = 600;
-    private static final double MAX_CLIMB_SPEED = 140;
+    private static final double MAX_CLIMB_SPEED = 180;
     private static final double VERTICAL_GAIN = 3;
 
     /** El foco: hacia abajo, con un barrido suave a un lado y a otro. */
@@ -58,6 +65,15 @@ final class Drone extends Enemy {
     private static final double KEEP_DISTANCE = 220;
     private static final double KEEP_MARGIN = 40;
     private static final double MAX_FIRE_RANGE = 800;
+    /** Sin línea de tiro tanto tiempo (una plataforma entre los dos), baja y se acerca para encontrarla, y se queda así un rato. */
+    private static final double LOST_SIGHT_TIME = 0.5;
+    private static final double HUNT_TIME = 2.5;
+    /** Al buscarla, se pone a esta altura sobre el pecho de ella. */
+    private static final double HUNT_HEIGHT = 30;
+    private static final double HUNT_MIN_GAP = 60;
+    /** A menos de esto de la altura de búsqueda ya puede avanzar; si lleva este tiempo sin poder bajar, se aparta. */
+    private static final double HUNT_LEVEL = 40;
+    private static final double STALL_TIME = 0.4;
 
     private static final double AIM_TIME = 0.25;
     private static final double FIRE_INTERVAL = 0.7;
@@ -104,10 +120,14 @@ final class Drone extends Enemy {
     private boolean aiming;
     private double aimX;
     private double aimY;
+    private double unseenFor;
+    private double huntLeft;
+    private double stalledFor;
     private double recoil;
-    /** Segundos seguidos que lleva intentando avanzar sin conseguirlo, y lo que le queda subiendo para pasar por encima. */
+    /** Segundos seguidos que lleva intentando avanzar sin conseguirlo, y cuánto se desvía en vertical (negativo, arriba) para rodear lo que lo frena. */
     private double blockedFor;
-    private double lift;
+    private double detour;
+    private double detourHold;
 
     // Buscando y esperando fuera de un escondite.
     private Probe probe = Probe.GOING;
@@ -231,6 +251,7 @@ final class Drone extends Enemy {
         }
         goalY = hoverGoal(world, centerX(), centerY());
         if (isAlert()) {
+            homeSet = false; // De vuelta al combate: la próxima búsqueda apuntará de nuevo adónde volver.
             fight(world, dt);
         } else if (isNoticing()) {
             walkSpeed = 0;
@@ -244,28 +265,51 @@ final class Drone extends Enemy {
     }
 
     /**
-     * Sigue la altitud que quiere y la velocidad horizontal de {@link #walkSpeed}. Si una pared lo frena, sube un poco
-     * para pasar por encima (si hay hueco): nunca se queda empujando contra ella.
+     * Sigue la altitud que quiere y la velocidad horizontal de {@link #walkSpeed}. Si algo lo frena, lo rodea por
+     * arriba o por abajo (si hay hueco): nunca se queda empujando contra ella.
      */
     private void fly(World world, double dt) {
         double beforeX = x;
-        double verticalWish = Math.clamp((goalY - lift - centerY()) * VERTICAL_GAIN, -MAX_CLIMB_SPEED, MAX_CLIMB_SPEED);
+        double verticalWish = Math.clamp((goalY + detour - centerY()) * VERTICAL_GAIN, -MAX_CLIMB_SPEED, MAX_CLIMB_SPEED);
         vx = approach(vx, walkSpeed, ACCELERATION * dt);
         vy = approach(vy, verticalWish, ACCELERATION * dt);
         move(world, dt);
-        lift = Math.max(0, lift - dt * LIFT_OVER_WALL / LIFT_TIME);
+        detourHold -= dt;
+        if (detourHold <= 0) {
+            detour = approach(detour, 0, DETOUR_RETURN_SPEED * dt);
+        }
         if (Math.abs(walkSpeed) > 1 && Math.abs(x - beforeX) < Math.abs(walkSpeed) * dt * 0.2) {
             blockedFor += dt;
             if (blockedFor >= BLOCKED_TIME) {
                 blockedFor = 0;
-                lift = LIFT_OVER_WALL;
-                if (!isAlert() && !isSearching()) {
+                if (isAlert() || isSearching()) {
+                    detour = findDetour(world, walkSpeed > 0 ? 1 : -1);
+                    detourHold = DETOUR_HOLD;
+                } else {
                     facing = -facing; // De ronda, si algo le cierra el paso, da la vuelta.
                 }
             }
         } else {
             blockedFor = 0;
         }
+    }
+
+    /**
+     * Cuánto subir (negativo) o bajar para pasar lo que lo frena hacia ese lado: el desvío más corto, arriba o abajo,
+     * con el que el cuerpo cabe por todo el camino de {@link #DETOUR_LOOKAHEAD} px. Si no hay ninguno, no se mueve de su altura.
+     */
+    private double findDetour(World world, int side) {
+        double from = side > 0 ? x : x - DETOUR_LOOKAHEAD;
+        for (double offset = DETOUR_STEP; offset <= MAX_DETOUR; offset += DETOUR_STEP) {
+            for (int sign : new int[] { -1, 1 }) {
+                double top = y + sign * offset;
+                if (!world.collidesWithSolid(new java.awt.geom.Rectangle2D.Double(from, top, width + DETOUR_LOOKAHEAD, height))
+                        && !world.collidesWithSolid(new java.awt.geom.Rectangle2D.Double(x, Math.min(y, top), width, Math.abs(sign * offset) + height))) {
+                    return centerY() + sign * offset - goalY; // Respecto a la altura que quiere, que es a la que se suma.
+                }
+            }
+        }
+        return detour;
     }
 
     /** La altura que tiene que tener el centro para estar a su altura de vuelo sobre el suelo que hay bajo {@code x}. */
@@ -311,6 +355,24 @@ final class Drone extends Enemy {
         facing = dx >= 0 ? 1 : -1;
         double gap = Math.abs(dx) - KEEP_DISTANCE;
         walkSpeed = gap > KEEP_MARGIN ? facing * CHASE_SPEED : gap < -KEEP_MARGIN ? -facing * CHASE_SPEED : 0;
+        // Si algo (una plataforma) le tapa la línea de tiro, no se queda mirando: baja y se acerca hasta encontrarla.
+        unseenFor = world.lineOfSight(centerX(), centerY(), target.centerX(), target.chestY()) ? 0 : unseenFor + dt;
+        if (unseenFor >= LOST_SIGHT_TIME) {
+            huntLeft = HUNT_TIME;
+        }
+        if (huntLeft > 0) {
+            huntLeft -= dt;
+            goalY = target.chestY() - HUNT_HEIGHT;
+            // Primero baja y luego avanza: avanzando a la vez pasaría por encima de la plataforma que la tapa y ya
+            // no podría bajar. Si no puede bajar (la tiene debajo), retrocede por donde ha venido hasta que pueda.
+            if (Math.abs(centerY() - goalY - detour) <= HUNT_LEVEL) { // Con un desvío en marcha, su altura es la del desvío.
+                stalledFor = 0;
+                walkSpeed = Math.abs(dx) > HUNT_MIN_GAP ? facing * CHASE_SPEED : 0;
+            } else {
+                stalledFor = Math.abs(vy) < 5 ? stalledFor + dt : 0;
+                walkSpeed = stalledFor > STALL_TIME ? -facing * CHASE_SPEED : 0;
+            }
+        }
 
         // Un solo reloj: el destello empieza AIM_TIME antes de cada disparo y el ritmo no se pierde en redondeos.
         untilFire -= dt;

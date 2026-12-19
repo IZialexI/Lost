@@ -130,6 +130,8 @@ enemigo ligero 7980 640 1
 enemigo ninja 8350 1100
 enemigo pesado 8800 760 -1 patrulla 8560 8860
 enemigo ligero 8770 640
+# El dron de la azotea: la segunda cifra es la altura de su centro (215 px sobre el suelo de la cubierta, y 760).
+enemigo dron 7800 545
 
 seccion helipuerto
 control 8900 560 160 200
