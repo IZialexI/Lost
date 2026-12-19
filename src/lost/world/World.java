@@ -81,6 +81,9 @@ public final class World {
     private static final double SHAKE_PARRY = 3;
     private static final double SHAKE_PARRY_TIME = 0.1;
     /** La onda expansiva golpea el suelo: tiembla aunque no pille a nadie. */
+    /** La explosión del dron: más fuerte que matar a alguien, y larga como una cola de graves. */
+    private static final double SHAKE_EXPLOSION = 9;
+    private static final double SHAKE_EXPLOSION_TIME = 0.4;
     private static final double SHAKE_SHOCKWAVE = 4;
     private static final double SHAKE_SHOCKWAVE_TIME = 0.2;
 
@@ -112,6 +115,10 @@ public final class World {
     }
 
     /** Chispa en el punto donde la katana ha chocado con un arma o una bala. */
+    /** Una explosión reciente, para su destello, su aro y su luz. */
+    private record Blast(double x, double y, double radius, double createdAt) {
+    }
+
     private record Spark(double x, double y, double createdAt) {
     }
 
@@ -119,6 +126,10 @@ public final class World {
     private static final double TRIP_STAMINA_LOSS = 15;
 
     private static final double SPARK_TIME = 0.15;
+    /** Lo que se ve una explosión (destello, aro y luz). */
+    private static final double BLAST_TIME = 0.45;
+    private static final Color BLAST_COLOR = new Color(255, 170, 70);
+    private static final int BLAST_LIGHT = 0xFF9A3C;
     /** Gotas de sangre: base por golpe que quita vida, más por punto de daño, y multiplicadores del 3.º del combo y la muerte. */
     private static final int BLOOD_BASE = 5;
     private static final double BLOOD_PER_DAMAGE = 5;
@@ -165,6 +176,7 @@ public final class World {
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
     private final List<Spark> sparks = new ArrayList<>();
+    private final List<Blast> blasts = new ArrayList<>();
     /** Los jugadores en juego: el 1 desde el principio, el 2 si entra al drop-in. */
     private final List<Player> players = new ArrayList<>();
     /**
@@ -377,6 +389,7 @@ public final class World {
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
         sparks.removeIf(spark -> clock - spark.createdAt() > SPARK_TIME);
+        blasts.removeIf(blast -> clock - blast.createdAt() > BLAST_TIME);
         downedTime += realDt;
         announceTime += realDt;
         resolveFalls();
@@ -524,6 +537,7 @@ public final class World {
             copy.dispose();
         }
         effects.renderEmissive(g, camera.view());
+        renderBlasts(g);
         renderSparks(g);
         renderPopups(g);
     }
@@ -544,6 +558,10 @@ public final class World {
             lighting.addLight(spark.x(), spark.y(), 120, 0xFFF0AA, Math.max(0, 1 - (clock - spark.createdAt()) / SPARK_TIME));
         }
         effects.emitLights(lighting);
+        for (Blast blast : blasts) {
+            double life = 1 - (clock - blast.createdAt()) / BLAST_TIME;
+            lighting.addLight(blast.x(), blast.y(), blast.radius() * 2.2, BLAST_LIGHT, Math.max(0, life));
+        }
         rules.collectLights(lighting, clock);
         for (Enemy enemy : enemies) {
             if (camera.sees(enemy.bounds(), ENEMY_LIGHT_REACH)) {
@@ -595,6 +613,24 @@ public final class World {
         return materials.get(solid) != Level.Material.INVISIBLE;
     }
 
+    /** El destello de cada explosión (un disco que se encoge) y el aro que se abre hasta su radio. */
+    private void renderBlasts(Graphics2D g) {
+        for (Blast blast : blasts) {
+            double age = (clock - blast.createdAt()) / BLAST_TIME;
+            int alpha = (int) (255 * Math.max(0, 1 - age));
+            double ring = blast.radius() * Math.min(1, age * 2.5);
+            g.setColor(new Color(BLAST_COLOR.getRed(), BLAST_COLOR.getGreen(), BLAST_COLOR.getBlue(), alpha));
+            g.setStroke(new BasicStroke(5));
+            g.drawOval((int) (blast.x() - ring), (int) (blast.y() - ring), (int) (ring * 2), (int) (ring * 2));
+            if (age < 0.4) {
+                double disc = blast.radius() * 0.6 * (1 - age / 0.4);
+                g.setColor(new Color(255, 245, 210, (int) (255 * (1 - age / 0.4))));
+                g.fillOval((int) (blast.x() - disc), (int) (blast.y() - disc), (int) (disc * 2), (int) (disc * 2));
+            }
+        }
+        g.setStroke(new BasicStroke());
+    }
+
     /** Rayos cortos que salen del choque, se alargan y se apagan. */
     private void renderSparks(Graphics2D g) {
         g.setStroke(new BasicStroke(3));
@@ -640,7 +676,7 @@ public final class World {
         Point2D.Double spot = null;
         double best = Double.MAX_VALUE;
         for (Enemy enemy : enemies) {
-            if (!enemy.isAlive() || enemy.isAlert() || enemy.isThrown()) {
+            if (!enemy.isAlive() || enemy.isAlert() || enemy.isThrown() || !enemy.canBeTakenDown()) {
                 continue;
             }
             double dx = enemy.centerX() - player.centerX();
@@ -1024,6 +1060,47 @@ public final class World {
         }
     }
 
+    /**
+     * Una explosión en ({@code x}, {@code y}): mata a todo enemigo que alcance a {@code radius} px (también en combate
+     * y con estamina; menos a {@code source}), sin atravesar paredes, y no toca a ningún jugador. Hace ruido de
+     * distracción a 700 px: los que no pelean van a mirar, pero no entran en combate por oírla.
+     */
+    void explode(Enemy source, double x, double y, double radius) {
+        blasts.add(new Blast(x, y, radius, clock));
+        effects.explosion(x, y);
+        sounds.play(Sound.EXPLOSION);
+        screenShake.shake(SHAKE_EXPLOSION, SHAKE_EXPLOSION_TIME);
+        for (Enemy enemy : enemies) {
+            if (enemy == source || !enemy.isAlive() || !reachedByBlast(enemy, x, y, radius)) {
+                continue;
+            }
+            enemy.blast(enemy.centerX() >= x ? 1 : -1);
+        }
+        noise(x, y, EXPLOSION_NOISE, NoiseKind.DISTRACTION);
+    }
+
+    /** Hasta dónde se oye una explosión. */
+    private static final double EXPLOSION_NOISE = 700;
+
+    /**
+     * ¿Llega la explosión a ese cuerpo? A menos de {@code radius} del punto más cercano de su caja y sin un sólido
+     * entre la explosión y su cabeza, su centro o sus pies.
+     */
+    private boolean reachedByBlast(Enemy enemy, double x, double y, double radius) {
+        Rectangle2D.Double body = enemy.bounds();
+        double nearX = Math.clamp(x, body.x, body.getMaxX());
+        double nearY = Math.clamp(y, body.y, body.getMaxY());
+        if (Math.hypot(nearX - x, nearY - y) > radius) {
+            return false;
+        }
+        for (double ty : new double[] { body.y + 6, body.getCenterY(), body.getMaxY() - 6 }) {
+            if (lineOfSight(x, y, enemy.centerX(), ty)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Entra en juego una bala recién disparada. */
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
@@ -1125,7 +1202,7 @@ public final class World {
                 for (Enemy enemy : enemies) {
                     if (enemy.isAlive() && bullet.bounds().intersects(enemy.bounds())) {
                         bullet.destroy();
-                        enemy.takeHit(Bullet.REFLECTED_DAMAGE, 0, (int) Math.signum(enemy.centerX() - bullet.getX()));
+                        enemy.takeBullet(bullet.speedX(), bullet.speedY());
                         parry(enemy);
                         break;
                     }
@@ -1165,6 +1242,10 @@ public final class World {
                     break;
                 }
                 if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
+                    Point2D.Double strike = player.strikeDirection();
+                    if (enemy.strikeAway(strike.x, strike.y)) {
+                        continue; // Cae de un golpe hacia donde iba (el dron): sin vida ni estamina.
+                    }
                     boolean wasBroken = enemy.isBroken();
                     int direction = awayFrom(player, enemy);
                     if (player.isFinisher()) {
@@ -1220,6 +1301,10 @@ public final class World {
             }
             for (Enemy enemy : enemies) {
                 if (enemy.isAlive() && player.bounds().intersects(enemy.bounds()) && player.registerHit(enemy)) {
+                    Point2D.Double strike = player.strikeDirection();
+                    if (enemy.strikeAway(strike.x, strike.y)) {
+                        continue;
+                    }
                     boolean wasBroken = enemy.isBroken();
                     enemy.takeHit(player.pierceDamage(), player.pierceStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
                     announceBreak(enemy, wasBroken);
@@ -1348,7 +1433,7 @@ public final class World {
                 continue;
             }
             for (Enemy enemy : enemies) {
-                if (enemy.isThrown() || enemy.isKnockedDown() || !player.bounds().intersects(enemy.bounds())) {
+                if (!enemy.blocksPlayer() || !player.bounds().intersects(enemy.bounds())) {
                     continue;
                 }
                 double oldX = player.x;

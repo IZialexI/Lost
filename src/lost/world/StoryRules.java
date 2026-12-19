@@ -127,10 +127,12 @@ final class StoryRules implements GameRules {
      * recorrido se queda en su sitio, pero se gira cada 2-3 s. Cada ronda empieza a destiempo (la {@code index}-ésima).
      */
     private void autoPatrol(World world, Enemy enemy, int index) {
-        NavGraph.Surface surface = world.navGraph().under(enemy.centerX(), enemy.y + enemy.height, enemy.width / 2);
+        // Lo que vuela no sigue el suelo que tiene debajo: solo lo frenan los sólidos de su altura.
+        NavGraph.Surface surface = enemy.isFlying() ? null
+                : world.navGraph().under(enemy.centerX(), enemy.y + enemy.height, enemy.width / 2);
         double left = enemy.centerX();
         double right = enemy.centerX();
-        if (surface != null) {
+        if (surface != null || enemy.isFlying()) {
             left = freeEnd(world, enemy, surface, -1);
             right = freeEnd(world, enemy, surface, 1);
         }
@@ -145,10 +147,10 @@ final class StoryRules implements GameRules {
     private static double freeEnd(World world, Enemy enemy, NavGraph.Surface surface, int dir) {
         double from = enemy.centerX();
         double feet = enemy.y + enemy.height;
-        double edge = dir > 0 ? surface.right() : surface.left();
+        double edge = surface == null ? dir * Double.MAX_VALUE : dir > 0 ? surface.right() : surface.left();
         double reached = from;
         boolean blocked = false;
-        for (double d = AUTO_PATROL_STEP; d <= AUTO_PATROL_RANGE; d += AUTO_PATROL_STEP) {
+        for (double d = AUTO_PATROL_STEP; d <= enemy.autoPatrolRange(); d += AUTO_PATROL_STEP) {
             double x = from + dir * d;
             java.awt.geom.Rectangle2D.Double body = new java.awt.geom.Rectangle2D.Double(
                     x - enemy.width / 2, feet - enemy.height, enemy.width, enemy.height - 2);
@@ -168,6 +170,7 @@ final class StoryRules implements GameRules {
             case LIGHT_GUARD -> new Gunner(spawn.x(), spawn.feetY(), world.sounds());
             case HEAVY_GUARD -> new Brute(spawn.x(), spawn.feetY(), world.sounds());
             case NINJA -> new Swordsman(spawn.x(), spawn.feetY(), world.sounds());
+            case DRONE -> new Drone(spawn.x(), spawn.feetY(), world.sounds()); // Aquí la y es la altura de su centro.
         };
         enemy.x -= enemy.width / 2; // En el fichero va el centro de los pies.
         enemy.facing = spawn.facing();

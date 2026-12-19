@@ -28,16 +28,16 @@ public final class TrainingScreen {
     public enum Result { SPAWN, CLOSE, NONE }
 
     /** Las filas de enemigo, en el orden de sus cantidades. */
-    private static final String[] LABELS = { "Guardia pesado", "Guardia ligero", "Ninja", "Generar", "Volver" };
-    /** Las tres primeras filas son de enemigo; las demás son acciones. */
-    private static final int ENEMY_ROWS = 3;
-    private static final int SPAWN_ROW = 3;
+    private static final String[] LABELS = { "Guardia pesado", "Guardia ligero", "Ninja", "Dron", "Generar", "Volver" };
+    /** Las cuatro primeras filas son de enemigo; las demás son acciones. */
+    private static final int ENEMY_ROWS = 4;
+    private static final int SPAWN_ROW = 4;
     /** Máximo por tipo: más que no caben en la arena o se amontonan. */
     private static final int MAX_COUNT = 6;
     /** Al empezar: un pesado y un ligero; los ninjas, a petición. */
-    private static final int[] DEFAULT_COUNTS = { 1, 1, 0 };
-    private static final int ROW_SPACING = 64;
-    private static final int FIRST_ROW_Y = 350;
+    private static final int[] DEFAULT_COUNTS = { 1, 1, 0, 0 };
+    private static final int ROW_SPACING = 56;
+    private static final int FIRST_ROW_Y = 330;
     /** Velo oscuro para que la partida congelada se vea pero no distraiga. */
     private static final Color VEIL = new Color(0, 0, 0, 170);
     /** Franja opaca de abajo: tapa los controles del HUD para que no se pisen con la ayuda del menú. */
@@ -48,7 +48,7 @@ public final class TrainingScreen {
     private final SoundPlayer sounds;
     private final MenuList list;
     private final MenuAdjust adjust = new MenuAdjust();
-    /** Cantidad de cada fila de enemigo: pesado, ligero y ninja. */
+    /** Cantidad de cada fila de enemigo: pesado, ligero, ninja y dron. */
     private final int[] counts = DEFAULT_COUNTS.clone();
     /** Columnas fijas: nombres a la izquierda y cantidades alineadas entre sí. */
     private final int nameX;
@@ -92,6 +92,7 @@ public final class TrainingScreen {
         map.put(Level.EnemyType.HEAVY_GUARD, counts[0]);
         map.put(Level.EnemyType.LIGHT_GUARD, counts[1]);
         map.put(Level.EnemyType.NINJA, counts[2]);
+        map.put(Level.EnemyType.DRONE, counts[3]);
         return map;
     }
 
@@ -114,7 +115,7 @@ public final class TrainingScreen {
     }
 
     private int total() {
-        return counts[0] + counts[1] + counts[2];
+        return counts[0] + counts[1] + counts[2] + counts[3];
     }
 
     /** Dibuja el velo, el menú y la ayuda sobre lo que ya haya pintado (la partida). */

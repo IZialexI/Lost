@@ -3,6 +3,7 @@ package lost.world;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.HashSet;
@@ -949,6 +950,17 @@ final class Player extends Entity {
      */
     double attackKnockback() {
         return empoweredPush > 0 ? COUNTER_PUSH_MULTIPLIER : 1;
+    }
+
+    /**
+     * Hacia dónde va el golpe en curso (vector unitario, Y hacia abajo): el tajo apuntado o, en el dash especial,
+     * el dash. Lo usa quien sale lanzado en esa dirección (el dron).
+     */
+    Point2D.Double strikeDirection() {
+        double dx = isPiercing() ? (state == State.SLIDE ? facing : dashDirX) : attackDirX;
+        double dy = isPiercing() ? (state == State.SLIDE ? 0 : dashDirY) : attackDirY;
+        double length = Math.hypot(dx, dy);
+        return length == 0 ? new Point2D.Double(facing, 0) : new Point2D.Double(dx / length, dy / length);
     }
 
     /** ¿El ataque en curso es el último golpe del combo? Su efecto depende del tamaño del enemigo. */

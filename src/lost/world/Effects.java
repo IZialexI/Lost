@@ -140,6 +140,23 @@ final class Effects {
         flash(x, y, angle + Math.PI, 0.05);
     }
 
+    /**
+     * Una explosión: bola de chispas en todas direcciones, humo que sube y destellos que salen en abanico. Todo con las
+     * partículas de siempre (polvo, chispas y destellos); el aro y la luz los pone {@link World}.
+     */
+    void explosion(double x, double y) {
+        sparks(x, y, 0, 26);
+        for (int i = 0; i < 10; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double speed = 60 + random.nextDouble() * 220;
+            spawn(DUST, x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 80, 0.5 + random.nextDouble() * 0.5,
+                    8 + random.nextInt(3) * 2, random.nextInt(3));
+        }
+        for (int i = 0; i < 6; i++) {
+            flash(x, y, i * Math.PI / 3 + random.nextDouble(), 0.16);
+        }
+    }
+
     /** Destello en la boca del arma, apuntando hacia donde sale la bala. */
     void muzzle(double x, double y, double angle) {
         flash(x, y, angle, MUZZLE_TIME);

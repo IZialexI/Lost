@@ -44,8 +44,8 @@ public record Level(String name, String subtitle, double width, double height, S
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }
 
-    /** Tipos de enemigo que puede tener un nivel (en el fichero: ligero, pesado, ninja). */
-    public enum EnemyType { LIGHT_GUARD, HEAVY_GUARD, NINJA }
+    /** Tipos de enemigo que puede tener un nivel (en el fichero: ligero, pesado, ninja, dron). */
+    public enum EnemyType { LIGHT_GUARD, HEAVY_GUARD, NINJA, DRONE }
 
     /** Un sólido. {@code grabbable}: sus bordes se pueden agarrar con el gancho. */
     public record Block(Rectangle2D.Double box, Material material, boolean grabbable) {
@@ -68,7 +68,7 @@ public record Level(String name, String subtitle, double width, double height, S
     }
 
     /**
-     * Un enemigo del nivel.
+     * Un enemigo del nivel. {@code feetY} es la y de los pies; en el dron, que vuela, es la altura de su centro.
      *
      * @param section tramo al que pertenece (-1 si el nivel no tiene tramos).
      * @param room    habitación, índice en {@link Level#rooms()}, o -1 si no es de ninguna.

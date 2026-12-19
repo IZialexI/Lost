@@ -243,6 +243,7 @@ public final class LevelParser {
             case "ligero" -> Level.EnemyType.LIGHT_GUARD;
             case "pesado" -> Level.EnemyType.HEAVY_GUARD;
             case "ninja" -> Level.EnemyType.NINJA;
+            case "dron" -> Level.EnemyType.DRONE;
             default -> throw new IllegalArgumentException("enemigo desconocido «" + word + "»");
         };
     }

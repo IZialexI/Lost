@@ -79,8 +79,8 @@ abstract class Enemy extends Entity {
      * La luz del cono en la capa de luz. Se pide más larga y abierta de lo que ve y se recorta a lo que ve:
      * así llega con fuerza hasta los bordes en vez de apagarse justo donde aún te pueden ver.
      */
-    private static final double VISION_GLOW_LENGTH = VISION_RANGE * 1.3;
-    private static final double VISION_GLOW_HALF_ANGLE = Math.toRadians(45);
+    private static final double VISION_GLOW_LENGTH_FACTOR = 1.3;
+    private static final double VISION_GLOW_EXTRA_ANGLE = Math.toRadians(13);
     private static final double VISION_GLOW = 0.6;
     private static final double VISION_GLOW_NOTICING = 0.85;
     private static final Color EXCLAIM_COLOR = new Color(255, 70, 50);
@@ -266,20 +266,27 @@ abstract class Enemy extends Entity {
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
 
-    /** @param sprites carpeta con sus animaciones; todos tienen «aturdido», «lanzado», «derribado», «trepar» y «saltar». */
+    /**
+     * @param sprites carpeta con sus animaciones; los que andan tienen «aturdido», «lanzado», «derribado», «trepar» y
+     *                «saltar». {@code null} para quien no las necesita (el dron vuela y cae de un golpe).
+     */
     protected Enemy(double x, double feetY, double width, double height, Size size, double maxHealth,
             double staminaWeakness, String sprites, SoundPlayer sounds) {
         super(x, feetY, width, height, sounds);
-        this.stunnedAnimation = Animation.load(sprites + "/aturdido");
-        this.thrownAnimation = Animation.load(sprites + "/lanzado");
-        this.knockedAnimation = Animation.load(sprites + "/derribado");
-        this.climbAnimation = Animation.load(sprites + "/trepar");
-        this.jumpAnimation = Animation.load(sprites + "/saltar");
+        this.stunnedAnimation = groundAnimation(sprites, "aturdido");
+        this.thrownAnimation = groundAnimation(sprites, "lanzado");
+        this.knockedAnimation = groundAnimation(sprites, "derribado");
+        this.climbAnimation = groundAnimation(sprites, "trepar");
+        this.jumpAnimation = groundAnimation(sprites, "saltar");
         this.size = size;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
         this.staminaWeakness = staminaWeakness;
         this.pushScale = PUSH_REFERENCE_AREA / (width * height);
+    }
+
+    private static Animation groundAnimation(String sprites, String name) {
+        return sprites == null ? null : Animation.load(sprites + "/" + name);
     }
 
     /**
@@ -437,12 +444,43 @@ abstract class Enemy extends Entity {
     }
 
     /** Esperando fuera: va a su sitio (a unos 120-160 px del escondite) y mira hacia él. */
-    private void waitOutside(World world, double dt) {
+    protected void waitOutside(World world, double dt) {
         walkSpeed = 0;
         if (!walkTo(world, stakeX, stakeFeetY, STAKEOUT_SPEED, dt)) {
             int side = hideoutAt >= centerX() ? 1 : -1;
             turnToward(side, dt);
         }
+    }
+
+    /** ¿Vuela? Entonces su ronda automática no sigue el suelo que pisa (ver {@code StoryRules.autoPatrol}). */
+    boolean isFlying() {
+        return false;
+    }
+
+    /** Lo máximo que se aleja a cada lado en la ronda automática. */
+    double autoPatrolRange() {
+        return 240;
+    }
+
+    /** ¿Se le puede hacer el remate silencioso? */
+    boolean canBeTakenDown() {
+        return true;
+    }
+
+    /** Cuenta atrás de lo que oyó y del «!» tras entrar en combate. */
+    protected final void tickAwareness(double dt) {
+        heardTimer -= dt;
+        exclaim -= dt;
+    }
+
+    /** Lo deja sin vida: para quien se destruye a sí mismo (el dron al explotar). */
+    protected final void perish() {
+        health = 0;
+    }
+
+    /** ¿Es sólido para el jugador? Si se solapan, a él se le aparta. Lo que vuela o sale despedido no estorba. */
+    boolean blocksPlayer() {
+        return !thrown && knockdown <= 0;
     }
 
     /** Ya sabe que hay jugadores: piensa y ataca con normalidad. */
@@ -484,15 +522,15 @@ abstract class Enemy extends Entity {
 
     /** ¿Ve a ese cuerpo (otro enemigo, por ejemplo)? Mismo cono, mismos sólidos. */
     boolean sees(World world, Entity target) {
-        double eyeX = centerX();
+        double eyeX = eyeX();
         double eyeY = eyeY();
         double dx = target.centerX() - eyeX;
-        if (dx * facing <= 0) {
-            return false; // Detrás no ve.
-        }
         for (double ty : new double[] { target.y + 6, target.centerY(), target.y + target.height - 6 }) {
             double dy = ty - eyeY;
-            if (Math.hypot(dx, dy) <= VISION_RANGE && Math.abs(Math.atan2(dy, Math.abs(dx))) <= VISION_HALF_ANGLE
+            // Dentro del cono: a menos del alcance y a menos de la mitad de la apertura del eje (detrás no ve).
+            double turn = Math.atan2(dy, dx) - visionAxis();
+            double offAxis = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+            if (Math.hypot(dx, dy) <= visionRange() && offAxis <= visionHalfAngle()
                     && world.lineOfSight(eyeX, eyeY, target.centerX(), ty)) {
                 return true;
             }
@@ -500,8 +538,32 @@ abstract class Enemy extends Entity {
         return false;
     }
 
-    private double eyeY() {
+    // El cono de visión: los de a pie miran hacia donde van; el dron, hacia abajo.
+    /** Hacia dónde apunta el cono (radianes; 0 = derecha, π/2 = abajo). */
+    protected double visionAxis() {
+        return facing > 0 ? 0 : Math.PI;
+    }
+
+    protected double visionRange() {
+        return VISION_RANGE;
+    }
+
+    /** Mitad de la apertura del cono. */
+    protected double visionHalfAngle() {
+        return VISION_HALF_ANGLE;
+    }
+
+    protected double eyeX() {
+        return centerX();
+    }
+
+    protected double eyeY() {
         return y + height * EYE_HEIGHT;
+    }
+
+    /** Color del cono de luz mientras no se ha dado cuenta, y mientras se da cuenta (ver {@link #collectLights}). */
+    protected Color visionColor(boolean noticing) {
+        return noticing ? VISION_NOTICING : VISION_LIGHT;
     }
 
     /** Desde ahora no se baja de lo que pisa andando (empujado o lanzado, sí). */
@@ -648,10 +710,10 @@ abstract class Enemy extends Entity {
         }
     }
 
-    final void update(World world, double dt) {
+    void update(World world, double dt) {
         age += dt;
         hurtFlash -= dt;
-        heardTimer -= dt;
+        tickAwareness(dt);
 
         if (thrown) {
             applyGravity(dt);
@@ -674,7 +736,6 @@ abstract class Enemy extends Entity {
         if (knockdown > 0) {
             knockdown -= dt;
         }
-        exclaim -= dt;
         if (traversal != null) {
             traverse(dt);
             return; // Subiendo o saltando: va por su camino, sin pensar ni chocar.
@@ -714,7 +775,7 @@ abstract class Enemy extends Entity {
      * En combate: persigue y ataca ({@link #think}); si todos los jugadores vivos están escondidos y vio a uno meterse,
      * espera fuera; y si acaba de salir, tarda {@link #STAKEOUT_GRACE} en volver a atacar.
      */
-    private void fight(World world, double dt) {
+    protected final void fight(World world, double dt) {
         Player target = world.nearestLivingPlayer(this);
         if (stakeOwner != null && !stakeOwner.isHidden()) {
             stakeOwner = null; // Ha salido: a pelear, pero con un respiro antes del primer ataque.
@@ -749,7 +810,7 @@ abstract class Enemy extends Entity {
      * Dándose cuenta: al acabar el tiempo entra en combate si aún la ve (o la oye); si no, va a mirar el último sitio
      * donde la vio o la oyó (nadie entra en combate por algo que ya no está).
      */
-    private void noticing(World world, double dt) {
+    protected final void noticing(World world, double dt) {
         boolean sees = false;
         for (Player player : world.players()) {
             if (player.isAlive() && sees(world, player)) {
@@ -835,7 +896,7 @@ abstract class Enemy extends Entity {
     }
 
     /** La ronda sin activar: anda hasta una punta, se para un momento, se gira y vuelve. */
-    private void patrol(double dt) {
+    protected final void patrol(double dt) {
         walkSpeed = 0;
         if (idleDelay > 0) {
             idleDelay -= dt;
@@ -862,7 +923,12 @@ abstract class Enemy extends Entity {
             patrolPause = PATROL_PAUSE;
             return;
         }
-        walkSpeed = facing * PATROL_SPEED;
+        walkSpeed = facing * patrolSpeed();
+    }
+
+    /** A qué velocidad hace su ronda sin activar. */
+    protected double patrolSpeed() {
+        return PATROL_SPEED;
     }
 
     /** Avanza el movimiento de subir o saltar y, al acabar, lo deja de pie en la cara de llegada. */
@@ -984,6 +1050,41 @@ abstract class Enemy extends Entity {
             }
         }
         return false;
+    }
+
+    /**
+     * Un golpe directo de Eclipse (tajo, dash especial) que, si el enemigo es de los que caen de uno, lo manda
+     * volando hacia donde iba el golpe sin pasar por la vida ni la estamina.
+     *
+     * @param dirX dirección del golpe (unitaria; X a la derecha).
+     * @param dirY dirección del golpe (unitaria; Y hacia abajo).
+     * @return si lo ha resuelto él: los demás, no, y {@link World} sigue con {@link #takeHit} o {@link #takeFinisher}.
+     */
+    boolean strikeAway(double dirX, double dirY) {
+        return false;
+    }
+
+    /**
+     * Le da una bala devuelta por un parry, que va a ({@code speedX}, {@code speedY}). Por defecto, el daño de siempre.
+     */
+    void takeBullet(double speedX, double speedY) {
+        takeHit(Bullet.REFLECTED_DAMAGE, 0, (int) Math.signum(speedX));
+    }
+
+    /**
+     * Le alcanza una explosión: muere en el acto, con guardia y todo, y sin ruido que avise a nadie (el ruido ya lo
+     * ha hecho la explosión). Sale sangre hacia {@code direction}.
+     */
+    void blast(int direction) {
+        if (!isAlive()) {
+            return;
+        }
+        hitDirection = direction;
+        health = 0;
+        blood += 3;
+        hurtFlash = HURT_FLASH_TIME;
+        sounds.play(Sound.KILL);
+        struck(Impact.FATAL);
     }
 
     /**
@@ -1276,13 +1377,14 @@ abstract class Enemy extends Entity {
             return;
         }
         boolean noticing = awareness == Awareness.NOTICING;
-        Color color = noticing ? VISION_NOTICING : VISION_LIGHT;
-        lighting.addCone(centerX(), eyeY(), VISION_GLOW_LENGTH, facing > 0 ? 0 : Math.PI, VISION_GLOW_HALF_ANGLE,
-                color.getRGB() & 0xFFFFFF, noticing ? VISION_GLOW_NOTICING : VISION_GLOW, visionShape(world));
+        Color color = visionColor(noticing);
+        lighting.addCone(eyeX(), eyeY(), visionRange() * VISION_GLOW_LENGTH_FACTOR, visionAxis(),
+                visionHalfAngle() + VISION_GLOW_EXTRA_ANGLE, color.getRGB() & 0xFFFFFF,
+                noticing ? VISION_GLOW_NOTICING : VISION_GLOW, visionShape(world));
     }
 
     /** El «!» sobre la cabeza: crece mientras se da cuenta y se queda un momento al entrar en combate. */
-    private void renderExclaim(Graphics2D g) {
+    protected final void renderExclaim(Graphics2D g) {
         boolean searching = awareness == Awareness.SEARCHING;
         double grow = awareness == Awareness.NOTICING ? 0.6 + 0.4 * Math.min(1, noticeTime / noticeTime())
                 : searching || exclaim > 0 ? 1 : 0;
@@ -1308,24 +1410,24 @@ abstract class Enemy extends Entity {
         if (isAlert() || !isAlive()) {
             return;
         }
-        Color light = awareness == Awareness.NOTICING ? VISION_NOTICING : VISION_LIGHT;
+        Color light = visionColor(awareness == Awareness.NOTICING);
         // Más intensa cerca de los ojos y apagándose hacia el final del alcance.
-        g.setPaint(new java.awt.RadialGradientPaint((float) centerX(), (float) eyeY(), (float) VISION_RANGE,
+        g.setPaint(new java.awt.RadialGradientPaint((float) eyeX(), (float) eyeY(), (float) visionRange(),
                 new float[] { 0, 1 }, new Color[] { light, new Color(light.getRed(), light.getGreen(), light.getBlue(), 0) }));
         g.fill(visionShape(world));
     }
 
     /** Lo que ve, como forma: el cono con cada rayo cortado en el primer sólido. */
     private java.awt.geom.Path2D.Double visionShape(World world) {
-        double eyeX = centerX();
+        double eyeX = eyeX();
         double eyeY = eyeY();
         java.awt.geom.Path2D.Double cone = new java.awt.geom.Path2D.Double();
         cone.moveTo(eyeX, eyeY);
         for (int i = 0; i <= VISION_RAYS; i++) {
-            double angle = -VISION_HALF_ANGLE + 2 * VISION_HALF_ANGLE * i / VISION_RAYS;
-            double dx = Math.cos(angle) * facing;
+            double angle = visionAxis() - visionHalfAngle() + 2 * visionHalfAngle() * i / VISION_RAYS;
+            double dx = Math.cos(angle);
             double dy = Math.sin(angle);
-            double reach = world.rayLength(eyeX, eyeY, dx, dy, VISION_RANGE);
+            double reach = world.rayLength(eyeX, eyeY, dx, dy, visionRange());
             cone.lineTo(eyeX + dx * reach, eyeY + dy * reach);
         }
         cone.closePath();
@@ -1388,7 +1490,7 @@ abstract class Enemy extends Entity {
     }
 
     /** Fin del vuelo: se estrella, se hace daño y queda aturdido un momento. */
-    private void land() {
+    void land() {
         thrown = false;
         vx = 0;
         absorb(THROW_IMPACT_DAMAGE, THROW_IMPACT_STAMINA_LOSS, true); // Sin empujón: ya se ha parado.
