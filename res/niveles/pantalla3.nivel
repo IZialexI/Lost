@@ -38,12 +38,32 @@ solido 0 0 3820 1440 techo noagarre
 solido 1300 1440 40 420 pared
 solido 2540 1440 40 420 pared
 solido 3780 1440 40 420 pared
-solido 560 1880 220 20 plataforma
-solido 1620 1880 220 20 plataforma
-solido 2120 1760 220 20 plataforma
-solido 1900 1880 160 20 plataforma
-solido 2860 1880 220 20 plataforma
-solido 3320 1880 220 20 plataforma
+# Sala 1 (recepción): dos pisos.
+solido 40 1780 380 20 suelo
+solido 580 1780 480 20 suelo
+solido 1220 1780 80 20 suelo
+solido 420 1890 90 20 plataforma
+solido 1130 1890 90 20 plataforma
+# Sala 2 (despachos): tres pisos, dos huecos en cada losa.
+solido 1340 1800 80 20 suelo
+solido 1580 1800 720 20 suelo
+solido 2460 1800 80 20 suelo
+solido 1420 1900 90 20 plataforma
+solido 2370 1900 90 20 plataforma
+solido 1340 1600 420 20 suelo
+solido 1920 1600 180 20 suelo
+solido 2260 1600 280 20 suelo
+solido 1760 1700 90 20 plataforma
+solido 2170 1700 90 20 plataforma
+# Sala 3 (juntas): tres pisos; la planta alta es una pasarela en medio, abierta por los dos lados.
+solido 2580 1800 180 20 suelo
+solido 2920 1800 580 20 suelo
+solido 3660 1800 120 20 suelo
+solido 2760 1900 90 20 plataforma
+solido 3570 1900 90 20 plataforma
+solido 3080 1600 540 20 suelo
+solido 2990 1700 90 20 plataforma
+solido 3620 1700 90 20 plataforma
 
 # --- 2. Ático: más alto, con altillos a 120 y 240 px ---
 solido 3820 0 1740 1200 techo noagarre
@@ -88,20 +108,20 @@ seccion planta_ejecutiva
 control 40 1800 300 200
 sala 40 1440 1260 560
 camara 0 1440 1300 560 650 1700
-enemigo ligero 690 1880 1 patrulla 650 760
-enemigo pesado 980 2000 1 patrulla 760 1200
+enemigo ligero 760 1780 1 patrulla 660 940
+enemigo pesado 900 2000 1 patrulla 820 1100
 sala 1340 1440 1200 560
 camara 1340 1440 1200 560 1940 1700
-enemigo ligero 1740 1880 1
-enemigo ninja 2000 2000 1 patrulla 1800 2300
-enemigo ligero 2230 1760 1
-enemigo ligero 2480 2000
+enemigo ninja 2000 2000 1 patrulla 1850 2200
+enemigo ligero 2000 1800 1 patrulla 1850 2150
+enemigo ligero 2400 1600 -1 patrulla 2320 2500
+enemigo ligero 1600 1600 1 patrulla 1460 1700
 sala 2580 1440 1200 560
 camara 2580 1440 1200 560 3180 1700
-enemigo pesado 2960 2000 1 patrulla 2860 3200
-enemigo ligero 2970 1880 1
-enemigo ninja 3440 1880
-enemigo pesado 3600 2000 -1 patrulla 3400 3700
+enemigo pesado 3050 2000 1 patrulla 2960 3180
+enemigo ligero 3300 1800 -1 patrulla 3180 3420
+enemigo ninja 3350 1600 1 patrulla 3160 3540
+enemigo pesado 3550 2000 -1 patrulla 3400 3680
 
 seccion ático
 control 3780 1840 160 160
@@ -153,7 +173,7 @@ salida 10300 600 200 160
 
 # --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
 # Propuesta provisional: uno por sala de cámara fija y uno por tramo con enemigos; la tarea SALAS los recolocará.
-escondite armario 650 2000   # planta ejecutiva (sala 1)
+escondite armario 720 2000   # planta ejecutiva (sala 1)
 escondite armario 1870 2000   # planta ejecutiva (sala 2)
 escondite armario 2830 2000   # planta ejecutiva (sala 3)
 escondite armario 4830 2000   # ático
@@ -168,23 +188,6 @@ fondo 5580 6900 fachada 2000
 fondo 6900 11400 azotea 760
 
 # --- Decorado ---
-decorado escultura 230 2000
-decorado planta 90 2000
-decorado sofa 420 2000
-decorado lampara 500 2000
-decorado bar 1000 2000
-decorado puerta 1260 2000
-decorado planta 1390 2000
-decorado escritorio 1560 2000
-decorado lampara 1640 2000
-decorado escritorio 1960 2000
-decorado sofa 2360 2000
-decorado escultura 2470 2000
-decorado planta 2620 2000
-decorado mesa 3060 2000
-decorado lampara 3250 2000
-decorado mesa 3440 2000
-decorado bar 3670 2000
 decorado escultura 3960 2000
 decorado sofa 4200 2000
 decorado lampara 4290 2000
@@ -227,16 +230,49 @@ decorado puerta 10780 760
 # --- Lluvia: solo a la intemperie ---
 lluvia 5600 11400
 
+# Salas con pisos
+decorado escultura 80 2000
+decorado sofa 360 2000
+decorado lampara 640 2000
+decorado bar 980 2000
+decorado puerta 1270 2000
+decorado planta 1380 2000
+decorado escritorio 1640 2000
+decorado escritorio 1960 2000
+decorado sofa 2250 2000
+decorado escultura 2500 2000
+decorado planta 2620 2000
+decorado mesa 3060 2000
+decorado lampara 3300 2000
+decorado bar 3730 2000
+decorado planta 80 1780
+decorado sofa 300 1780
+decorado escritorio 720 1780
+decorado escultura 1020 1780
+decorado lampara 1260 1780
+decorado lampara 1370 1800
+decorado escritorio 1660 1800
+decorado sofa 2040 1800
+decorado planta 2250 1800
+decorado escultura 2500 1800
+decorado planta 1370 1600
+decorado escritorio 1520 1600
+decorado lampara 1720 1600
+decorado escultura 2000 1600
+decorado sofa 2450 1600
+decorado lampara 2600 1800
+decorado sofa 3000 1800
+decorado mesa 3240 1800
+decorado planta 3480 1800
+decorado escultura 3745 1800
+decorado planta 3110 1600
+decorado mesa 3360 1600
+decorado lampara 3590 1600
+
 # --- Iluminación: interiores cálidos; fuera, la luz del eclipse y los neones de la ciudad ---
 ambiente 0 3800 0.52 140a10
-luz techo 330 1442 600 ffd9a0 0.95
-luz techo 960 1442 600 ffd9a0 0.95
 luz radial 1000 1930 180 ffb060 0.6
-luz techo 1640 1442 600 ffd9a0 0.95
-luz techo 2260 1442 600 ffd9a0 0.8 neon
 luz radial 1640 1940 170 ffc880 0.7
-luz techo 2880 1442 600 ffd9a0 0.95
-luz techo 3480 1442 600 ffd9a0 0.9 averia
 luz radial 3250 1940 170 ffc880 0.7
 luz radial 3670 1930 180 ffb060 0.6
 ambiente 3800 5580 0.48 120a16
@@ -264,3 +300,20 @@ luz radial 9940 570 320 ff40c0 0.65 neon
 luz radial 10120 730 120 ffaa46 0.8 neon
 luz radial 10840 730 120 ffaa46 0.8 neon
 luz radial 10480 440 620 ffb08a 0.35
+# Salas con pisos: una o dos lámparas bajo cada losa.
+luz techo 300 1442 340 ffd9a0 0.9
+luz techo 900 1442 340 ffd9a0 0.9
+luz techo 300 1802 230 ffd9a0 0.9
+luz techo 900 1802 230 ffd9a0 0.9
+luz techo 1600 1442 190 ffd9a0 0.9
+luz techo 2380 1442 190 ffd9a0 0.9
+luz techo 1700 1622 200 ffd9a0 0.9 neon
+luz techo 2400 1622 200 ffd9a0 0.9 neon
+luz techo 1800 1822 200 ffd9a0 0.9
+luz techo 2200 1822 200 ffd9a0 0.9
+luz techo 2850 1442 190 ffd9a0 0.9
+luz techo 3550 1442 190 ffd9a0 0.9
+luz techo 3250 1622 200 ffd9a0 0.9 averia
+luz techo 3550 1622 200 ffd9a0 0.9 averia
+luz techo 2880 1822 200 ffd9a0 0.9
+luz techo 3300 1822 200 ffd9a0 0.9
