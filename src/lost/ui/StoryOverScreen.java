@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.BasicStroke;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 
@@ -80,22 +79,18 @@ public final class StoryOverScreen {
         int iX = x + fm.stringWidth(prefix);
         int iWidth = fm.charWidth('I');
         int baseline = 170;
+        // La tilde, de bloques como la fuente (que es de 8×8): tres escalones que suben hacia la derecha.
+        int block = Math.round(size / 8);
+        int mid = iX + iWidth / 2 - block / 2;
+        int top = baseline - (int) size - 3 * block;
         for (int pass = 0; pass < 2; pass++) {
-            int dx = pass * 4; // La sombra magenta va desplazada, como en los títulos.
+            int dx = pass == 0 ? 4 : 0; // Primero la sombra magenta, desplazada; encima, el cian en su sitio.
             g.setColor(pass == 0 ? MenuPainter.MAGENTA : MenuPainter.CYAN);
             g.drawString(prefix, x + dx, baseline + dx);
             g.drawString("I", iX + dx, baseline + dx);
             g.drawString(rest, iX + iWidth + dx, baseline + dx);
+            g.fillRect(mid + dx, top + block + dx, block, block);
+            g.fillRect(mid + block + dx, top + dx, block, block);
         }
-        // La tilde, un zigzag pixel por encima de la I (el glyph ocupa todo
-        // el alto tipográfico, así que se apoya con un hueco justo sobre él).
-        g.setColor(MenuPainter.CYAN);
-        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        int mid = iX + iWidth / 2;
-        int top = baseline - (int) size - 12;
-        g.drawLine(mid - 9, top + 5, mid - 3, top);
-        g.drawLine(mid - 3, top, mid + 3, top + 5);
-        g.drawLine(mid + 3, top + 5, mid + 9, top);
-        g.setStroke(new BasicStroke());
     }
 }

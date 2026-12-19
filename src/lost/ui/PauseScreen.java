@@ -25,7 +25,7 @@ public final class PauseScreen {
     private static final Color VEIL = new Color(0, 0, 0, 170);
 
     /** Franja opaca de abajo: tapa los controles del HUD para que no se pisen con la ayuda del menú. */
-    private static final int FOOTER_HEIGHT = 80;
+    private static final int FOOTER_HEIGHT = 120;
 
     private final int width;
     private final int height;

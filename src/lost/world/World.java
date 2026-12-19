@@ -80,10 +80,10 @@ public final class World {
     /** Parry: la katana choca con el arma o la bala. Pequeño: es un choque, no un golpe. */
     private static final double SHAKE_PARRY = 3;
     private static final double SHAKE_PARRY_TIME = 0.1;
-    /** La onda expansiva golpea el suelo: tiembla aunque no pille a nadie. */
     /** La explosión del dron: más fuerte que matar a alguien, y larga como una cola de graves. */
     private static final double SHAKE_EXPLOSION = 9;
     private static final double SHAKE_EXPLOSION_TIME = 0.4;
+    /** La onda expansiva golpea el suelo: tiembla aunque no pille a nadie. */
     private static final double SHAKE_SHOCKWAVE = 4;
     private static final double SHAKE_SHOCKWAVE_TIME = 0.2;
 
@@ -114,11 +114,11 @@ public final class World {
     private record Popup(String text, double x, double y, double createdAt) {
     }
 
-    /** Chispa en el punto donde la katana ha chocado con un arma o una bala. */
     /** Una explosión reciente, para su destello, su aro y su luz. */
     private record Blast(double x, double y, double radius, double createdAt) {
     }
 
+    /** Chispa en el punto donde la katana ha chocado con un arma o una bala. */
     private record Spark(double x, double y, double createdAt) {
     }
 
