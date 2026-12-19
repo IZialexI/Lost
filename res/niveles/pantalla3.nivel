@@ -126,41 +126,40 @@ enemigo pesado 3550 2000 -1 patrulla 3400 3680
 seccion ático
 control 3780 1840 160 160
 sala 3820 1200 1740 800
-enemigo ligero 4250 1880 1
-enemigo pesado 4600 2000 -1 patrulla 4400 4900
+enemigo ligero 4250 1880 1 patrulla 4120 4300
+enemigo pesado 4600 2000 1 patrulla 4360 4840
 enemigo ninja 4570 1760 1
 enemigo ligero 4930 1880
-enemigo ninja 5200 2000
-enemigo ligero 5290 1760
+enemigo ninja 5200 2000 -1 patrulla 5080 5560
+enemigo ligero 5290 1760 -1 patrulla 5160 5340
 
 seccion fachada
 control 5600 1840 200 160
-enemigo ninja 6100 2000 1
-enemigo ligero 6320 1760
-enemigo ligero 6560 1640
-enemigo ligero 6260 1280 1
-enemigo ninja 6670 1160
-enemigo ligero 7020 760
+enemigo ligero 6320 1760 -1 patrulla 6260 6380
+# Dron de la fachada: se le puede tirar encima a los guardias de la terraza.
+enemigo dron 6110 1785 patrulla 6015 6215
+enemigo ligero 6260 1280 -1 patrulla 6200 6320
+enemigo ninja 6670 1160 1 patrulla 6610 6730
+enemigo ligero 7020 760 -1 patrulla 7020 7200
 
 seccion azotea
 control 6910 600 220 160
-enemigo ligero 7350 640 1
-enemigo pesado 7700 760 1 patrulla 7560 8100
-enemigo ligero 7980 640 1
-enemigo ninja 8350 1100
-enemigo pesado 8800 760 -1 patrulla 8560 8860
-enemigo ligero 8770 640
+enemigo ligero 7350 640 -1 patrulla 7280 7410
+enemigo ninja 8350 1100 1 patrulla 8240 8460
+enemigo pesado 8800 760 1 patrulla 8740 8900
+# Segundo dron de la azotea (sustituye al pesado de la cubierta).
+enemigo dron 7450 500 patrulla 7370 7540
 # El dron de la azotea: la segunda cifra es la altura de su centro (215 px sobre el suelo de la cubierta, y 760).
-enemigo dron 7800 545
+enemigo dron 7950 545 patrulla 7800 8100
 
 seccion helipuerto
 control 8900 560 160 200
-enemigo ligero 9340 640 1
-enemigo pesado 9500 760 -1 patrulla 9360 9700
-enemigo ninja 9640 520
-enemigo ligero 9960 640
-enemigo pesado 10150 760 -1
-enemigo ninja 10350 760
+enemigo ligero 9340 640 -1 patrulla 9220 9340
+enemigo pesado 9500 760 -1 patrulla 9380 9500
+enemigo ninja 9640 520 -1 patrulla 9540 9640
+enemigo ligero 9960 640 1 patrulla 9900 10020
+enemigo pesado 10150 760 1 patrulla 9970 10570
+enemigo ninja 10350 760 1 patrulla 10050 10650
 # Refuerzos: los guardias salen por las puertas de la caseta y los ninjas caen de arriba (fuera de la vista).
 oleada 2
 enemigo pesado 8980 760 1
@@ -172,10 +171,13 @@ enemigo ninja 10640 80 -1
 salida 10300 600 200 160
 
 # --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
-# Propuesta provisional: uno por sala de cámara fija y uno por tramo con enemigos; la tarea SALAS los recolocará.
-escondite armario 720 2000   # planta ejecutiva (sala 1)
-escondite armario 1870 2000   # planta ejecutiva (sala 2)
-escondite armario 2830 2000   # planta ejecutiva (sala 3)
+# Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
+escondite armario 520 2000   # planta ejecutiva 1, abajo
+escondite armario 880 1780   # planta ejecutiva 1, arriba
+escondite armario 1520 2000   # planta ejecutiva 2, abajo
+escondite armario 1870 1800   # planta ejecutiva 2, segundo piso
+escondite armario 2830 2000   # planta ejecutiva 3, abajo
+escondite armario 3080 1800   # planta ejecutiva 3, segundo piso
 escondite armario 4830 2000   # ático
 escondite contenedor 6530 1160   # fachada
 escondite contenedor 7890 760   # azotea

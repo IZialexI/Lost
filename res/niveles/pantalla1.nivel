@@ -198,10 +198,10 @@ seccion galeria_2
 control 13700 600 120 220
 sala 13700 200 1060 620
 # Combate antes del pasillo del ninja, a tres alturas.
-enemigo ligero 14040 700 1
-enemigo ligero 14470 700
-enemigo pesado 14200 820 -1 patrulla 14000 14350
-enemigo pesado 14640 820
+enemigo ligero 14040 700 -1 patrulla 13940 14040
+enemigo ligero 14470 700 1 patrulla 14420 14520
+enemigo pesado 14200 820 -1 patrulla 14080 14560
+enemigo pesado 14700 820 1 patrulla 14700 14800
 
 seccion pasillo
 control 14800 600 160 220
@@ -213,29 +213,31 @@ seccion sala_final
 control 15900 600 140 220
 sala 16040 120 1760 1180
 
-enemigo ligero 16310 1190 1
-enemigo ligero 17530 1190
-enemigo ligero 16710 1080 1
-enemigo pesado 16540 1300 1
-enemigo pesado 17340 1300
-enemigo ninja 17140 1300
-enemigo ninja 16740 1300 1
+enemigo ligero 16310 1190 1 patrulla 16230 16310
+enemigo ligero 17530 1190 -1 patrulla 17470 17610
+enemigo ligero 16710 1080 1 patrulla 16640 16780
+enemigo pesado 16540 1300 -1 patrulla 16300 16540
+enemigo pesado 17340 1300 1 patrulla 17340 17580
+enemigo ninja 17140 1300 1 patrulla 17140 17380
+enemigo ninja 16740 1300 -1 patrulla 16500 16740
 ascensor 16860 1140 120 160
 
 # --- Fondo medio por tramos (x desde, x hasta, tema, suelo del tramo) ---
 # --- Escondites: escondite <contenedor|armario|taquilla> <x> <pies>  (x = centro, pies = suelo). Eclipse entra con «arriba».
-# Propuesta provisional: uno por sala de cámara fija y uno por tramo con enemigos; la tarea SALAS los recolocará.
+# Uno o dos por sala con pisos y al menos uno por tramo con enemigos, cerca de las rondas pero no encima (propuesta).
 escondite taquilla 2870 1280   # plataformas
 escondite taquilla 4850 820   # entreplanta
-escondite contenedor 6110 380   # mantenimiento
-escondite armario 7510 820   # oficinas
-escondite armario 8500 820   # oficinas_2
-escondite armario 9920 820   # oficinas_3
+escondite taquilla 6110 380   # mantenimiento
+escondite armario 7320 820   # oficinas, abajo
+escondite armario 6930 600   # oficinas, arriba
+escondite armario 8500 820   # oficinas_2, abajo
+escondite armario 8480 620   # oficinas_2, segundo piso
+escondite armario 9680 820   # oficinas_3, abajo
+escondite armario 9420 420   # oficinas_3, arriba
 escondite contenedor 11280 820   # almacen
 escondite contenedor 12380 820   # almacen_2
 escondite contenedor 13140 820   # galeria
 escondite contenedor 14330 820   # galeria_2
-escondite taquilla 15430 820   # pasillo
 escondite contenedor 16920 1300   # sala_final
 
 fondo 0 2400 vestibulo 1400
@@ -296,7 +298,7 @@ decorado maquina 17740 1300
 
 # Salas con pisos
 decorado planta 6880 820
-decorado escritorio 7270 820
+decorado escritorio 7230 820
 decorado escritorio 7620 820
 decorado maquina 7990 820
 decorado servidor 8400 820
