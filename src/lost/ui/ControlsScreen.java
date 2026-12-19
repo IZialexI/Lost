@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,9 +36,11 @@ public final class ControlsScreen {
     public enum Result { BACK, NONE }
 
     private static final String RESET_LABEL = "Restablecer predeterminados";
-    private static final int FIRST_ROW_Y = 148;
-    private static final int ROW_HEIGHT = 35;
+    private static final int FIRST_ROW_Y = 128;
+    private static final int ROW_HEIGHT = 36;
     private static final int GLYPH_SIZE = 26;
+    /** El marcador de la banda acaba en x=98; el texto de las filas empieza tras un hueco. */
+    private static final int LABEL_X = 110;
     /** La fila que espera pulsación se avisa en dorado, como la barra de la prueba de entrada. */
     private static final Color PENDING = new Color(240, 200, 60);
 
@@ -48,6 +49,7 @@ public final class ControlsScreen {
     private final SoundPlayer sounds;
     private final Runnable onChange;
     private final MenuNav nav;
+    private final SelectionBand band = new SelectionBand(ROW_HEIGHT);
     /** Filas reasignables (las acciones menos EXIT); la fila de restablecer va después. */
     private final List<Action> rows = new ArrayList<>();
     /** Acción a la que se le espera la pulsación; null si no se espera ninguna. */
@@ -80,7 +82,10 @@ public final class ControlsScreen {
         if (input.wasPressed(Action.EXIT)) {
             return Result.BACK;
         }
+        band.select(nav.selected());
+        band.animate(dt);
         if (nav.update(input, keyboard, dt)) {
+            band.select(nav.selected());
             int chosen = nav.selected();
             if (chosen == rows.size()) {
                 Bindings.resetDefaults();
@@ -122,29 +127,30 @@ public final class ControlsScreen {
     }
 
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 48f));
-            MenuPainter.centered(copy, width, "Controles", 90);
+            // Orden de capas: panel, luego la banda y al final los textos.
+            // Al revés la banda quedaba apagada bajo el panel translúcido.
+            MenuPainter.panel(g, 24, 96, width - 48, (rows.size() + 1) * ROW_HEIGHT + 40);
+            band.layoutAndDraw(copy, width, FIRST_ROW_Y + 26);
+            MenuPainter.title(copy, width, "Controles", 44f, 80);
 
             // El glifo del mando sale con el aspecto del último mando usado;
             // con teclado, Xbox por defecto (el resto de pantallas solo pinta
             // una columna, y aquí hacen falta las dos).
             DeviceType pad = device == DeviceType.PLAYSTATION ? DeviceType.PLAYSTATION : DeviceType.XBOX;
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 18f));
+            copy.setFont(Fonts.text(22f));
             copy.setColor(MenuPainter.DIM);
-            copy.drawString("Acción", 60, 132);
-            copy.drawString("Teclado y ratón", 460, 132);
-            copy.drawString("Mando", 760, 132);
+            copy.drawString("Acción", LABEL_X, 118);
+            copy.drawString("Teclado y ratón", 460, 118);
+            copy.drawString("Mando", 760, 118);
 
             for (int i = 0; i <= rows.size(); i++) {
                 renderRow(copy, i, pad);
             }
             if (pending != null) {
                 copy.setColor(PENDING);
-                copy.setFont(copy.getFont().deriveFont(Font.BOLD, 24f));
+                copy.setFont(Fonts.text(30f));
                 MenuPainter.centered(copy, width, "Pulsa una tecla o un botón…  ·  Esc para cancelar", height - 44);
             }
         } finally {
@@ -161,9 +167,9 @@ public final class ControlsScreen {
         boolean selected = index == nav.selected();
         boolean waiting = pending != null && index < rows.size() && rows.get(index) == pending;
         g.setColor(waiting ? PENDING : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 20f));
+        g.setFont(Fonts.text(26f));
         String label = index < rows.size() ? rows.get(index).getLabel() : RESET_LABEL;
-        g.drawString((selected ? "▶ " : "") + label, 60, top + 26);
+        g.drawString(label, LABEL_X, top + 26);
         if (index < rows.size()) {
             Action action = rows.get(index);
             Glyphs.draw(g, action, DeviceType.KEYBOARD, 460, top, GLYPH_SIZE);

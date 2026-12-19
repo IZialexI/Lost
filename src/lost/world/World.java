@@ -477,6 +477,35 @@ public final class World {
         renderAnnouncement(g);
     }
 
+    /**
+     * Solo el escenario, para el fondo de los menús: parallax, sólidos, decorado,
+     * lámparas, lluvia y luz, sin jugadores, enemigos, conos, HUD ni avisos. La
+     * vista se centra en ({@code centerX}, {@code centerY}), limitada a los
+     * bordes del nivel. No llama a {@link #update} ni cambia nada de la partida.
+     *
+     * @param time segundos de animación del escenario (lluvia, parpadeos de neón).
+     */
+    public void renderBackdrop(Graphics2D g, double centerX, double centerY, double time) {
+        camera.setCenter(centerX, centerY);
+        int viewX = camera.viewX();
+        int viewY = camera.viewY();
+        scenery.renderBackground(g, viewX, viewY, 0, 0, time);
+
+        Graphics2D scene = (Graphics2D) g.create();
+        scene.translate(-viewX, -viewY);
+        scenery.renderSolids(scene, solids, materials, this, camera);
+        scenery.renderDecor(scene, camera);
+        lighting.renderFixtures(scene, camera.view());
+        scene.dispose();
+
+        rain.render(g, viewX, viewY, time);
+        if (lighting.isActive()) {
+            // Solo las luces fijas del nivel: aquí no hay nadie que brille.
+            lighting.addFixedLights(time, camera.view());
+            lighting.render(g, viewX, viewY, 0, 0);
+        }
+    }
+
     /** Todo lo que el mundo oscurece con la luz: escenario, sangre, polvo y personajes. */
     private void renderScene(Graphics2D g) {
         scenery.renderSolids(g, solids, materials, this, camera);
@@ -1580,9 +1609,9 @@ public final class World {
 
     private void renderHud(Graphics2D g, DeviceType device) {
         // Ronda actual, arriba a la derecha, con el mismo estilo de texto
-        // del resto del HUD.
+        // del resto del HUD (18 px, para que se lea sin esfuerzo).
         g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 18f));
         String roundText = rules.hudText();
         g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
         rules.renderHud(g, device, width);
@@ -1604,12 +1633,14 @@ public final class World {
             x += Glyphs.drawPrompt(g, action, action == Action.EXIT ? "Pausa" : action.getLabel(), device, x, y, size) + 20;
         }
         g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 13f));
+        // A 18 px la ayuda no cabe en una línea: va partida en dos, por
+        // encima de la fila de glifos (cuyo borde superior queda en y - 24).
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 18f));
         String move = device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta";
-        g.drawString("Moverse: " + move + "   ·   Correr: mantener Dash" +
-                "   ·   Deslizarse: agachado + Dash, o agacharse al caer"
-                + "   ·   Caer rápido: abajo en el aire   ·   Onda: Dash abajo en el aire"
-                + "   ·   Especial: mantener y soltar", 24, y - 9);
+        g.drawString("Moverse: " + move + "   ·   Correr: mantener Dash"
+                + "   ·   Deslizarse: agachado + Dash, al agacharse corriendo o al agacharse al caer", 24, y - 57);
+        g.drawString("Caer rápido: abajo en el aire   ·   Onda: Dash abajo en el aire"
+                + "   ·   Especial: mantener y soltar", 24, y - 33);
     }
 
     /**
@@ -1695,7 +1726,8 @@ public final class World {
         g.setColor(new Color(POWER.getRed(), POWER.getGreen(), POWER.getBlue(), 160));
         g.fillRect(x, y + size - fillHeight, size, fillHeight);
         g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 10f));
+        // A 14 px el número sigue cabiendo en el cuadrado de 22 px.
+        g.setFont(g.getFont().deriveFont(Font.PLAIN, 14f));
         g.drawString(String.format("%.1f", remaining), x + 2, y + size - 3);
         return x + size + 8;
     }

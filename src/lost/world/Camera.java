@@ -76,6 +76,15 @@ final class Camera {
         this.zones = List.copyOf(zones);
     }
 
+    /**
+     * Coloca la vista centrada en un punto del nivel, limitada a los bordes, sin
+     * zonas fijas ni cinemáticas: la usa el fondo de los menús.
+     */
+    void setCenter(double centerX, double centerY) {
+        x = clamp(centerX - viewWidth / 2, levelWidth - viewWidth);
+        y = clamp(centerY - viewHeight / 2, levelHeight - viewHeight);
+    }
+
     /** Coloca la cámara ya en su sitio, sin transición: al empezar o reaparecer. */
     void snapTo(double focusX, double focusY) {
         Point2D.Double target = target(focusX, focusY);

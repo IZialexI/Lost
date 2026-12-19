@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -57,15 +56,12 @@ public final class StoryMenuScreen {
 
     /** Dibuja el menú; con partida guardada, dónde se quedó, en pequeño bajo el título. */
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
-            MenuPainter.centered(copy, width, "Modo Historia", 180);
+            MenuPainter.title(copy, width, "Modo Historia", 56f, 180);
 
             if (savedAt != null) {
-                copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 26f));
+                copy.setFont(Fonts.text(32f));
                 copy.setColor(MenuPainter.DIM);
                 MenuPainter.centered(copy, width, savedAt, 235);
             }

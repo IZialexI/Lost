@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -49,14 +48,13 @@ public final class GameOverScreen {
 
     /** Dibuja las cifras y las opciones con los glifos del dispositivo activo. */
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
-            MenuPainter.centered(copy, width, "FIN DE LA PARTIDA", 170);
+            MenuPainter.title(copy, width, "FIN DE LA PARTIDA", 48f, 170);
 
-            copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 32f));
+            MenuPainter.panel(copy, width / 2 - 340, 216, 680, 124);
+            copy.setColor(MenuPainter.TEXT);
+            copy.setFont(Fonts.text(40f));
             MenuPainter.centered(copy, width, "Rondas sobrevividas: " + roundsSurvived, 260);
             MenuPainter.centered(copy, width, "Récord: " + record, 310);
 

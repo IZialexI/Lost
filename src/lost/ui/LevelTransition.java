@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 /**
@@ -77,13 +76,18 @@ public final class LevelTransition {
         int a = (int) Math.round(255 * Math.max(alpha, 0));
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
-            copy.setColor(new Color(235, 235, 235, a));
-            MenuPainter.centered(copy, width, title.toUpperCase(), height / 2);
+            copy.setFont(Fonts.title(48f));
+            java.awt.FontMetrics fm = copy.getFontMetrics();
+            int x = (width - fm.stringWidth(title.toUpperCase())) / 2;
+            int baseline = height / 2;
+            copy.setColor(new Color(0xFF, 0x40, 0xC0, a)); // Sombra magenta, como en los menús.
+            copy.drawString(title.toUpperCase(), x + 4, baseline + 4);
+            copy.setColor(new Color(0x40, 0xF0, 0xFF, a));
+            copy.drawString(title.toUpperCase(), x, baseline);
             if (!subtitle.isEmpty()) {
-                copy.setFont(copy.getFont().deriveFont(Font.PLAIN, 28f));
-                copy.setColor(new Color(175, 175, 190, a));
-                MenuPainter.centered(copy, width, subtitle, height / 2 + 50);
+                copy.setFont(Fonts.text(34f));
+                copy.setColor(new Color(0xEB, 0xEB, 0xEB, (int) (a * 0.8f)));
+                MenuPainter.centered(copy, width, subtitle, baseline + 50);
             }
         } finally {
             copy.dispose();

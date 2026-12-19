@@ -65,8 +65,12 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
     cancela el deslizamiento y el dash **en tierra** (en el aire, el dash no
     se cancela): el salto arrastra `vx` tal cual, sin recortes.
   - **Deslizamiento** (0,42 s): el cuerpo baja a menos de la mitad y pasa por
-    debajo de las balas. Se hace de dos formas:
+    debajo de las balas. Se hace de tres formas:
     - **agachado + dash**, en el suelo, hacia donde se marque o se mire;
+    - **agacharse corriendo por el suelo** (|vx| ≥ 400 px/s, `RUN_SLIDE_MIN_SPEED`):
+      desliza hacia donde corría conservando la velocidad que llevaba, con el
+      mínimo de siempre (650 px/s); andando —por debajo de 400, como el 250— se
+      agacha como siempre. El deslizamiento al caer manda sobre este.
     - **agacharse mantenido justo al caer**, venga de un dash, un salto o un
       borde. Va hacia donde se empuja o, sin empujar, hacia donde lleva la
       inercia (desde 250 px/s); cayendo a plomo solo se agacha.
@@ -159,8 +163,9 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
 ### Gancho (`world/Hook`)
 `E` / `LT` / `L2`. Sirve para llegar antes a un sitio y para alcanzar a un enemigo y patearlo.
 - **Apuntado**: stick o teclas; sin marcar nada, **diagonal hacia delante y arriba** (*propuesta*).
-  No hace falta puntería: vale lo que caiga en una franja de **60 px** (tres plataformas de grosor)
-  a lo largo de la dirección, hasta **480 px**; si hay varios, el más cercano a la línea.
+  No hace falta puntería: vale lo que caiga en una franja de **120 px** (seis
+  plataformas de grosor) a lo largo de la dirección, hasta **480 px**; si hay
+  varios, el más cercano a la línea.
 - **Agarres**: las esquinas de arriba de los sólidos con `World.isGrabbable` (todos salvo los que el nivel marca `noagarre`) en
   las que quepa el cuerpo encima, y los enemigos. El cable no atraviesa sólidos.
 - El apuntado no se dibuja: solo un **círculo morado** sobre el agarre, mientras haya uno y el
@@ -221,7 +226,8 @@ lanzamiento necesita una esquiva perfecta, pero con sus +12 no se paga solo.
 Debajo de la barra de poder se muestran las habilidades con recarga (onda
 expansiva, curación) **solo mientras se recargan**: cuando están listas,
 desaparecen (estilo Cyberpunk 2077). El relleno sube de abajo hacia arriba y
-lleva el segundos que faltan.
+lleva los segundos que faltan a **14 px**, legibles dentro del cuadrado de
+22 px.
 
 ### Estamina de los enemigos (escudo)
 - Mientras al enemigo le queda estamina, **a su vida solo llega el 25 % del
@@ -278,9 +284,59 @@ PAUSED` y `GAMEOVER`. Cada pantalla es una clase de `lost.ui` con una sola
 responsabilidad (`MenuScreen`, `OptionsScreen`, `InputTestScreen`,
 `PauseScreen`, `GameOverScreen`); `Game` solo decide a cuál se pasa. Por debajo
 comparten `MenuList` (opciones, navegación y opciones deshabilitadas),
-`MenuNav` (entrada) y `MenuPainter` (fondo, texto centrado y glifos de ayuda).
+`MenuNav` (entrada), `MenuPainter` (colores, títulos, paneles y glifos de
+ayuda) y `Fonts` (tipografías).
 Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
 (cruceta/stick + A o X; el clic del ratón no confirma); los glifos se dibujan según el dispositivo activo.
+
+- **Tipografía** (`ui/Fonts`): «Press Start 2P» solo para títulos y «Jersey 10»
+  para todo lo demás, cargadas una vez de `res/fuentes/` con `Font.createFont`
+  (`title(size)` y `text(size)`; créditos en `res/fuentes/CREDITOS.md`). Si una
+  falta, se avisa por stderr y se usa la fuente de reserva del sistema: los
+  menús se ven feos, pero el juego sigue. Jersey 10 es estrecha y pequeña, así
+  que sus tamaños van un 25 % más altos que los de antes (listas a 50, cuerpo a
+  30-40) y sin negrita. Press Start 2P es muy ancha: los títulos van a 44-56
+  (el largo, «Selector de niveles», mide 1064 px con 56) y «LOST» a 96. El HUD
+  hereda `Fonts.text(16)`, que `Game.render` fija al empezar a pintar. Jersey 10
+  no trae `▶` ni `◀`: los marcadores y flechas se dibujan con triángulos
+  (`MenuPainter.arrow`).
+- **Fondo en movimiento** (`ui/MenuBackdrop`): el fondo de **todos** los menús
+  (principal, historia, selector, opciones, controles, prueba de entrada,
+  sonido, los dos fines de partida y el fin de la demo) es la **última
+  pantalla jugada**, con la vista recorriéndola despacio (**45 px/s**) de un
+  extremo al otro y vuelta, como el menú inicial de *Minecraft*. El mundo se
+  crea una vez con sonido mudo y `World.renderBackdrop` pinta solo escenario
+  (parallax, sólidos, decorado, lámparas, lluvia y luz): ni jugadores, ni
+  enemigos, ni conos, ni HUD, y sin actualizar nada de la partida. El camino
+  pasa por la salida del jugador y los reaparecimientos de los tramos
+  (`Level.sections()`), interpolando la altura; la vista no pasa de los bordes
+  del nivel y, en una arena de una sola pantalla, hace un vaivén de **8 px**
+  (periodo 9 s). El recorrido frena y arranca suave en los extremos (suavizado
+  cúbico). Encima, un velo **pre-pintado una vez**: azulado oscuro (alpha 150),
+  viñeta radial y líneas de monitor (cada 3 px, alpha 14) para que el texto se
+  lea siempre. Lo tiene `Game`, que lo avanza en `update` y lo pinta antes que
+  la pantalla: al pasar de un menú a otro **no da saltos**; al empezar
+  cualquier partida se recrea con la pantalla nueva. En la pausa y el menú de
+  enemigos se sigue viendo la partida congelada de debajo.
+  La última pantalla se guarda al empezar Historia, Supervivencia o
+  Entrenamiento en `~/.local/share/lost/ultima` (`core/LastLevelStore`, nombre
+  del fichero sin extensión); sin fichero, vacío o corrupto, se usa
+  `pantalla1`. Coste medido (media de 200 fotogramas, renderizado por software
+  headless): **5,5 ms** el fondo completo, de los que ~2,1 son el velo; un
+  fotograma de partida con luz cuesta 4,4-5,7 ms, así que el fondo se queda en
+  lo suyo (y sobra de sobra para los 16,7 ms de 60 fps).
+- **Estilo** (`MenuPainter`): cian `40F0FF`, magenta `FF40C0`, texto `EBEBEB` y
+  fondo casi negro azulado `0A0C14`, centralizados ahí. Los títulos van en
+  cian con sombra magenta desplazada 4 px (`MenuPainter.title`); «LOST» lleva
+  además el eclipse del juego detrás (disco negro con aro de luz cian) y un
+  **fallo de señal** de 0,1 s cada 4 s (franjas horizontales desviadas). La
+  opción marcada va dentro de una **banda inclinada** translúcida con borde
+  cian y marcador dibujado (`ui/SelectionBand`), que se desliza a la fila
+  elegida en **0,08 s**. Detrás de los bloques de texto (cifras de fin de
+  partida, punto de control, «Gracias por jugar», tabla de controles, columnas
+  de la prueba de entrada) hay paneles translúcidos con borde cian tenue
+  (`MenuPainter.panel`). La pausa y el rótulo entre pantallas llevan el mismo
+  tratamiento de título.
 - **Menú principal**: Modo Historia · Supervivencia · Entrenamiento · Opciones ·
   Salir, con el récord bajo el título. Esc / Start salen directo.
 - **Modo Historia** (`ui/StoryMenuScreen`): Continuar · Nueva partida · Selector de niveles · Volver.
@@ -288,8 +344,13 @@ Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
     (`core/ProgressStore`) al empezar una pantalla y al alcanzar cada punto de control. Es **uno**: el
     selector también lo cambia. Se borra con «Nueva partida» y al acabar la demo.
   - **Continuar** vuelve a ese punto de control con la vida llena y las barras vacías; sin partida sale en gris.
-  - **Selector** (`ui/LevelSelectScreen`): la cadena de pantallas, siguiendo `siguiente` desde la primera. Todas
-    abiertas desde el principio, porque es una demo.
+  - **Selector** (`ui/LevelSelectScreen`): la cadena de pantallas, siguiendo `siguiente` desde la primera.
+    Solo se puede confirmar una pantalla **ya terminada** alguna vez: las que falten se ven en gris
+    con «  (sin terminar)» y confirmarlas no hace nada; «Volver» siempre está activo. La selección
+    empieza en la primera abierta o, si no hay ninguna, en «Volver». Las terminadas se guardan en un
+    fichero aparte, `~/.local/share/lost/terminadas` (`core/CompletedStore`, una clave por pantalla):
+    las anota `Game.finishStoryLevel()` al terminar cualquier pantalla —también la última— y **no** las
+    borran «Nueva partida» ni el fin de la demo.
 - **Opciones** (igual desde el menú y desde la pausa): Prueba de entrada ·
   Controles · Pantalla completa (sí/no) · **Sangre (sí/no)** · Sonido · Volver. Esc también vuelve. «Volver»
   regresa a donde se abrieron.
@@ -1182,3 +1243,6 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Tanda sigilo (rama dic19/sigilo): reaparecer en un punto de control ya no pone en combate a todos (protección hasta moverse o 6 s); ruido (`World.noise`, `NoiseKind.STEP/DISTRACTION`, andar 140, correr 320, caer 160–300, agachada nunca) con «?» ámbar y búsqueda; tiempos de alerta por tipo (ninja 0,25 s, ligero 0,5 s, pesado 1 s); remate silencioso por la espalda (90 px, 130 en el aire, 0,45 s); ronda automática (240 px, margen 20, `quieto`) para todos los de Historia; escondites (`escondite` en el nivel, contenedor, armario y taquilla; esperan fuera si la ven, pierden el rastro si no; 25 colocados provisionalmente). *Propuestas*: tope de 6 s y 48 px de la protección, dash silencioso, umbrales de caída, quién converge al verla esconderse, colocación de escondites.
 - 19/12/2026 — Dron (rama dic19/sigilo): enemigo volador (`world/Drone`, «Dron») que ronda a 200-230 px con un foco hacia abajo (380 px, ±35°), dispara cada 0,7 s (1 de vida), cae de un golpe lanzado hacia donde iba (900 px/s; a plomo 1300) y explota (140 px, mata a todo enemigo, atrae a 700 px); parry a su bala, escondites, menú de Entrenamiento, uno en la Pantalla 2 y otro en la 3, sprites y sonido propios. Las balas devueltas apuntan ahora por delante del que disparó. *Propuestas*: todas las cifras, que sea sordo, que no estorbe al jugador, que la onda también lo tire y cómo rodea obstáculos.
 - 19/12/2026 — Salas (rama dic19/sigilo): las nueve salas de cámara fija pasan a 2-3 pisos con huecos de mantenimiento; escondites recolocados (34), rondas a mano con huecos para pasar, drones (0 / 2 / 3) y 6 guardias menos; `World.rayLength` más barato. *Propuestas*: alturas y huecos de los pisos, sin conductos bajos, umbral del 85 %, colocación de guardias, escondites y drones.
+- 19/12/2026 — Tanda ajustes: (1) corriendo por el suelo, agacharse hace un deslizamiento hacia donde se corría conservando la velocidad que llevaba (mínimo 650 px/s; umbral `RUN_SLIDE_MIN_SPEED` 400 px/s: andando, 250, se agacha como siempre); (2) la franja del gancho pasa de 60 a 120 px (`HALF_BAND` 60); (3) el selector de niveles solo confirma las pantallas ya terminadas —las no terminadas, en gris con «(sin terminar)»—, guardadas aparte en `~/.local/share/lost/terminadas` (`core/CompletedStore`), que «Nueva partida» y el fin de la demo no borran.
+- 19/12/2026 — Menús tematizados: tipografías del juego (`ui/Fonts`: Press Start 2P en títulos, Jersey 10 en el resto, con reserva si faltan), fondo en movimiento con la última pantalla jugada (`ui/MenuBackdrop` + `World.renderBackdrop` + `core/LastLevelStore` en `~/.local/share/lost/ultima`, 45 px/s, sin saltos entre menús) y estilo cyberpunk en todas las pantallas (colores centralizados, títulos cian con sombra magenta y fallo de señal en «LOST», banda inclinada que se desliza en 0,08 s, paneles translúcidos). Capturas de todos los menús en `.sim/lost/ui/CapturasMenus`. *Propuestas*: todos los números del fondo y del estilo.
+- 19/12/2026 — Arreglos de menús y HUD (revisión de Atlas): en Controles la banda se pinta **encima** del panel (antes quedaba apagada) y los textos de fila empiezan en x=110, tras el marcador, sin tocarse; la ayuda del HUD cuenta ya los tres modos de deslizamiento (agachado + Dash, agacharse corriendo o al caer) y el HUD se lee mejor: ronda y ayuda a **18 px** (la ayuda, partida en **2 líneas** de ≤ 1232 px, sin pisar la fila de glifos) y contador de recarga a **14 px**; en la prueba de entrada el título lleva el estilo cian con sombra magenta, los nombres de tecla («Tabulador», «Escape», «Options») se leen a **16 px** ensanchando la tecla (`Glyphs.draw` con tamaño mínimo de texto) y el panel crece a **566 px** de alto para que el stick quede dentro; «HAS CAÍDO» dibuja la I mayúscula normal con la tilde pintada encima (la Press Start 2P la sacaba minúscula). *Propuestas*: todos los números (110, 18, 14, 16, 566) son a ojo.

@@ -1,6 +1,5 @@
 package lost.ui;
 
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.SoundPlayer;
@@ -50,12 +49,9 @@ public final class OptionsScreen {
     public void render(Graphics2D g, DeviceType device, boolean fullscreen, boolean blood) {
         list.setLabel(FULLSCREEN_INDEX, LABELS[FULLSCREEN_INDEX] + (fullscreen ? ": sí" : ": no"));
         list.setLabel(BLOOD_INDEX, LABELS[BLOOD_INDEX] + (blood ? ": sí" : ": no"));
-        MenuPainter.background(g, width, height);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
-            MenuPainter.centered(copy, width, "Opciones", 180);
+            MenuPainter.title(copy, width, "Opciones", 56f, 180);
             list.render(copy, width, 300);
         } finally {
             copy.dispose();

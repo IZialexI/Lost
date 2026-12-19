@@ -1,8 +1,10 @@
 package lost.ui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 
 import lost.input.Action;
 import lost.input.DeviceType;
@@ -14,8 +16,11 @@ import lost.input.DeviceType;
  */
 final class MenuPainter {
 
-    static final Color BACKGROUND = new Color(20, 20, 30);
-    static final Color TEXT = new Color(235, 235, 235);
+    /** Colores del juego (los neones de los niveles), aquí centralizados: cian, magenta y el fondo casi negro azulado. */
+    static final Color CYAN = new Color(0x40, 0xF0, 0xFF);
+    static final Color MAGENTA = new Color(0xFF, 0x40, 0xC0);
+    static final Color BACKGROUND = new Color(0x0A, 0x0C, 0x14);
+    static final Color TEXT = new Color(0xEB, 0xEB, 0xEB);
     /** Opción que se puede elegir pero no está marcada. */
     static final Color IDLE = new Color(175, 175, 190);
     /** Texto secundario y opciones deshabilitadas. */
@@ -25,9 +30,41 @@ final class MenuPainter {
         // Solo métodos estáticos.
     }
 
-    static void background(Graphics2D g, int width, int height) {
-        g.setColor(BACKGROUND);
-        g.fillRect(0, 0, width, height);
+    /**
+     * Triángulo relleno como marcador o flecha (dir 1 a la derecha, -1 a la izquierda), centrado
+     * verticalmente en {@code centerY}: «Jersey 10» no trae «▶» ni «◀» y saldrían como cuadrado.
+     */
+    static void arrow(Graphics2D g, int x, int centerY, int size, int dir) {
+        int half = size / 2;
+        if (dir > 0) {
+            g.fillPolygon(new int[] { x, x, x + size }, new int[] { centerY - half, centerY + half, centerY }, 3);
+        } else {
+            g.fillPolygon(new int[] { x + size, x + size, x }, new int[] { centerY - half, centerY + half, centerY }, 3);
+        }
+    }
+
+    /**
+     * Título con el estilo del juego: grande (Press Start 2P), cian, con una
+     * sombra magenta desplazada 4 px.
+     */
+    static void title(Graphics2D g, int width, String text, float size, int baseline) {
+        g.setFont(Fonts.title(size));
+        FontMetrics fm = g.getFontMetrics();
+        int x = (width - fm.stringWidth(text)) / 2;
+        g.setColor(MAGENTA);
+        g.drawString(text, x + 4, baseline + 4);
+        g.setColor(CYAN);
+        g.drawString(text, x, baseline);
+    }
+
+    /** Panel translúcido con borde cian tenue, detrás de un bloque de texto. */
+    static void panel(Graphics2D g, int x, int y, int width, int height) {
+        g.setColor(new Color(0x06, 0x0A, 0x12, 170));
+        g.fillRoundRect(x, y, width, height, 14, 14);
+        g.setColor(new Color(0x40, 0xF0, 0xFF, 70));
+        g.setStroke(new BasicStroke(1.5f));
+        g.drawRoundRect(x, y, width, height, 14, 14);
+        g.setStroke(new BasicStroke());
     }
 
     /** Texto centrado horizontalmente, con su base a la y dada. */

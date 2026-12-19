@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 
 import lost.audio.AudioOptions;
@@ -40,6 +39,7 @@ public final class SoundScreen {
     private final SoundPlayer sounds;
     private final MenuNav nav;
     private final MenuAdjust adjust = new MenuAdjust();
+    private final SelectionBand band = new SelectionBand(ROW_SPACING);
 
     public SoundScreen(int width, int height, SoundPlayer sounds) {
         this.width = width;
@@ -50,6 +50,8 @@ public final class SoundScreen {
 
     public Result update(PlayerInput input, Keyboard keyboard, double dt) {
         boolean confirmed = nav.update(input, keyboard, dt);
+        band.select(nav.selected());
+        band.animate(dt);
         if (input.wasPressed(Action.EXIT) || confirmed && nav.selected() == BACK_ROW) {
             return Result.BACK;
         }
@@ -75,13 +77,11 @@ public final class SoundScreen {
     }
 
     public void render(Graphics2D g, DeviceType device) {
-        MenuPainter.background(g, width, height);
+        band.layoutAndDraw(g, width, FIRST_ROW_Y);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 64f));
-            MenuPainter.centered(copy, width, "Sonido", 180);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 40f));
+            MenuPainter.title(copy, width, "Sonido", 56f, 180);
+            copy.setFont(Fonts.text(50f));
             for (int row = 0; row < LABELS.length; row++) {
                 renderRow(copy, row);
             }
@@ -98,9 +98,6 @@ public final class SoundScreen {
         int baseline = FIRST_ROW_Y + row * ROW_SPACING;
         int left = width / 2 - 320;
         g.setColor(selected ? MenuPainter.TEXT : MenuPainter.IDLE);
-        if (selected) {
-            g.drawString("▶", left - 50, baseline);
-        }
         g.drawString(LABELS[row], left, baseline);
         if (row == BACK_ROW) {
             return;

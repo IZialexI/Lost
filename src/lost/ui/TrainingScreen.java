@@ -1,7 +1,6 @@
 package lost.ui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.util.EnumMap;
 import java.util.Map;
@@ -48,6 +47,7 @@ public final class TrainingScreen {
     private final SoundPlayer sounds;
     private final MenuList list;
     private final MenuAdjust adjust = new MenuAdjust();
+    private final SelectionBand band = new SelectionBand(ROW_SPACING);
     /** Cantidad de cada fila de enemigo: pesado, ligero, ninja y dron. */
     private final int[] counts = DEFAULT_COUNTS.clone();
     /** Columnas fijas: nombres a la izquierda y cantidades alineadas entre sí. */
@@ -73,6 +73,8 @@ public final class TrainingScreen {
             return Result.CLOSE; // ESC, Start o el propio botón del menú cierran.
         }
         int chosen = list.update(input, keyboard, dt);
+        band.select(list.selected());
+        band.animate(dt);
         if (chosen >= 0) {
             if (chosen < ENEMY_ROWS) {
                 return Result.NONE; // Confirmar una fila de enemigo no hace nada: ahí se cuenta.
@@ -124,11 +126,10 @@ public final class TrainingScreen {
         g.fillRect(0, 0, width, height);
         g.setColor(MenuPainter.BACKGROUND);
         g.fillRect(0, height - FOOTER_HEIGHT, width, FOOTER_HEIGHT);
+        band.layoutAndDraw(g, width, FIRST_ROW_Y);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setColor(MenuPainter.TEXT);
-            copy.setFont(copy.getFont().deriveFont(Font.BOLD, 72f));
-            MenuPainter.centered(copy, width, "ENEMIGOS", 230);
+            MenuPainter.title(copy, width, "ENEMIGOS", 56f, 230);
             renderRows(copy);
         } finally {
             copy.dispose();
@@ -139,21 +140,17 @@ public final class TrainingScreen {
 
     /** Nombres en su columna y cantidades alineadas entre sí; no cada texto centrado por su lado. */
     private void renderRows(Graphics2D g) {
-        g.setFont(g.getFont().deriveFont(Font.BOLD, 36f));
+        g.setFont(Fonts.text(44f));
         for (int row = 0; row < LABELS.length; row++) {
             boolean selected = row == list.selected();
             int y = FIRST_ROW_Y + row * ROW_SPACING;
-            if (selected) {
-                g.setColor(MenuPainter.TEXT);
-                g.drawString("▶", nameX - 44, y);
-            }
             g.setColor(selected ? MenuPainter.TEXT : MenuPainter.IDLE);
             g.drawString(LABELS[row], nameX, y);
             if (row < ENEMY_ROWS) {
                 g.setColor(MenuPainter.IDLE);
-                g.drawString("◀", countLeftX, y);
+                MenuPainter.arrow(g, countLeftX, y - 12, 20, -1);
                 g.drawString("x" + counts[row], countX, y);
-                g.drawString("▶", countRightX, y);
+                MenuPainter.arrow(g, countRightX, y - 12, 20, 1);
             }
         }
     }
