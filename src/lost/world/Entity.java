@@ -42,6 +42,8 @@ abstract class Entity {
     /** Dirección 2D del último impacto recibido (vector no necesariamente unitario). */
     private double hitDirX = 1;
     private double hitDirY;
+    /** Jugador (0 o 1) que dio el último golpe; -1 si no vino de un jugador concreto. */
+    private int lastAttacker = -1;
 
     /** Crea la entidad con los pies en {@code feetY}, que es lo cómodo al colocarla. */
     protected Entity(double x, double feetY, double width, double height, SoundPlayer sounds) {
@@ -170,6 +172,14 @@ abstract class Entity {
 
     double hitDirY() {
         return hitDirY;
+    }
+
+    void setLastAttacker(int playerIndex) {
+        lastAttacker = playerIndex;
+    }
+
+    int lastAttacker() {
+        return lastAttacker;
     }
 
     /** Acerca {@code value} a {@code target} como mucho {@code step}, sin pasarse. */

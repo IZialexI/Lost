@@ -54,6 +54,13 @@ final class Gamepad {
         sdl.closeGamepad(handle);
     }
 
+    /** Lanza un pulso de vibración en este mando si tiene un handle nativo válido. */
+    void rumble(Sdl sdl, double low, double high, int durationMs) {
+        if (handle != null && !handle.equals(MemorySegment.NULL)) {
+            sdl.rumbleGamepad(handle, low, high, durationMs);
+        }
+    }
+
     boolean isDown(Button button) {
         return current[button.ordinal()];
     }

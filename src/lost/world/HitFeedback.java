@@ -1,8 +1,11 @@
 package lost.world;
 
+import lost.input.Rumble;
+
 /**
  * Coordina la sensación táctil de cada contacto: parada al impacto ({@link HitStop}),
- * chispas direccionales ({@link Effects}) y reacción visual del golpeado ({@link HitReaction}).
+ * chispas direccionales ({@link Effects}), reacción visual del golpeado ({@link HitReaction})
+ * y vibración del mando ({@link Rumble}).
  * <p>
  * {@link World} solo deja llamadas de una línea en los puntos donde ocurre un golpe,
  * un parry o una bala: cuando se integre el nuevo resolutor de colisiones por cápsulas,
@@ -12,14 +15,20 @@ final class HitFeedback {
 
     private final HitStop hitStop;
     private final Effects effects;
+    private Rumble rumble = Rumble.NONE;
 
     HitFeedback(HitStop hitStop, Effects effects) {
         this.hitStop = hitStop;
         this.effects = effects;
     }
 
+    void setRumble(Rumble rumble) {
+        this.rumble = rumble == null ? Rumble.NONE : rumble;
+    }
+
     /** Golpe sobre un enemigo (espada, dash especial, bala devuelta, derribo, patada...). */
-    void onEnemyHit(Enemy enemy, double x, double y, double dirX, double dirY, Entity.Impact impact, boolean guarded) {
+    void onEnemyHit(Enemy enemy, double x, double y, double dirX, double dirY, Entity.Impact impact, boolean guarded,
+            int playerIndex) {
         if (impact == Entity.Impact.NONE) {
             return;
         }
@@ -42,10 +51,18 @@ final class HitFeedback {
             case NONE -> null;
         };
         hitStop.trigger(stop);
+
+        Rumble.Pulse pulse = switch (impact) {
+            case LIGHT -> Rumble.Pulse.HIT;
+            case HEAVY -> Rumble.Pulse.HEAVY_HIT;
+            case FATAL -> Rumble.Pulse.KILL;
+            case NONE -> null;
+        };
+        pulse(playerIndex, pulse);
     }
 
     /** Golpe sobre un jugador (arma enemiga o bala). */
-    void onPlayerHit(Player player, double x, double y, double dirX, double dirY, Entity.Impact impact) {
+    void onPlayerHit(Player player, double x, double y, double dirX, double dirY, Entity.Impact impact, int playerIndex) {
         if (impact == Entity.Impact.NONE || impact == Entity.Impact.LIGHT) {
             return;
         }
@@ -55,16 +72,40 @@ final class HitFeedback {
         if (impact != Entity.Impact.FATAL) {
             hitStop.trigger(HitStop.Kind.PLAYER_HIT);
         }
+        pulse(playerIndex, Rumble.Pulse.PLAYER_HIT);
     }
 
     /** Parry de la espada contra arma enemiga o bala (o desvío con el dash especial). */
-    void onParry(double x, double y, double dirX, double dirY, boolean bullet) {
+    void onParry(double x, double y, double dirX, double dirY, boolean bullet, int playerIndex) {
         effects.deflect(x, y, dirX, dirY, bullet);
         hitStop.trigger(HitStop.Kind.PARRY);
+        pulse(playerIndex, Rumble.Pulse.PARRY);
+    }
+
+    /** Disparo cerca de un jugador (guardia ligero o dron). */
+    void onNearbyShot(int playerIndex) {
+        pulse(playerIndex, Rumble.Pulse.NEARBY_SHOT);
+    }
+
+    /** Onda expansiva al golpear el suelo. */
+    void onShockwave(int playerIndex) {
+        pulse(playerIndex, Rumble.Pulse.HEAVY_HIT);
+    }
+
+    /** Explosión de un dron: se nota en todos los mandos. */
+    void onExplosion() {
+        pulse(-1, Rumble.Pulse.KILL);
     }
 
     /** Caída sobre un enemigo desde una rejilla de conducto (remate sigiloso: chispas sin alargar la caída). */
     void onDuctDropImpact(double x, double y) {
         effects.hitSparks(x, y, 0, 1, 10, true);
+        pulse(-1, Rumble.Pulse.HEAVY_HIT);
+    }
+
+    private void pulse(int playerIndex, Rumble.Pulse pulse) {
+        if (pulse != null && GameOptions.vibration()) {
+            rumble.play(playerIndex, pulse);
+        }
     }
 }
