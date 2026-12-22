@@ -417,6 +417,9 @@ public final class Game implements Runnable {
         if (world.isCutscene() && keyboard.wasPressed(KeyEvent.VK_ENTER)) {
             world.skipCutscene(); // Intro también confirma en los menús; saltar y Start los mira la propia escena.
         }
+        if (keyboard.wasPressed(KeyEvent.VK_F3)) {
+            world.toggleHitboxDebug(); // Vista de depuración: pinta armas (.arma) y cuerpos (.cuerpo) sobre los sprites.
+        }
         if (input.wasPressed(Action.EXIT) && !world.isCutscene()) {
             // Esc / Start de cualquier jugador: pausa. El mundo no se toca, así queda congelado.
             input.stopAll();

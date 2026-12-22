@@ -99,12 +99,13 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
     No quita vida; quita 15 de estamina, y si el enemigo ya está roto solo lo
     empuja más lejos. **Tiene 5 s de recarga** (icono debajo de la barra de
     poder mientras se recupera).
-- **Ataque con katana** (0,24 s) **en cualquier dirección**. La zona de golpe sale pegada al cuerpo:
-  **94 px de largo** hacia donde se golpea (64 antes de la katana; 86 con la primera, más corta) y 64
-  de ancho; en diagonal mezcla las dos medidas. Con el impulsillo, de frente llega a unos 120 px del
-  cuerpo. La katana corta (daña) entre los 0,05 y los 0,15 s del ataque. Al dar,
-  empuja un poco al jugador hacia donde ataca (impulsillo, mucho menor que el
-  dash especial).
+- **Ataque con katana** (0,24 s) **en cualquier dirección**. El daño y el parry siguen directamente a
+  los segmentos de la pista `.arma` del dibujo en cada fotograma (`sprite/SegmentTrack`, `world/HitGeometry`,
+  `world/CombatResolver`), barridos de forma continua entre el paso anterior y el actual contra las
+  cápsulas `.cuerpo` del objetivo (en vez de la caja genérica anterior de 94×64). Cada golpe del combo
+  y cada dirección tienen así su propio alcance y recorrido, y un mismo golpe da una sola vez por
+  enemigo. Los fotogramas con `-` en `.arma` no cortan (preparación y seguimiento). Al dar, empuja un
+  poco al jugador hacia donde ataca (impulsillo, mucho menor que el dash especial).
   - **Combo de 3 golpes**, ágil: encadenando atacar (a partir de 0,18 s del golpe anterior, y
     hasta 0,4 s después de acabar) el 2.º golpe hace ×1,25 y el 3.º ×1,5; el 4.º vuelve a ×1. El
     1.º dura 0,24 s y los encadenados 0,3 s (*propuestas*). Los tajos son **cerrados y curvos**: el
@@ -121,24 +122,26 @@ Asignación predeterminada (se puede cambiar en Opciones → Controles):
   con dos tajos hacia delante** (0,48 s), que avanza frenando desde 540 px/s. Cada tajo hace el
   daño de los dos primeros golpes del combo (×1 y ×1,25), llena barra y puede parar. Corta de 0,06
   a 0,18 s y de 0,26 a 0,38 s (*propuestas*). El **dash la cancela**; no sigue el combo.
-- **Parry: la katana toca el arma enemiga.** Si, mientras corta, la zona de golpe de la katana toca
-  el **arma de un enemigo cuando es peligrosa** (la porra en el porrazo, la espada en cada tajo y en
-  su dash; no en el aviso ni en reposo) o **una bala**, es parry, antes de que el golpe le dé: el golpe
+- **Parry: la katana toca el arma enemiga.** Si, mientras corta, el barrido de `.arma` de la katana
+  toca el barrido de `.arma` de un enemigo cuando es peligrosa (la porra en porrazo/estocada/barrido,
+  la espada en cada tajo, tajo en salto y dash, el culatazo; no en el aviso ni en reposo; con 4 px de
+  holgura entre hojas finas en `HitGeometry.PARRY_CLASH_MARGIN`) o una bala (si no atravesó antes el
+  cuerpo por la espalda), es parry, antes de que el golpe le dé: el golpe
   no le hace nada y pasa todo lo de siempre (el enemigo queda aturdido y pierde estamina, la bala
   sale devuelta hacia quien la disparó, +10 de poder, sonido de parry y parry encadenable), con una chispa
-  en el punto del choque y un temblor pequeño (3 px, 0,1 s). Sustituye a la ventana de 0,10 s al
+  en el punto exacto del choque y un temblor pequeño (3 px, 0,1 s). Sustituye a la ventana de 0,10 s al
   principio del ataque.
   - **Hay que cortar hacia el arma**: un tajo hacia arriba no para un porrazo que viene de frente,
-    ni un tajo hacia delante una bala que llega por la espalda.
+    ni un tajo hacia delante una bala que llega por la espalda (y contra un dron desde arriba, el
+    tajo hacia arriba intercepta su disparo).
   - **Arma y cuerpo a la vez**: cuentan las dos cosas, el parry y el golpe (como antes, cuando un
     parry también podía dar).
-  - **Cuándo pulsar** (medido en la Sim, con el enemigo atacando de verdad): contra el porrazo y el
-    tajo, entre 4-5 y 9-10 pasos antes de que baje el arma (unos 0,1 s de margen, el mismo de antes,
-    pero algo antes de que llegue el golpe: hay que salirle al encuentro). Contra las balas, 12 pasos
-    (0,2 s): la katana las encuentra delante del cuerpo.
-  - Dónde está el arma en cada fotograma sale del mismo programa que dibuja las tiras:
-    `res/sprites/<enemigo>/<golpe>.arma` (`sprite/WeaponTrack`), un segmento con grosor por
-    fotograma. Con los diseños finales hay que rehacerlo junto a los PNG.
+  - **Cuándo pulsar** (medido en la Sim, con el enemigo atacando de verdad): contra el porrazo (6 pasos),
+    el tajo del ninja (4-6 pasos), el tajo en salto (3 pasos), el culatazo (6 pasos) y las balas (8 pasos).
+  - Tanto `.arma` como `.cuerpo` salen del mismo programa que dibuja las tiras (`make.py` y `dron.py`):
+    `res/sprites/<personaje>/<animación>.arma` y `.cuerpo` (`sprite/SegmentTrack`), una línea por
+    fotograma con cero (`-`) o más segmentos separados por ` | ` (`x0 y0 x1 y1 grosor` en px de arte;
+    dos espadas = dos segmentos). Si falta un `.cuerpo`, se usa `quieto.cuerpo`; si falta todo, la caja.
   - El **parry del ninja al jugador** no cambia: solo lo hace sin estar atacando, y el del
     jugador solo existe contra un arma que está atacando, así que no se cruzan.
 - **Dash especial** (mantener el botón de especial y soltar): gasta 40 de
@@ -517,14 +520,14 @@ números son *propuestas*.
 
 | Enemigo | Ataque | Aviso | Daño | Cómo se esquiva |
 |---|---|---|---|---|
-| Pesado | Porrazo (y el segundo, si el primero no da) | 0,55 s (0,7), naranja | 3 | apartarse, dash |
-| | **Estocada eléctrica**: desde más lejos (70 px), alcance 80 | 0,6 s, **azul** | 3 | **agachándose** (va al pecho) |
-| | **Barrido** a ras de suelo, alcance 64 | 0,6 s, naranja, agachado con la porra atrás | 3 | **saltando** |
+| Pesado | Porrazo (y el segundo, si el primero no da; empieza a 42 px) | 0,55 s (0,7), naranja | 3 | apartarse, dash |
+| | **Estocada eléctrica**: desde más lejos (48 px); sigue a `estocada.arma` | 0,6 s, **azul** | 3 | **agachándose** (va al pecho) |
+| | **Barrido** a ras de suelo (empieza a 42 px); sigue a `barrido.arma` | 0,6 s, naranja, agachado con la porra atrás | 3 | **saltando** |
 | Ligero | Ráfaga de pie, al pecho | línea 0,8 s | 3 | deslizándose por debajo |
 | | **Ráfaga con la rodilla en tierra**, a 20–25 px del suelo (solo a un nivel parecido, 40 px) | línea 0,8 s, más baja | 3 | **saltando** |
-| | **Culatazo** si se le pegan (30 px), cada 3 s como mucho; empuja ×2 | 0,45 s, naranja | 1,5 | apartarse |
-| Ninja | Combo de 3 tajos, en **dos órdenes** que se alternan (siempre acaba en estocada) | 0,42 / 0,2 s, naranja | 1,5 | apartarse, dash |
-| | **Tajo en salto**: cada 2,5–4 s, con el jugador a 130–320 px; cae justo delante y corta al bajar | 0,3 s agachado, naranja | 1,5 | pasar por debajo, apartarse |
+| | **Culatazo** si se le pegan (24 px), cada 3 s como mucho; empuja ×2 | 0,45 s, naranja | 1,5 | apartarse |
+| Ninja | Combo de 3 tajos (empieza a 78 px), en **dos órdenes** que se alternan (siempre acaba en estocada) | 0,42 / 0,2 s, naranja | 1,5 | apartarse, dash |
+| | **Tajo en salto**: cada 2,5–4 s, con el jugador a 130–320 px; cae a 88 px y corta al bajar | 0,3 s agachado, naranja | 1,5 | pasar por debajo, apartarse |
 | | **Estocada tras el dash**, si acaba con el jugador al alcance | 0,3 s, naranja | 1,5 | apartarse (es un solo golpe) |
 
 - El pesado pasa al siguiente ataque de la rueda al acabar uno o si se lo cortan.
@@ -1277,10 +1280,16 @@ apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo `Spr
   luego Y, así se sabe contra qué lado se ha chocado. Si no hay movimiento
   vertical (`vy == 0`: quieto, o flotando en un dash o una carga), se sondra
   1 px bajo los pies para que `onGround` no dependa de la gravedad.
-- `World` resuelve el combate después de mover a todos, en un orden fijo:
-  porrazos, balas, devolución de balas con el dash especial, ataque del
-  jugador, perforación del dash especial, enemigos lanzados y empuje entre
-  cuerpos.
+- `World` resuelve el combate después de mover a todos y muestrear sus armas (`WeaponTracker`),
+  delegando todos los impactos en un resolutor único (`world/CombatResolver`) que calcula punto de
+  contacto y dirección (`HitGeometry.Contact`) y los aplica en orden fijo: parrys, golpes enemigos,
+  balas contra `.cuerpo` (radio `Bullet.BODY_RADIUS = 2` px, barridas desde el paso anterior; radio
+  `6` px para parry), devolución de balas con el dash especial, ataque del jugador, perforación del
+  dash especial, enemigos lanzados y empuje entre cuerpos.
+- **Vista de depuración (`F3`, `world/HitboxOverlay`)**: alterna el dibujado encima de los sprites de
+  las cápsulas de `.cuerpo` (verde), los segmentos activos de `.arma` (rojo/amarillo) con su barrido
+  (naranja) y el trazo de las balas. También disponible en capturas con `--hitboxes` (`Capturas`) y en
+  `.sim/lost/world/CapturasGolpes`.
 - La cámara lenta de la esquiva perfecta se hace pasando a enemigos y balas un
   paso más corto; el jugador sigue a velocidad normal.
 
@@ -1290,9 +1299,13 @@ apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo `Spr
   los pies vayan al ritmo del suelo (y de espaldas salga al revés); las acciones se reparten en lo
   que duran, así que cambiar un tiempo del combate no descuadra su dibujo.
 - `Sprite` pinta un fotograma apoyado en los pies, en espejo si hace falta y con su tinte.
-- El dibujo **no cuenta para los golpes**: las cajas de choque son las de siempre.
-- Qué dibujo toca lo decide cada personaje en `currentFrame()`; las del jugador están en
-  `world/PlayerAnimations`.
+- El **combate sigue al dibujo** mediante `SegmentTrack` (`.arma` en todas las tiras de ataque y
+  `.cuerpo` en todas las tiras de personaje, escalados desde un único punto `Animation.scaleFor`,
+  preparado para escala por personaje y dos espadas); el choque con el escenario sigue usando la caja
+  física de siempre (64 de pie, 34 agachada).
+- Qué dibujo toca lo decide cada personaje en `currentFrame()`; `Animation.frameOf` devuelve en O(1)
+  la animación y el índice del fotograma actual para alinear `.cuerpo` y `.arma`. Las del jugador
+  están en `world/PlayerAnimations`.
 
 ### Sonido (`lost.audio`)
 - **Mezclador a mano** (`Mixer`) sobre `javax.sound.sampled`, en su propio hilo y en
@@ -1397,3 +1410,4 @@ apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo `Spr
 - 22/12/2026 — Arte base (rama `dic22/arte-base`, aprobada por Atlas en **Escala 2**): escala por personaje en el motor (`Sprite.scaleOf`, `Animation.fromStrip`/etiquetado y fichero opcional `escala` por carpeta; conviven 1× y 2× con pies en su sitio y recoloreado J2 intacto, comprobado en Sim); generador de pixel art estricto (alfa 0 o 255 en todo el sprite, estelas incluidas; paleta cerrada de 32 colores; 0 sueltos) en `.sim/sprites/nativo/` con soporte para **escala 2** (~38-40×2, celda 112×112, elegida como grano único de todo el juego) y **escala 1** (~72-74×1, celda 192×192), dos espadas, inercia de capa y pelo, capucha picuda fiel a `eclipse_lamina.png` y exportación `.cuerpo`/`.arma`. Elegido el camino por código (láminas solo como referencia). *Propuestas*: medidas de ambas escalas y paleta de 32 colores.
 - 22/12/2026 — Sensación táctil (rama `dic22/sensacion`): parada al impacto (`HitStop`: 30/48/62/78/95 ms, tope 115 ms), destello blanco y retroceso visual 2D (`HitReaction`), chispas direccionales y coordinación central (`HitFeedback`), ataque guardado (`AttackBuffer`, 0,12 s), vibración de mandos por SDL3 (`input/Rumble`, `SDL_RumbleGamepad`, 6 pulsos cortos y opción persistida «Vibración» en Opciones), balas con cabeza luminosa y fogonazos en abanico (ligero vs dron), marcas de bala en pared con brasa (tope 48, 10 s), polvo al dashar y al frenar corriendo (umbral 45 px/s, antes 90 inalcanzable) y casquillos de latón rebotantes del guardia ligero (tope 48, 4,5 s). Rendimiento medido en la sala final con pools al máximo: 4,44–5,21 ms/fotograma (sin subida apreciable). *Propuestas*: todas las duraciones de parada, intensidades/duraciones de vibración, topes de marcas y casquillos, ventana de 0,12 s y radio de disparo cercano (420 px).
 - 22/12/2026 — Sensación táctil (alineación pixel art 2×2): eliminados `BasicStroke`, `drawLine` y `fillOval` en `Bullet` y `Effects`; nueva utilidad `PixelDraw` (rejilla `Sprite.SCALE = 2`, segmentos Bresenham en `fillRect`, cabezas de bala en cruz/rombo pixel art y fogonazos escalonados en bloques 2×2), con cero reservas por fotograma y rendimiento en sala final con pools al máximo de 4,56 ms/fotograma.
+- 22/12/2026 — Golpes que siguen al dibujo (rama `dic22/golpes`): lector común `sprite/SegmentTrack` para `.arma` (23 tiras de ataque de jugador y enemigos) y `.cuerpo` (97 tiras de personajes, con respaldo en `quieto.cuerpo` y la caja), admitiendo varios segmentos por fotograma (` | `, listo para dos espadas) y fotogramas inactivos (`-`), con la escala unificada en `Animation.scaleFor` → `Sprite.scaleOf`. Exportación desde `make.py` y `dron.py` sin cambiar ningún PNG. Combate resuelto en `world/CombatResolver` (conectado con `HitFeedback`) con barrido continuo (`world/WeaponTracker`, `world/HitGeometry`), balas barridas contra `.cuerpo` (`Bullet.BODY_RADIUS = 2` px; parry `6` px, sin parar balas que ya entraron por la espalda) y resultado de impacto con punto de contacto y dirección (`HitGeometry.Contact`). Vista de depuración con `F3` (`world/HitboxOverlay`) y capturas en `CapturasGolpes`. *Propuestas*: `Brute.ATTACK_DISTANCE` 60→42, `Brute.Attack.THRUST` 70→48, `Swordsman.ATTACK_DISTANCE` 90→78, `Swordsman.JUMP_LANDING_GAP` 75→88, `Gunner.BUTT_DISTANCE` 30→24, `HitGeometry.PARRY_CLASH_MARGIN` 4 px entre hojas en parry, `culatazo.arma` desde el hombro hasta la pistola para pararlo a quemarropa.

@@ -7,12 +7,15 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import lost.audio.Sound;
 import lost.audio.SoundPlayer;
 import lost.input.Action;
 import lost.input.PlayerInput;
+import lost.sprite.Animation;
+import lost.sprite.SegmentTrack.Segment;
 import lost.sprite.Sprite;
 
 /**
@@ -118,14 +121,8 @@ final class Player extends Entity {
      */
     static final double DIAGONAL_THRESHOLD = 0.38;
 
-    // Ataque normal y parry.
+    // Ataque normal y parry. Los fotogramas de corte salen del .arma de cada ataque.
     private static final double ATTACK_TIME = 0.24;
-    /**
-     * Mientras dura este tramo, la katana corta: daña a quien toque y, si
-     * toca un arma enemiga peligrosa o una bala, es parry (ver {@link #parryWith}).
-     */
-    private static final double HIT_START = 0.05;
-    private static final double HIT_END = 0.15;
     /**
      * Combo ágil, pero no de aporrear: el 2.º y el 3.er golpe solo se encadenan
      * cuando han pasado estos segundos del golpe anterior...
@@ -207,11 +204,8 @@ final class Player extends Entity {
     /** Tras pasar por debajo de un enemigo, saltar en este margen rebota en él. */
     private static final double REBOUND_WINDOW = 0.25;
 
-    // Ataque corriendo: una pirueta con dos tajos hacia delante.
+    // Ataque corriendo: una pirueta con dos tajos hacia delante (sus cortes salen de ataque_carrera.arma).
     private static final double RUN_ATTACK_TIME = 0.48;
-    /** Cuándo empieza y acaba de cortar cada uno de los dos tajos. */
-    private static final double[] RUN_SLASH_START = { 0.06, 0.26 };
-    private static final double[] RUN_SLASH_END = { 0.18, 0.38 };
     /** Entre los dos tajos: aquí el segundo vuelve a poder dar a quien ya dio el primero. */
     private static final double RUN_SECOND_SLASH = 0.22;
 
@@ -401,6 +395,8 @@ final class Player extends Entity {
     private double comboTimer;
     /** El ataque que parseó dejó este extra: el siguiente se encadena al instante. */
     private boolean parryChain;
+    /** Barrido del arma del ataque en curso entre el paso anterior y el actual. */
+    private final WeaponTracker weaponTracker = new WeaponTracker();
     /** Multiplicador por la carga del dash especial en curso: de 1 a 2. */
     private double chargeMultiplier;
     /** El dash especial hizo una esquiva perfecta: su daño se duplica. */
@@ -1206,22 +1202,71 @@ final class Player extends Entity {
         return state == State.DASH ? (int) Math.signum(dashDirX) : 0;
     }
 
-    /** Zona de golpe del ataque normal en este paso, o {@code null} si no está golpeando. */
-    Rectangle2D.Double attackHitbox() {
-        return slashProgress() >= 0 ? attackZone() : null;
+    /** Cápsulas del cuerpo en el fotograma actual (respaldo: {@code quieto.cuerpo} o la caja). */
+    List<Segment> bodySegments() {
+        Animation.Frame frame = Animation.frameOf(currentFrame());
+        if (frame != null) {
+            List<Segment> body = frame.animation().bodyAt(frame.index(), centerX(), y + height, facing);
+            if (body != null) {
+                return body;
+            }
+        }
+        return HitGeometry.boxAsSegments(bounds());
     }
 
-    /** Por dónde va el tajo que está cortando, de 0 a 1; -1 si la katana no corta ahora. */
+    /** Actualiza el barrido de la katana para este paso de simulación. */
+    void sampleWeapon() {
+        if (state != State.ATTACK && state != State.RUN_ATTACK) {
+            weaponTracker.reset();
+            return;
+        }
+        Animation.Frame frame = Animation.frameOf(currentFrame());
+        if (frame == null) {
+            weaponTracker.reset();
+            return;
+        }
+        double progress = state == State.ATTACK ? stateTime / attackTime() : stateTime / RUN_ATTACK_TIME;
+        weaponTracker.update(frame.animation(), progress, centerX(), y + height, facing);
+    }
+
+    /** Barrido de la katana en este paso (vacío fuera de los fotogramas de corte del {@code .arma}). */
+    HitGeometry.Sweep weaponSweep() {
+        if (state != State.ATTACK && state != State.RUN_ATTACK) {
+            return HitGeometry.Sweep.EMPTY;
+        }
+        HitGeometry.Sweep sweep = weaponTracker.current();
+        if (!sweep.isEmpty()) {
+            return sweep;
+        }
+        // Si se consulta antes de sampleWeapon() (p. ej. tras cambiar de estado), se lee el fotograma actual.
+        Animation.Frame frame = Animation.frameOf(currentFrame());
+        if (frame == null) {
+            return HitGeometry.Sweep.EMPTY;
+        }
+        List<Segment> curr = frame.animation().weaponAt(frame.index(), centerX(), y + height, facing);
+        return curr.isEmpty() ? HitGeometry.Sweep.EMPTY : new HitGeometry.Sweep(List.of(curr));
+    }
+
+    /** Caja envolvente del arma activa en este paso, o {@code null} si la katana no corta ahora. */
+    Rectangle2D.Double attackHitbox() {
+        return weaponSweep().bounds();
+    }
+
+    /** Por dónde va el tajo que está cortando, de 0 a 1 (para la estela visual); -1 si no corta ahora. */
     private double slashProgress() {
-        if (state == State.ATTACK && stateTime >= HIT_START && stateTime <= HIT_END) {
-            return (stateTime - HIT_START) / (HIT_END - HIT_START);
+        if (weaponSweep().isEmpty()) {
+            return -1;
+        }
+        if (state == State.ATTACK) {
+            double frac = stateTime / attackTime();
+            return Math.clamp((frac - 1.0 / 7) / (3.0 / 7), 0, 1);
         }
         if (state == State.RUN_ATTACK) {
-            for (int i = 0; i < RUN_SLASH_START.length; i++) {
-                if (stateTime >= RUN_SLASH_START[i] && stateTime <= RUN_SLASH_END[i]) {
-                    return (stateTime - RUN_SLASH_START[i]) / (RUN_SLASH_END[i] - RUN_SLASH_START[i]);
-                }
+            double frac = stateTime / RUN_ATTACK_TIME;
+            if (frac < 5.5 / 12) {
+                return Math.clamp((frac - 1.0 / 12) / (4.0 / 12), 0, 1);
             }
+            return Math.clamp((frac - 6.0 / 12) / (4.0 / 12), 0, 1);
         }
         return -1;
     }
@@ -1387,11 +1432,12 @@ final class Player extends Entity {
                 centerX() + hitReaction.offsetX(), y + height + hitReaction.offsetY(), facing,
                 hitReaction.tint(currentTint()));
 
-        Rectangle2D.Double hitbox = attackHitbox();
-        if (hitbox != null) {
-            BufferedImage slash = PlayerAnimations.slash(attackDirX, attackDirY).during(slashProgress());
-            double bottom = hitbox.getCenterY() + slash.getHeight() * Sprite.SCALE / 2.0;
-            Sprite.draw(g, slash, hitbox.getCenterX(), bottom, facing, null);
+        double slashAt = slashProgress();
+        if (slashAt >= 0) {
+            Rectangle2D.Double zone = attackZone();
+            BufferedImage slash = PlayerAnimations.slash(attackDirX, attackDirY).during(slashAt);
+            double bottom = zone.getCenterY() + slash.getHeight() * Sprite.SCALE / 2.0;
+            Sprite.draw(g, slash, zone.getCenterX(), bottom, facing, null);
         }
         if (state == State.HEAL) {
             // Barra de progreso de la curación sobre la cabeza.
@@ -1743,6 +1789,7 @@ final class Player extends Entity {
         }
         aimAttack(moveX, moveY);
         hitThisAttack.clear();
+        weaponTracker.reset();
         sounds.play(Sound.SWING); // Siempre, acierte o no: si da, suena además el golpe.
         setState(State.ATTACK);
     }
@@ -1762,6 +1809,7 @@ final class Player extends Entity {
         comboStep = 0; // El daño de cada tajo es el de los dos primeros golpes del combo.
         comboTimer = 0;
         hitThisAttack.clear();
+        weaponTracker.reset();
         sounds.play(Sound.SWING);
         setState(State.RUN_ATTACK);
     }
@@ -1778,6 +1826,7 @@ final class Player extends Entity {
         if (comboStep == 0 && stateTime >= RUN_SECOND_SLASH) {
             comboStep = 1;
             hitThisAttack.clear();
+            weaponTracker.reset();
             sounds.play(Sound.SWING);
         }
         if (stateTime >= RUN_ATTACK_TIME) {
@@ -2272,6 +2321,9 @@ final class Player extends Entity {
         }
         if (state == State.CHARGE && next != State.CHARGE) {
             sounds.stop(Sound.CHARGE); // Soltada, cancelada o interrumpida: deja de subir.
+        }
+        if (next != State.ATTACK && next != State.RUN_ATTACK) {
+            weaponTracker.reset();
         }
         state = next;
         stateTime = 0;
