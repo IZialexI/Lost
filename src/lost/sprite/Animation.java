@@ -35,6 +35,8 @@ public final class Animation {
 
     /** Las ya leídas: cada enemigo que aparece pide las suyas, pero el fichero se lee una vez. */
     private static final Map<String, Animation> LOADED = new HashMap<>();
+    /** Tiras opcionales que se comprobó que aún no existen (evita rebuscar en el classpath). */
+    private static final java.util.Set<String> MISSING = new java.util.HashSet<>();
 
     /** Mapa inverso de cada subimagen a su animación y fotograma, para alinear {@code .cuerpo} y {@code .arma}. */
     private static final Map<BufferedImage, Frame> FRAMES = new IdentityHashMap<>();
@@ -60,6 +62,33 @@ public final class Animation {
     /** @param name carpeta del personaje y nombre de la tira, como {@code "jugador/correr"}. */
     public static Animation load(String name) {
         return LOADED.computeIfAbsent(name, key -> new Animation(key, read(FOLDER + key + EXTENSION)));
+    }
+
+    /**
+     * Como {@link #load}, pero devuelve {@code null} si la tira aún no existe en {@code res/sprites/}.
+     * Sirve para dejar enganchadas animaciones opcionales (p. ej. {@code abatido_espalda}, {@code aterrizar})
+     * que se activarán solas en cuanto existan sus PNG.
+     */
+    public static Animation loadOptional(String name) {
+        Animation cached = LOADED.get(name);
+        if (cached != null) {
+            return cached;
+        }
+        if (MISSING.contains(name)) {
+            return null;
+        }
+        String path = FOLDER + name + EXTENSION;
+        try (InputStream file = Animation.class.getResourceAsStream(path)) {
+            if (file == null) {
+                MISSING.add(name);
+                return null;
+            }
+            Animation anim = new Animation(name, ImageIO.read(file));
+            LOADED.put(name, anim);
+            return anim;
+        } catch (IOException e) {
+            throw new IllegalStateException("No se puede leer la tira " + path, e);
+        }
     }
 
     /**

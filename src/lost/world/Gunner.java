@@ -300,6 +300,26 @@ final class Gunner extends Enemy {
         return CLIMB_TIME;
     }
 
+    @Override
+    protected double jumpCrouchTime() {
+        return 0.11;
+    }
+
+    @Override
+    protected double jumpLandTime() {
+        return 0.11;
+    }
+
+    @Override
+    int takeoffDustCount() {
+        return 3;
+    }
+
+    @Override
+    int landingDustCount(double impactVy) {
+        return 5 + (int) Math.clamp((impactVy - 380) / 180, 0, 3);
+    }
+
     private void fire(World world) {
         double dx = aimX - muzzleX();
         double dy = aimY - muzzleY();

@@ -140,9 +140,8 @@ abstract class Enemy extends Entity {
     private static final double REPLAN_TIME = 0.4;
     /** Ya ha llegado al sitio donde empieza un movimiento si está a menos de esto. */
     private static final double ARRIVE_DISTANCE = 8;
-    /** Saltar un hueco: lo que tarda, más un poco por cada píxel de hueco. */
-    private static final double JUMP_TIME = 0.35;
-    private static final double JUMP_TIME_PER_PIXEL = 1 / 1400.0;
+    /** Velocidad mínima de caída al tocar suelo para levantar polvo 2×2. */
+    private static final double LAND_DUST_SPEED = 380;
     /** Velocidad corriendo pared arriba (el ninja), y lo que tarda luego en pasar por encima. */
     private static final double WALL_RUN_SPEED = 700;
     private static final double WALL_PULL_TIME = 0.2;
@@ -271,6 +270,9 @@ abstract class Enemy extends Entity {
     private boolean fallingFromClimb;
     private final Animation climbAnimation;
     private final Animation jumpAnimation;
+    /** Tiras opcionales para saltos con cuerpo; si aún no existen, se reutiliza la postura equivalente de {@code saltar}. */
+    private final Animation jumpCrouchAnimation;
+    private final Animation jumpLandAnimation;
     /** Barrido del arma entre el paso anterior y el actual, cuando está en fase activa de golpe. */
     private final WeaponTracker weaponTracker = new WeaponTracker();
 
@@ -289,6 +291,8 @@ abstract class Enemy extends Entity {
         this.knockedAnimation = groundAnimation(sprites, "derribado");
         this.climbAnimation = groundAnimation(sprites, "trepar");
         this.jumpAnimation = groundAnimation(sprites, "saltar");
+        this.jumpCrouchAnimation = optionalAnimation(sprites, "salto_agacharse");
+        this.jumpLandAnimation = optionalAnimation(sprites, "aterrizar");
         this.size = size;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
@@ -298,6 +302,10 @@ abstract class Enemy extends Entity {
 
     private static Animation groundAnimation(String sprites, String name) {
         return sprites == null ? null : Animation.load(sprites + "/" + name);
+    }
+
+    protected static Animation optionalAnimation(String sprites, String name) {
+        return sprites == null ? null : Animation.loadOptional(sprites + "/" + name);
     }
 
     /**
@@ -616,6 +624,42 @@ abstract class Enemy extends Entity {
     /** Segundos que tarda en subir un borde: cada tipo a su ritmo. */
     protected abstract double climbTime();
 
+    /** Segundos agachado antes de despegar en un salto físico: el ninja es más rápido, el pesado más lento. */
+    protected double jumpCrouchTime() {
+        return 0.11;
+    }
+
+    /** Segundos de recuperación con peso al aterrizar de un salto físico. */
+    protected double jumpLandTime() {
+        return 0.11;
+    }
+
+    /** Polvo 2×2 que levanta al despegar en un salto físico. */
+    int takeoffDustCount() {
+        return 3;
+    }
+
+    /** Polvo 2×2 que levanta al caer al suelo, según su peso y la velocidad de caída. */
+    int landingDustCount(double impactVy) {
+        int extra = (int) Math.clamp((impactVy - LAND_DUST_SPEED) / 180, 0, 3);
+        return 5 + extra;
+    }
+
+    /** Fotograma de preparación agachado antes de despegar (tira opcional {@code salto_agacharse} o postura equivalente). */
+    protected final BufferedImage jumpCrouchFrame(double progress) {
+        return jumpCrouchAnimation != null ? jumpCrouchAnimation.during(progress) : fallbackJumpCrouchFrame(progress);
+    }
+
+    /** Respaldo de agacharse para saltar cuando aún no existe la tira {@code salto_agacharse}. */
+    protected BufferedImage fallbackJumpCrouchFrame(double progress) {
+        return jumpAnimation.during(0.85);
+    }
+
+    /** Fotograma de absorción al aterrizar (tira opcional {@code aterrizar} o postura de apoyo de {@code saltar}). */
+    protected BufferedImage jumpLandFrame(double progress) {
+        return jumpLandAnimation != null ? jumpLandAnimation.during(progress) : jumpAnimation.during(0.95);
+    }
+
     /** Corriendo por la pared (solo el ninja escala paredes); {@code null} si no sabe. */
     protected Animation wallRunAnimation() {
         return null;
@@ -845,8 +889,8 @@ abstract class Enemy extends Entity {
             knockdown -= dt;
         }
         if (traversal != null) {
-            traverse(dt);
-            return; // Subiendo o saltando: va por su camino, sin pensar ni chocar.
+            traverse(world, dt);
+            return; // Subiendo o saltando: sigue su recorrido o su salto físico sin pensar ni atacar.
         }
         if (stun > 0 || knockdown > 0) {
             walkSpeed = 0;
@@ -876,11 +920,17 @@ abstract class Enemy extends Entity {
             applyGravity(dt);
         }
         boolean wasOnGround = onGround;
+        double fallSpeed = vy;
         move(world, dt);
-        if (onGround && !wasOnGround && fallingFromClimb) {
-            // Tirado mientras escalaba: el golpe contra el suelo le quita estamina.
-            fallingFromClimb = false;
-            loseStamina(CLIMB_FALL_STAMINA);
+        if (onGround && !wasOnGround) {
+            if (fallSpeed > LAND_DUST_SPEED) {
+                world.effects().dust(centerX(), y + height, 0, landingDustCount(fallSpeed));
+            }
+            if (fallingFromClimb) {
+                // Tirado mientras escalaba: el golpe contra el suelo le quita estamina.
+                fallingFromClimb = false;
+                loseStamina(CLIMB_FALL_STAMINA);
+            }
         }
     }
 
@@ -1044,8 +1094,22 @@ abstract class Enemy extends Entity {
         return PATROL_SPEED;
     }
 
-    /** Avanza el movimiento de subir o saltar y, al acabar, lo deja de pie en la cara de llegada. */
-    private void traverse(double dt) {
+    /** Avanza el movimiento de subir (guiado) o el salto (física real) y, al acabar, devuelve el control a la IA. */
+    private void traverse(World world, double dt) {
+        if (traversal.isPhysicalJump()) {
+            traversal.stepPhysical(this, world, dt);
+            if (traversal.isAborted()) {
+                traversal = null;
+                replanTimer = 0;
+                return;
+            }
+            if (traversal.isDone()) {
+                facing = traversal.side();
+                traversal = null;
+                replanTimer = 0;
+            }
+            return;
+        }
         traversal.advance(dt);
         x = traversal.feetX() - width / 2;
         y = traversal.feetY() - height;
@@ -1103,7 +1167,7 @@ abstract class Enemy extends Entity {
             droppingOnPurpose = true;
             return true;
         }
-        startTraversal(route);
+        startTraversal(world, route);
         route = null;
         return true;
     }
@@ -1117,13 +1181,16 @@ abstract class Enemy extends Entity {
         return graph.firstLink(here, centerX(), there, targetX, mobility());
     }
 
-    private void startTraversal(NavGraph.Link link) {
-        double duration = switch (link.move()) {
-            case CLIMB -> climbTime();
-            case WALL_CLIMB -> (link.from().y() - link.to().y()) / WALL_RUN_SPEED + WALL_PULL_TIME;
-            case JUMP, DROP -> JUMP_TIME + Math.abs(link.endX() - link.startX()) * JUMP_TIME_PER_PIXEL;
-        };
-        traversal = new Traversal(link.move(), centerX(), y + height, link.endX(), link.to().y(), height, duration, link.side());
+    private void startTraversal(World world, NavGraph.Link link) {
+        if (link.move() == NavGraph.Move.JUMP) {
+            traversal = Traversal.physicalJump(world, centerX(), y + height, link.endX(), link.to().y(),
+                    width, height, link.side(), jumpCrouchTime(), jumpLandTime());
+        } else {
+            double duration = link.move() == NavGraph.Move.CLIMB
+                    ? climbTime()
+                    : (link.from().y() - link.to().y()) / WALL_RUN_SPEED + WALL_PULL_TIME;
+            traversal = new Traversal(link.move(), centerX(), y + height, link.endX(), link.to().y(), height, duration, link.side());
+        }
         facing = link.side();
         walkSpeed = 0;
     }
@@ -1133,24 +1200,36 @@ abstract class Enemy extends Entity {
         return traversal != null && traversal.isClimb();
     }
 
-    /** ¿Está subiendo o saltando por su ruta (sin física)? */
+    /** ¿Está subiendo o saltando por su ruta? */
     boolean isTraversing() {
         return traversal != null;
     }
 
+    /** Fase actual del salto físico ({@code CROUCH}, {@code AIR}, {@code LAND}), o {@code null} si no está saltando. */
+    Traversal.JumpPhase jumpPhase() {
+        return traversal == null ? null : traversal.jumpPhase();
+    }
+
     /**
-     * Corta la subida o el salto: cae desde donde esté. Si le han tirado
-     * escalando, al llegar al suelo pierde estamina.
+     * Corta la subida o el salto sin teletransportar: en el aire conserva su posición
+     * y cae con gravedad real; si le han tirado escalando, al llegar al suelo pierde estamina.
      */
     private void dropTraversal() {
         if (traversal == null) {
             return;
         }
-        fallingFromClimb = traversal.isClimb();
+        boolean wasClimb = traversal.isClimb();
+        boolean wasPhysicalAir = traversal.isPhysicalJump() && traversal.jumpPhase() == Traversal.JumpPhase.AIR;
+        fallingFromClimb = wasClimb;
         traversal = null;
-        onGround = false;
-        vx = 0;
-        vy = 0;
+        if (wasClimb) {
+            onGround = false;
+            vx = 0;
+            vy = 0;
+        } else if (wasPhysicalAir) {
+            onGround = false;
+            vy = Math.max(vy, -120); // Pierde el impulso ascendente y cae con gravedad normal.
+        }
         replanTimer = 0;
     }
 
@@ -1281,6 +1360,9 @@ abstract class Enemy extends Entity {
         } else {
             health -= damage * SHIELDED_DAMAGE;
             loseStamina(staminaLoss);
+            if (traversal != null && traversal.isPhysicalJump()) {
+                dropTraversal(); // Un golpe en el aire corta el salto y cae con gravedad normal.
+            }
         }
         alert(); // Quien recibe un golpe ya sabe que hay alguien.
         loudKill |= quiet && health <= 0; // Matar de un golpe a quien no pelea hace ruido: avisa a los cercanos.
@@ -1554,12 +1636,28 @@ abstract class Enemy extends Entity {
         return cone;
     }
 
-    /** El dibujo de subir (o correr por la pared) y de saltar. */
+    /** El dibujo de subir (o correr por la pared) y del salto físico (agacharse, arco según vy y aterrizaje). */
     private BufferedImage traversalFrame() {
         if (traversal.isWallRunning() && wallRunAnimation() != null) {
             return wallRunAnimation().loop(age, 14);
         }
-        return traversal.isClimb() ? climbAnimation.during(traversal.pullProgress()) : jumpAnimation.during(traversal.progress());
+        if (traversal.isClimb()) {
+            return climbAnimation.during(traversal.pullProgress());
+        }
+        if (traversal.isPhysicalJump()) {
+            return switch (traversal.jumpPhase()) {
+                case CROUCH -> jumpCrouchFrame(traversal.phaseProgress());
+                case AIR -> jumpAirFrame();
+                case LAND -> jumpLandFrame(traversal.phaseProgress());
+            };
+        }
+        return jumpAnimation.during(traversal.progress());
+    }
+
+    /** En pleno vuelo, el fotograma sigue a la velocidad vertical real (impulso, cima encogido, caída). */
+    private BufferedImage jumpAirFrame() {
+        double progress = vy < -180 ? 0.1 : vy <= 180 ? 0.35 : 0.62;
+        return jumpAnimation.during(progress);
     }
 
     private void renderBars(Graphics2D g) {
