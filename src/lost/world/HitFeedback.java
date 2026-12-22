@@ -87,6 +87,11 @@ final class HitFeedback {
         pulse(playerIndex, Rumble.Pulse.NEARBY_SHOT);
     }
 
+    /** Bala que impacta en un personaje (distinto del agujero en la pared y del desvío por espada). */
+    void onBulletHitCharacter(double x, double y, double dirX, double dirY) {
+        effects.hitSparks(x, y, dirX, dirY, 7, false);
+    }
+
     /** Onda expansiva al golpear el suelo. */
     void onShockwave(int playerIndex) {
         pulse(playerIndex, Rumble.Pulse.HEAVY_HIT);

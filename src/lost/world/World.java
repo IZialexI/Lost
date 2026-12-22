@@ -1375,7 +1375,7 @@ public final class World {
     /** Entra en juego una bala recién disparada. */
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
-        effects.muzzle(bullet.getX(), bullet.getY(), bullet.angle());
+        effects.muzzle(bullet.getX(), bullet.getY(), bullet.angle(), bullet.getShooter() instanceof Drone);
         sounds.play(Sound.SHOT);
         for (int i = 0; i < players.size(); i++) {
             Player player = players.get(i);
@@ -1483,6 +1483,7 @@ public final class World {
                         bullet.destroy();
                         enemy.takeBullet(bullet.speedX(), bullet.speedY());
                         enemy.setHitDirection(bullet.speedX(), bullet.speedY());
+                        feedback.onBulletHitCharacter(bullet.getX(), bullet.getY(), bullet.speedX(), bullet.speedY());
                         parry(enemy);
                         break;
                     }
@@ -1497,6 +1498,7 @@ public final class World {
                         case PERFECT_DODGE -> popup("¡ESQUIVA PERFECTA!", player);
                         case HIT -> {
                             player.setHitDirection(bullet.speedX(), bullet.speedY());
+                            feedback.onBulletHitCharacter(bullet.getX(), bullet.getY(), bullet.speedX(), bullet.speedY());
                             bullet.destroy();
                         }
                         case AVOIDED -> {

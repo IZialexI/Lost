@@ -997,24 +997,55 @@ PNG se commitean). 1 píxel de arte = 2 de pantalla.
 ### Efectos y luz (`world/Effects`, `world/Lighting`, `world/GameOptions`)
 Una capa que no toca la jugabilidad (la hitbox de las balas, el parry y la IA siguen igual).
 
-**Balas como trazadores** (`Bullet`): una línea de 34 px orientada según su velocidad (núcleo blanco, cuerpo
-de color, halo), con una **estela** de sus últimas 8 posiciones (cada 1/90 s) que se afina y se desvanece.
-Roja la del enemigo; **cian** (el color del jugador) la devuelta por parry. Hitbox: la misma, 12×12 px.
-Destello de 0,09 s en la boca del arma al disparar (con su luz) y chispas al dar en un sólido.
+**Balas como trazadores** (`Bullet`): trazo de 36 px orientado según su velocidad (halo exterior, cuerpo de color,
+tramo delantero caliente, núcleo blanco y **cabeza brillante** de 5–10 px en la punta), con una **estela** de sus
+últimas 8 posiciones (cada 1/90 s) que se afina y se desvanece. Roja la del enemigo; **cian** la devuelta por parry.
+Hitbox: la misma, 12×12 px.
+- **Fogonazo del arma** (`Effects.muzzle`): estrella de 0,09 s (lengua principal, dos lenguas laterales y núcleo
+  blanco, con luz de radio 150) distinta en el guardia ligero (ámbar cálido + humo leve) y el dron (rojo-naranja).
+- **Impactos distintos**: en pared o sólido (`Effects.impact`), deja un **agujero/marca** con brasa caliente los
+  primeros 0,35 s que se desvanece en 10 s (últimos 3 s) junto a chispas rebotadas y polvo; en personaje, chispas
+  direccionales sin marca en pared; al desviarla la espada o el dash especial (`Effects.deflect`), abanico de chispas
+  y destello **cian**.
 
-**Partículas** (`Effects`): pools de **512 partículas** y **96 manchas** (arrays paralelos y cursor circular:
-sin objetos por fotograma; si se llena, se pisan las más viejas). Coordenadas de mundo, así que la cámara las
-desplaza. Se pintan en dos pasadas: *suelo* (manchas, polvo y sangre, que la luz oscurece) y *emisiva*
-(chispas y destellos, que brillan sobre la oscuridad; también las balas, el cable y la marca del gancho).
-- **Polvo**: al deslizarse (cada 0,045 s, atrás), al aterrizar con velocidad > 620 px/s, al frenar corriendo
-  (> 380 px/s y pierde > 90 px/s en un paso) y a los dos lados de la onda expansiva. Se desvanece en ~0,6 s.
+**Partículas y marcas** (`Effects`): pools fijos sin reservas por fotograma (**512 partículas**, **96 manchas** de
+sangre, **48 marcas** de bala en pared, **48 casquillos** y **24 destellos**; si se llenan, se pisan los más viejos).
+Coordenadas de mundo, con descarte fuera de vista. Se pintan en dos pasadas: *suelo* (manchas, marcas, casquillos,
+polvo y sangre, que la luz oscurece) y *emisiva* (chispas, brasas de impactos recientes y destellos, sobre la oscuridad).
+- **Polvo**: al deslizarse (cada 0,045 s, atrás), al **arrancar un dash** (5 nubes atrás; 8 en especial; y estela cada
+  0,04 s en suelo), al aterrizar con velocidad > 450 px/s, al frenar corriendo (> 380 px/s y pierde > 45 px/s en un
+  paso, cada 0,06 s) y a los dos lados de la onda expansiva. Se desvanece en ~0,6 s.
+- **Casquillos** (`Effects.casing`): expulsados por el guardia ligero hacia arriba y atrás en cada disparo (el dron no
+  suelta casquillos). Giran en el aire, rebotan en los sólidos, se tumban al frenarse y duran 4,5 s (desvaneciendo el
+  último segundo).
 - **Sangre**: solo si el golpe **quita vida sin guardia** (enemigo roto) o mata; `Enemy.consumeBlood()` da la
   vida perdida. Gotas = 5 + 5 por punto de vida perdida (tope 44); ×1,8 en el último golpe del combo
   (`HEAVY`) y ×2,6 al matar (`FATAL`); sale en la dirección del golpe. Caen (gravedad 1500) y al tocar un
   suelo dejan una **mancha** que dura 9 s y se desvanece los últimos 3. Los jugadores heridos sangran
   igual. Contra la guardia (estamina) salen **chispas**; el parry ya tiene las suyas.
-- **Opciones → «Sangre: Sí/No»** (`GameOptions.blood()`, guardada en `~/.local/share/lost/opciones` por
-  `core/OptionsStore`). Con «No» la sangre se sustituye por chispas.
+- **Opciones → «Sangre: Sí/No» y «Vibración: Sí/No»** (`GameOptions.blood()`, `GameOptions.vibration()`, guardadas en
+  `~/.local/share/lost/opciones` por `core/OptionsStore`). Con «Sangre: No» la sangre se sustituye por chispas.
+
+### Sensación táctil (`world/HitStop`, `world/HitReaction`, `world/AttackBuffer`, `world/HitFeedback`)
+Capa de respuesta al golpe que no altera daño, tiempos de combate ni navegación (*propuestas* de números):
+- **Parada al impacto** (`HitStop`): congela el mundo en tiempo real (el temblor, la cámara y el registro de entradas
+  guardadas siguen activos). Se suma con un tope absoluto de **0,115 s** (~7 pasos a 60 fps) y no actúa durante la
+  cámara lenta de caída/abatido:
+  - golpe normal (`LIGHT`): **0,030 s** (~2 pasos);
+  - golpe recibido por el jugador (`PLAYER_HIT`): **0,048 s** (~3 pasos);
+  - parry (`PARRY`): **0,062 s** (~4 pasos);
+  - último golpe del combo / enemigo estrellado (`HEAVY`): **0,078 s** (~5 pasos);
+  - muerte de enemigo (`KILL`): **0,095 s** (~6 pasos).
+- **Destello y retroceso visual** (`HitReaction`, en `Entity`): al recibir un golpe, el sprite da un **destello blanco**
+  de **0,055 s** (con cola roja hasta 0,12 s en enemigos; Eclipse no desaparece al parpadear mientras dura el blanco) y
+  un **retroceso visual** de **6 px** (ligero) u **11 px** (fuerte/mortal) en la dirección 2D del golpe que decae
+  cuadráticamente en **0,12 s**, sin mover la hitbox.
+- **Chispas direccionales** (`Effects.hitSparks` / `deflect`): en cada impacto salen chispas y un destello en la
+  dirección 2D real del golpe (cálidas en golpes, cian al desviar balas), coordinadas desde `HitFeedback` con llamadas
+  de una línea en `World`.
+- **Ataque guardado** (`AttackBuffer`): pulsar atacar hasta **0,12 s** antes de poder atacar (final del golpe anterior,
+  deslizamiento, bloqueo de ataque, parada al impacto...) guarda la intención y dispara el ataque en el primer paso
+  disponible. Se limpia al ejecutar el ataque, iniciar otra acción o recibir un golpe.
 
 **Iluminación** (`Lighting`): capa **encima del mundo y debajo de lo emisivo y el HUD**. Es un lienzo a un
 **tercio de resolución** (3×3 px de pantalla) que se rellena con la oscuridad ambiente de la zona; cada luz es
@@ -1225,6 +1256,12 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
   su mando concreto (`GamepadInput`). `Gamepads` conserva el orden de
   conexión (el primero es el del jugador 1), da el mando de cada posición y
   avisa de las desconexiones.
+- **Vibración** (`input/Rumble`, `SDL_RumbleGamepad` vía FFM en `input/Sdl` y `Gamepads`): pulsos cortos distintos por
+  evento (*propuestas*, motor grave/agudo y ms): golpe normal (`HIT`, 0,25/0,45, 55 ms), golpe fuerte/onda
+  (`HEAVY_HIT`, 0,55/0,55, 95 ms), parry (`PARRY`, 0,20/0,85, 75 ms), muerte/explosión (`KILL`, 0,75/0,65, 120 ms),
+  golpe recibido (`PLAYER_HIT`, 0,90/0,50, 150 ms) y disparo a ≤ 420 px (`NEARBY_SHOT`, 0,15/0,25, 40 ms). Detrás de la
+  interfaz `Rumble` para probarlo sin mando en la Sim; desactivable en Opciones → «Vibración: sí/no»
+  (`GameOptions.vibration()`, clave `vibracion` en `OptionsStore`), se detiene al pausar o desactivar.
 
 ## Registro de cambios
 - 15/12/2026 — Repositorio creado con nombre provisional.
@@ -1295,3 +1332,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Revisión final de Atlas: en «HAS CAÍDO» la tilde es una tilde (dos bloques de la rejilla de la fuente; antes parecía la de una «ñ») y la sombra magenta vuelve a quedar detrás del cian, como en los demás títulos; la franja de abajo de la pausa crece a 120 px, como la del Entrenamiento, para tapar la ayuda del HUD, que ahora ocupa dos líneas.
 - 19/12/2026 — Teclado: un toque corto ya no se pierde en un PC lento (visto al probar el paquete en la máquina virtual de Windows, donde un Escape de 100 ms no abría la pausa). `Keyboard` guarda lo pulsado entre dos fotos. Los mandos no cambian: se leen una vez por paso.
 - 19/12/2026 — Conductos (rama dic19/conductos, pendiente de que Zia la pruebe): órdenes `conducto` y `rejilla`, regla general de «sin sitio no se levanta» (arregla el túnel de 60 px de la Pantalla 1), ocultación y espera en las salidas, remates «subirlo» y «caer encima» con rejillas que se quedan abiertas, y cuatro conductos en los niveles. El gancho a una boca acaba agachada dentro. En la primera sala de oficinas el cartel pasa de x 7500 a 7720 para no estorbar la rejilla. *Propuestas*: todos los números.
+- 22/12/2026 — Sensación táctil (rama `dic22/sensacion`): parada al impacto (`HitStop`: 30/48/62/78/95 ms, tope 115 ms), destello blanco y retroceso visual 2D (`HitReaction`), chispas direccionales y coordinación central (`HitFeedback`), ataque guardado (`AttackBuffer`, 0,12 s), vibración de mandos por SDL3 (`input/Rumble`, `SDL_RumbleGamepad`, 6 pulsos cortos y opción persistida «Vibración» en Opciones), balas con cabeza luminosa y fogonazos en abanico (ligero vs dron), marcas de bala en pared con brasa (tope 48, 10 s), polvo al dashar y al frenar corriendo (umbral 45 px/s, antes 90 inalcanzable) y casquillos de latón rebotantes del guardia ligero (tope 48, 4,5 s). Rendimiento medido en la sala final con pools al máximo: 4,44–5,21 ms/fotograma (sin subida apreciable). *Propuestas*: todas las duraciones de parada, intensidades/duraciones de vibración, topes de marcas y casquillos, ventana de 0,12 s y radio de disparo cercano (420 px).
