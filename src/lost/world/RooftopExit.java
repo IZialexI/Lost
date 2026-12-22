@@ -53,48 +53,46 @@ final class RooftopExit {
     }
 
     void render(Graphics2D g, double clock) {
-        int x = (int) area.x;
-        int floor = (int) area.getMaxY();
-        int w = (int) area.width;
-        // Marca de pista de helipuerto vista de canto: base oscura + franja pintada segmentada
+        int x = ((int) area.x) & ~1;
+        int floor = ((int) area.getMaxY()) & ~1;
+        int w = ((int) area.width) & ~1;
+        // Marca de pista de helipuerto en bloques de 2×2
         g.setColor(PAINT_DARK);
         g.fillRect(x - 4, floor, w + 8, 6);
         g.setColor(PAINT);
-        g.fillRect(x, floor + 1, w, 3);
-        g.setColor(new Color(44, 42, 56));
+        g.fillRect(x, floor + 2, w, 2);
+        g.setColor(new Color(44, 46, 62));
         for (int sx = x + 16; sx < x + w - 12; sx += 24) {
-            g.fillRect(sx, floor + 1, 6, 3);
+            g.fillRect(sx, floor + 2, 6, 2);
         }
-        // Balizas perimetrales enjauladas encendidas en cadena
+        // Balizas perimetrales enjauladas (múltiplos de 2 px)
         Color light = open ? OPEN : LOCKED;
         Color dimLight = light.darker().darker();
         for (int i = 0; i < BEACONS; i++) {
-            int bx = x + i * (w - 12) / (BEACONS - 1);
+            int bx = (x + i * (w - 12) / (BEACONS - 1)) & ~1;
             boolean lit = ((int) (clock * 6) + i) % BEACONS != 0;
             g.setColor(HOUSING);
             g.fillRect(bx, floor - 4, 12, 4);
             g.setColor(HOUSING_HI);
-            g.fillRect(bx + 1, floor - 4, 10, 1);
+            g.fillRect(bx + 2, floor - 4, 8, 2);
             g.setColor(lit ? light : dimLight);
-            g.fillRect(bx + 2, floor - 9, 8, 5);
+            g.fillRect(bx + 2, floor - 10, 8, 6);
             if (lit) {
-                g.setColor(new Color(255, 255, 255, 170));
+                g.setColor(new Color(255, 255, 255, 180));
                 g.fillRect(bx + 4, floor - 8, 4, 2);
                 g.setColor(new Color(light.getRed(), light.getGreen(), light.getBlue(), 44));
-                g.fillRect(bx - 3, floor - 12, 18, 12);
+                g.fillRect(bx - 2, floor - 12, 16, 12);
             }
-            // Barrotes de la jaula
             g.setColor(HOUSING_HI);
-            g.fillRect(bx + 1, floor - 10, 10, 1);
-            g.fillRect(bx + 1, floor - 9, 1, 5);
-            g.fillRect(bx + 10, floor - 9, 1, 5);
+            g.fillRect(bx, floor - 10, 12, 2);
+            g.fillRect(bx, floor - 10, 2, 6);
+            g.fillRect(bx + 10, floor - 10, 2, 6);
         }
         if (!open) {
             return;
         }
-        // Flecha hacia abajo: basta con ponerse ahí.
-        int ax = (int) area.getCenterX();
-        int ay = floor - 150 + (int) (Math.sin(clock * 5) * 6);
+        int ax = ((int) area.getCenterX()) & ~1;
+        int ay = (floor - 150 + (((int) (Math.sin(clock * 5) * 6)) & ~1)) & ~1;
         g.setColor(OPEN);
         g.fillRect(ax - 4, ay, 10, 14);
         for (int row = 0; row < 12; row += 2) {

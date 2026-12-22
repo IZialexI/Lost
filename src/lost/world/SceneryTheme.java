@@ -33,31 +33,31 @@ final class SceneryTheme {
     }
 
     private static final SceneryTheme CORP = new SceneryTheme("base",
-            new Color(44, 48, 76), new Color(110, 118, 162), new Color(18, 20, 36), FixtureStyle.CORPORATE);
+            new Color(40, 52, 74), new Color(102, 126, 158), new Color(16, 22, 34), FixtureStyle.CORPORATE);
     private static final SceneryTheme IND = new SceneryTheme("ind",
-            new Color(52, 50, 62), new Color(118, 108, 118), new Color(20, 19, 26), FixtureStyle.INDUSTRIAL);
+            new Color(44, 52, 62), new Color(108, 118, 128), new Color(18, 22, 28), FixtureStyle.INDUSTRIAL);
     private static final SceneryTheme OFI = new SceneryTheme("ofi",
-            new Color(42, 46, 68), new Color(104, 110, 146), new Color(16, 18, 30), FixtureStyle.CORPORATE);
+            new Color(38, 48, 68), new Color(96, 116, 146), new Color(15, 20, 30), FixtureStyle.CORPORATE);
     private static final SceneryTheme SRV = new SceneryTheme("srv",
-            new Color(34, 42, 62), new Color(88, 110, 144), new Color(14, 18, 30), FixtureStyle.LAB);
+            new Color(34, 46, 66), new Color(86, 114, 148), new Color(14, 20, 32), FixtureStyle.LAB);
     private static final SceneryTheme ALM = new SceneryTheme("alm",
-            new Color(54, 48, 56), new Color(120, 108, 112), new Color(22, 19, 24), FixtureStyle.INDUSTRIAL);
+            new Color(48, 50, 58), new Color(114, 112, 118), new Color(18, 20, 26), FixtureStyle.INDUSTRIAL);
     private static final SceneryTheme GAL = new SceneryTheme("ofi",
-            new Color(46, 38, 56), new Color(112, 96, 126), new Color(18, 14, 24), FixtureStyle.HAZARD);
+            new Color(44, 42, 60), new Color(106, 102, 132), new Color(18, 16, 26), FixtureStyle.HAZARD);
     private static final SceneryTheme FIN = new SceneryTheme("fin",
-            new Color(44, 42, 72), new Color(112, 108, 158), new Color(16, 15, 30), FixtureStyle.CORPORATE);
+            new Color(40, 48, 72), new Color(104, 118, 158), new Color(16, 19, 32), FixtureStyle.CORPORATE);
     private static final SceneryTheme LAB = new SceneryTheme("lab",
-            new Color(48, 58, 74), new Color(122, 140, 164), new Color(20, 26, 36), FixtureStyle.LAB);
+            new Color(36, 58, 58), new Color(94, 142, 134), new Color(14, 26, 28), FixtureStyle.LAB);
     private static final SceneryTheme PAT = new SceneryTheme("pat",
-            new Color(48, 52, 64), new Color(112, 118, 136), new Color(18, 20, 28), FixtureStyle.INDUSTRIAL);
+            new Color(40, 56, 56), new Color(98, 132, 124), new Color(16, 24, 26), FixtureStyle.INDUSTRIAL);
     private static final SceneryTheme EJE = new SceneryTheme("eje",
-            new Color(56, 44, 52), new Color(156, 128, 92), new Color(22, 16, 22), FixtureStyle.EXECUTIVE);
+            new Color(58, 44, 38), new Color(168, 134, 86), new Color(24, 17, 16), FixtureStyle.EXECUTIVE);
     private static final SceneryTheme EXT = new SceneryTheme("ext",
-            new Color(46, 48, 64), new Color(112, 116, 140), new Color(18, 20, 30), FixtureStyle.INDUSTRIAL);
+            new Color(42, 50, 66), new Color(104, 118, 142), new Color(16, 20, 30), FixtureStyle.INDUSTRIAL);
     private static final SceneryTheme ARN = new SceneryTheme("arn",
-            new Color(46, 48, 72), new Color(112, 116, 152), new Color(18, 19, 32), FixtureStyle.INDUSTRIAL);
+            new Color(44, 50, 70), new Color(106, 118, 150), new Color(16, 20, 32), FixtureStyle.INDUSTRIAL);
     private static final SceneryTheme ENT = new SceneryTheme("ent",
-            new Color(42, 54, 72), new Color(102, 134, 164), new Color(16, 22, 32), FixtureStyle.LAB);
+            new Color(38, 56, 70), new Color(96, 136, 160), new Color(15, 24, 32), FixtureStyle.LAB);
 
     /**
      * Tema efectivo de un tramo: Entrenamiento tiene su propio estilo aunque su

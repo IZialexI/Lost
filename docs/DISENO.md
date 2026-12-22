@@ -976,27 +976,30 @@ eclipse → fundido y «FIN DE LA DEMO». Sin diálogos.
 - Se probó fuera de la ventana: las capturas las hace `.sim/lost/world/CapturasP3.java` en `/tmp/pantalla3-*.png`.
 
 ### Escenarios (`world/Scenery`, `world/SceneryTheme`, `res/escenarios/`)
-Cuatro capas con parallax, pixel art a **resolución nativa 1×** (`Scenery.SCALE = 1`, 1 px de arte = 1 px de
-pantalla; antes ×2), generado por código modular en `.sim/escenarios/` (`make.py`, `art.py`, `tex.py`,
-`p1.py`, `p1_props.py`, `p23.py`, `p23_props.py`, `modos.py`, numpy + Pillow; los PNG se commitean).
+Cuatro capas con parallax en **pixel art estricto a escala 2** (`Scenery.SCALE = 2`: 1 px de arte = 2×2 px de
+pantalla, mismo grano único que los personajes y efectos), con alfa binario (0 o 255), paletas acotadas por
+zona (referencia `zonas_concepto.png`) y trama ordenada Bayer 4×4 en lugar de degradados borrosos. Generado
+por código modular en `.sim/escenarios/` (`make.py`, `art.py`, `tex.py`, `p1.py`, `p1_props.py`, `p23.py`,
+`p23_props.py`, `modos.py`, numpy + Pillow; los PNG se commitean).
 
 | Capa | Parallax | Qué es |
 |---|---|---|
-| Fondo lejano (`lejano_ciudad`, `lejano_cima`) | 0,15 horizontal, 0,10 vertical | `lejano_ciudad` (1920×800): ciudad nocturna en 4 planos con reflectores, pasarelas aéreas, neones discretos y el eclipse. `lejano_cima` (1920×840): cielo estrellado sobre nubes, gran eclipse en (500, 260) con corona tramada y agujas de torres. Dos carriles de tráfico aéreo |
-| Fondo profundo (`profundo_<tema>`) | 0,30 horizontal, 0,25 vertical | Arquitectura interior lejana propia de cada tramo (960×560; 960×800 en `atico`, 960×1520 en `fachada`/`azotea`): galerías altas, huecos de ascensor, pasillos traseros de racks, estanterías, torres vecinas o cuadrícula de entrenamiento. En salas cerradas (`mantenimiento`, `servidores`, `almacen`, `galeria`, `pasillo`, `hueco`) es **opaco**, evitando pintar la ciudad detrás |
-| Fondo medio (`medio_<tema>`) | 0,50 | Estructura arquitectónica de 3 vanos (960 px de ancho antes de repetir) con identidad por tramo: `vestibulo`, `atrio`, `mantenimiento`, `oficinas`, `servidores`, `almacen`, `galeria`, `pasillo`, `sala_final`, `laboratorio`, `hueco`, `patio`, `ejecutiva`, `atico`, `fachada`, `azotea`, `arena` (Supervivencia) y `entrenamiento` (resuelto por `SceneryTheme` sin tocar `entrenamiento.nivel`) |
-| Juego | 1,0 | Sólidos con **12 familias de texturas por zona** (`tex_<familia>_suelo/relleno/pared/plataforma/techo`, `SceneryTheme`), remates metálicos en plataformas (escuadras laterales y nervios inferiores), grapas en tiras de pared, sombra bajo la chapa del suelo y bordes legibles (**cian** arriba agarrable, **magenta** en paredes agarrables, **acero apagado** si no se agarra). Decorado, escondites, conductos y cinemática a 1× nativo con el mismo tamaño en pantalla |
+| Fondo lejano (`lejano_ciudad`, `lejano_cima`) | 0,15 horizontal, 0,10 vertical | `lejano_ciudad` (960×400 → 1920×800): ciudad nocturna en 3 planos con cielo tramado, neones discretos y el eclipse. `lejano_cima` (960×420 → 1920×840): cielo de tormenta sobre nubes, gran eclipse en (250, 130) de arte y agujas de torres. Dos carriles de tráfico aéreo en bloques 2×2 |
+| Fondo profundo (`profundo_<tema>`) | 0,30 horizontal, 0,25 vertical | Arquitectura interior lejana propia de cada tramo (480×280 → 960×560; 480×400 en `atico`, 480×760 en `fachada`/`azotea`): tornos del vestíbulo, huecos de ascensor, racks, brazos robóticos y vapor tramado en I+D, torres vecinas o cuadrícula de entrenamiento. En salas cerradas (`mantenimiento`, `servidores`, `almacen`, `galeria`, `pasillo`, `hueco`) es **opaco**, evitando pintar la ciudad detrás |
+| Fondo medio (`medio_<tema>`) | 0,50 | Estructura arquitectónica de 3 vanos (480 px de arte = 960 px en pantalla antes de repetir) con identidad por pantalla y zona: **Pantalla 1** azul acero frío (vestíbulo, atrio, oficinas con conductos de techo, servidores, mantenimiento, almacén, galería, pasillo, sala final), **Pantalla 2** verde-cian industrial (tríos de tanques bio, pasarelas con franjas de peligro amarillas, hueco y patio), **Pantalla 3** madera/ámbar cálida con ascensores cepillados (`ejecutiva`, `atico`) y exterior lluvioso (`fachada`, `azotea`), más `arena` (Supervivencia) y `entrenamiento` (resuelto por `SceneryTheme` sin tocar `entrenamiento.nivel`) |
+| Juego | 1,0 | Sólidos con **12 familias de texturas por zona** (`tex_<familia>_suelo/relleno/pared/plataforma/techo`, `SceneryTheme`), remates metálicos en plataformas y paredes alineados a la rejilla 2×2, sombra bajo la chapa del suelo y bordes legibles (**cian** arriba agarrable, **magenta** en paredes agarrables, **acero apagado** si no se agarra). Decorado, escondites, conductos y cinemática en grano 2×2 y alfa binario |
 
-- **Legibilidad**: brillo medio de `lejano_ciudad` ~14/255 (`lejano_cima` ~22), de todos los `profundo_*` y
-  `medio_*` ≤ 30/255 y de las superficies pisables de la capa de juego ~64–74/255 (sin grandes manchas
-  saturadas de los colores de personaje: violeta, naranja, rojo o ámbar).
-- **Rendimiento**: las imágenes opacas se cargan en `TYPE_INT_RGB` / `Transparency.OPAQUE` (copia directa
-  sin mezcla) y las translúcidas en `TYPE_INT_ARGB_PRE`; las salas cerradas saltan el fondo lejano. Medido
-  con `Capturas`: **~5,0 ms por fotograma** en la sala final (antes ~5,4 ms), sin tarjeta gráfica.
-- **Lluvia y remates**: `Rain` pinta tres capas de profundidad más salpicaduras deterministas sobre los
+- **Legibilidad**: brillo medio de `lejano_ciudad` ~18/255 (`lejano_cima` ~25), de todos los `profundo_*`
+  (≤ 27/255) y `medio_*` (≤ 30/255) y de las superficies pisables de la capa de juego ~60–67/255 (sin grandes
+  manchas saturadas de los colores de personaje: violeta, naranja, rojo o ámbar).
+- **Rendimiento**: las imágenes se amplían ×2 con vecino más cercano una sola vez al cargarlas (`TYPE_INT_RGB`
+  para las opacas y `TYPE_INT_ARGB_PRE` para las transparentes); las salas cerradas saltan el fondo lejano.
+  Medido con `Capturas`: **~4,2 ms por fotograma** en la sala final (antes ~5,4 ms; ~4,8 ms en azotea con
+  lluvia), sin tarjeta gráfica.
+- **Lluvia y remates (rejilla 2×2)**: `Rain` pinta tres capas en bloques de 2×6 más salpicaduras 2×2 sobre los
   bordes superiores expuestos en tramos con `lluvia`; `Lighting.renderFixtures` adapta la carcasa de las
   lámparas de techo al estilo de la zona y refleja su parpadeo; `Elevator` y `RooftopExit` añaden detalle
-  arquitectónico en marco, puertas, pistas y balizas enjauladas.
+  arquitectónico alineado a múltiplos de 2 px.
 - **Propuesta, no hecho**: capa de primer plano (> 1,0); se dejó fuera para no tapar la acción.
 
 ### Efectos y luz (`world/Effects`, `world/Lighting`, `world/GameOptions`)
@@ -1300,4 +1303,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Revisión final de Atlas: en «HAS CAÍDO» la tilde es una tilde (dos bloques de la rejilla de la fuente; antes parecía la de una «ñ») y la sombra magenta vuelve a quedar detrás del cian, como en los demás títulos; la franja de abajo de la pausa crece a 120 px, como la del Entrenamiento, para tapar la ayuda del HUD, que ahora ocupa dos líneas.
 - 19/12/2026 — Teclado: un toque corto ya no se pierde en un PC lento (visto al probar el paquete en la máquina virtual de Windows, donde un Escape de 100 ms no abría la pausa). `Keyboard` guarda lo pulsado entre dos fotos. Los mandos no cambian: se leen una vez por paso.
 - 19/12/2026 — Conductos (rama dic19/conductos, pendiente de que Zia la pruebe): órdenes `conducto` y `rejilla`, regla general de «sin sitio no se levanta» (arregla el túnel de 60 px de la Pantalla 1), ocultación y espera en las salidas, remates «subirlo» y «caer encima» con rejillas que se quedan abiertas, y cuatro conductos en los niveles. El gancho a una boca acaba agachada dentro. En la primera sala de oficinas el cartel pasa de x 7500 a 7720 para no estorbar la rejilla. *Propuestas*: todos los números.
-- 22/12/2026 — Escenarios y arte (rama `dic22/escenarios-arte`): todos los escenarios, decorados, escondites, conductos y cinemática pasan a **resolución nativa 1×** (`Scenery.SCALE = 1`, 4× más píxeles, mismo tamaño en pantalla); cuarta capa de parallax (`profundo_<tema>` a 0,30×/0,25×, opaca en salas cerradas para saltar el lejano); 12 familias de texturas por zona (`SceneryTheme`), remates metálicos en plataformas y paredes, luminarias de techo por zona reactivas al parpadeo (`Lighting.renderFixtures`), lluvia en 3 capas con salpicaduras sobre superficies expuestas (`Rain`), ascensor y salida del helipuerto detallados, y aspecto propio para Entrenamiento distinto de Supervivencia sin modificar `.nivel`. Rendimiento mejorado con imágenes opacas `RGB` y premultiplicadas `ARGB_PRE` (~5,0 ms en `Capturas`, antes ~5,4 ms). *Propuestas*: paletas por zona, 12 familias de texturas, capa profunda 0,30×/0,25× y diferenciación visual de Entrenamiento.
+- 22/12/2026 — Escenarios y arte (rama `dic22/escenarios-arte`): todos los escenarios, decorados, escondites, conductos y cinemática rehechos en **pixel art estricto a escala 2** (`Scenery.SCALE = 2`, grano único 2×2 con alfa binario 0/255, paletas acotadas según `zonas_concepto.png` —P1 azul acero con tornos y conductos, P2 verde-cian industrial con tríos de tanques bio, brazos robóticos y franjas de peligro, P3 ejecutiva cálida ámbar/madera y azotea lluviosa— y tramado Bayer 4×4); cuarta capa de parallax (`profundo_<tema>` a 0,30×/0,25×, opaca en salas cerradas); 12 familias de texturas por zona (`SceneryTheme`), remates metálicos, luminarias de techo por zona, lluvia en 3 capas con salpicaduras 2×2, ascensor y helipuerto alineados a la rejilla 2×2, y aspecto propio para Entrenamiento distinto de Supervivencia sin modificar `.nivel`. Rendimiento mejorado (~4,2 ms en `Capturas`, antes ~5,4 ms; ~4,8 ms en azotea con lluvia). *Propuestas*: paletas por zona, 12 familias de texturas, capa profunda 0,30×/0,25× y diferenciación visual de Entrenamiento.

@@ -33,15 +33,14 @@ import lost.level.Level;
  *   <li><b>Capa de juego</b> (1,0): sólidos con texturas propias de su zona, remates metálicos,
  *       tiras de neón segmentadas en bordes agarrables (acero si no), y decorado sin colisión.</li>
  * </ol>
- * Los dibujos son pixel art a resolución nativa ({@code SCALE = 1}: 1 px de arte = 1 px de pantalla)
- * de {@code res/escenarios/} (generados por {@code .sim/escenarios/make.py}). Al cargarlos se pasan
- * una sola vez a formato rápido (opaco si no tienen transparencia, premultiplicado si sí): dibujar
- * cada fotograma es solo copiar lo visible.
+ * Los dibujos son pixel art estricto a escala 2 ({@code SCALE = 2}: cada píxel de arte son
+ * 2×2 de pantalla, el mismo grano que los personajes y efectos) de {@code res/escenarios/},
+ * ampliados ×2 con vecino más cercano una sola vez al cargarlos en formato rápido.
  */
 final class Scenery {
 
-    /** Resolución nativa: 1 px de arte = 1 px de pantalla. */
-    static final int SCALE = 1;
+    /** Grano único del juego: 1 píxel de arte = 2×2 píxeles de pantalla. */
+    static final int SCALE = 2;
     private static final double FAR_PARALLAX_X = 0.15;
     private static final double FAR_PARALLAX_Y = 0.10;
     private static final double DEEP_PARALLAX_X = 0.30;
@@ -53,7 +52,7 @@ final class Scenery {
     private static final int SURFACE_HEIGHT = 32;
 
     /** Color del cielo de arriba: rellena lo que el fondo lejano no tapa. */
-    private static final Color SKY = new Color(7, 6, 18);
+    private static final Color SKY = new Color(8, 10, 22);
     private static final Color NEON = new Color(80, 240, 255);
     private static final Color NEON_WALL = new Color(255, 70, 200);
     private static final Color NEON_GLOW = new Color(80, 240, 255, 34);
@@ -61,13 +60,13 @@ final class Scenery {
     private static final Color NEON_DARK = new Color(36, 130, 152);
     private static final Color NEON_DIM = new Color(24, 82, 102);
     /** Borde que no se agarra: acero apagado, sin neón. */
-    private static final Color STEEL = new Color(118, 122, 150);
-    private static final Color STEEL_DARK = new Color(64, 66, 86);
-    private static final Color DECK_SHADOW = new Color(10, 10, 20, 110);
+    private static final Color STEEL = new Color(118, 124, 148);
+    private static final Color STEEL_DARK = new Color(64, 68, 86);
+    private static final Color DECK_SHADOW = new Color(10, 12, 22);
     private static final Color VEHICLE = new Color(255, 214, 156);
     private static final Color VEHICLE_TAIL = new Color(255, 74, 122);
-    private static final Color VEHICLE_FAR = new Color(180, 210, 255, 165);
-    private static final Color VEHICLE_FAR_TAIL = new Color(90, 215, 255, 110);
+    private static final Color VEHICLE_FAR = new Color(165, 204, 240);
+    private static final Color VEHICLE_FAR_TAIL = new Color(80, 185, 220);
 
     /** Vehículos aéreos del fondo: altura (fracción), velocidad (px/s), desfase y carril (0 lejano, 1 medio). */
     private static final double[][] VEHICLES = {
@@ -135,36 +134,34 @@ final class Scenery {
     }
 
     /**
-     * Las capas de fondo (lejano, profundo y medio), en coordenadas de pantalla.
-     *
-     * @param camX   esquina de la vista en el nivel.
-     * @param shakeX temblor: el fondo tiembla con el resto del mundo.
-     * @param clock  segundos de juego, para lo que se mueve solo (los vehículos).
+     * Las capas de fondo (lejano, profundo y medio), en coordenadas de pantalla,
+     * alineadas a la rejilla de 2×2 para que el grano sea uniforme.
      */
     void renderBackground(Graphics2D g, int camX, int camY, int shakeX, int shakeY, double clock) {
-        int margin = (int) Math.ceil(ScreenShake.MAX_OFFSET);
+        int margin = ((int) Math.ceil(ScreenShake.MAX_OFFSET) + 1) & ~1;
         int leftBound = -margin;
         int rightBound = viewWidth + margin;
+        int sx = shakeX & ~1;
+        int sy = shakeY & ~1;
 
-        // Si un único tramo con capa profunda opaca cubre toda la pantalla, no hace falta pintar la ciudad detrás.
-        if (!fullyCoveredByOpaqueDeep(camX, shakeX, leftBound, rightBound)) {
+        if (!fullyCoveredByOpaqueDeep(camX, sx, leftBound, rightBound)) {
             g.setColor(SKY);
             g.fillRect(leftBound, -margin, viewWidth + 2 * margin, viewHeight + 2 * margin);
 
             double maxCamY = Math.max(0, level.height() - viewHeight);
-            int farY = (int) (viewHeight - far.getHeight() + (maxCamY - camY) * FAR_PARALLAX_Y) + shakeY;
-            int farX = -Math.floorMod((int) (camX * FAR_PARALLAX_X), far.getWidth()) + shakeX;
+            int farY = (((int) (viewHeight - far.getHeight() + (maxCamY - camY) * FAR_PARALLAX_Y)) & ~1) + sy;
+            int farX = (-Math.floorMod(((int) (camX * FAR_PARALLAX_X)) & ~1, far.getWidth())) + sx;
             for (int x = farX - far.getWidth(); x < rightBound; x += far.getWidth()) {
                 g.drawImage(far, x, farY, null);
             }
-            renderVehicles(g, camX, farY, shakeX, clock);
+            renderVehicles(g, camX, farY, sx, clock);
         }
 
         // Profundo (0,30x) y medio (0,50x): un tema por tramo, recortados a lo que ocupa ese tramo en pantalla.
         for (int i = 0; i < mids.length; i++) {
             Level.Backdrop backdrop = level.backdrops().get(i);
-            int left = (int) Math.max(leftBound, backdrop.fromX() - camX + shakeX);
-            int right = (int) Math.min(rightBound, backdrop.toX() - camX + shakeX);
+            int left = (int) Math.max(leftBound, backdrop.fromX() - camX + sx);
+            int right = (int) Math.min(rightBound, backdrop.toX() - camX + sx);
             if (right <= left) {
                 continue;
             }
@@ -172,10 +169,10 @@ final class Scenery {
             clip.clipRect(left, -margin, right - left, viewHeight + 2 * margin);
             BufferedImage deep = deeps[i];
             if (deep != null) {
-                tileLayer(clip, deep, left, right, margin, camX, camY, shakeX, shakeY,
+                tileLayer(clip, deep, left, right, margin, camX, camY, sx, sy,
                         backdrop, DEEP_PARALLAX_X, DEEP_PARALLAX_Y);
             }
-            tileLayer(clip, mids[i], left, right, margin, camX, camY, shakeX, shakeY,
+            tileLayer(clip, mids[i], left, right, margin, camX, camY, sx, sy,
                     backdrop, MID_PARALLAX, MID_PARALLAX);
             clip.dispose();
         }
@@ -198,8 +195,8 @@ final class Scenery {
             int camX, int camY, int shakeX, int shakeY, Level.Backdrop backdrop, double px, double py) {
         int lw = layer.getWidth();
         int lh = layer.getHeight();
-        int ox = -Math.floorMod((int) (camX * px), lw) + shakeX;
-        int oy = layerTop(backdrop, lh, camY, py) + shakeY;
+        int ox = -Math.floorMod(((int) (camX * px)) & ~1, lw) + shakeX;
+        int oy = (layerTop(backdrop, lh, camY, py) & ~1) + shakeY;
         for (int y = oy - lh; y < viewHeight + margin; y += lh) {
             if (y + lh <= -margin) {
                 continue;
@@ -212,51 +209,43 @@ final class Scenery {
         }
     }
 
-    /**
-     * Dónde empieza (arriba) la primera repetición de una capa de fondo. Se
-     * alinea para que, con el suelo del tramo abajo de la pantalla, una planta
-     * del fondo apoye en él; con la cámara más arriba o más abajo, se desplaza
-     * con su parallax vertical.
-     */
+    /** Dónde empieza (arriba) la primera repetición de una capa de fondo, apoyada en el suelo del tramo. */
     private int layerTop(Level.Backdrop backdrop, int layerHeight, int camY, double parallaxY) {
         double restingCamY = backdrop.floorY() - (viewHeight - FLOOR_BAND);
         double top = viewHeight - FLOOR_BAND - layerHeight + (restingCamY - camY) * parallaxY;
         return -Math.floorMod((int) -top, layerHeight);
     }
 
-    /** Lucecitas que cruzan la ciudad en dos profundidades, con estela corta. */
+    /** Lucecitas que cruzan la ciudad en dos profundidades, en bloques de 2×2. */
     private void renderVehicles(Graphics2D g, int camX, int farY, int shakeX, double clock) {
         int span = viewWidth + 240;
         for (double[] vehicle : VEHICLES) {
             boolean nearLane = vehicle[3] > 0.5;
             double parallax = nearLane ? FAR_PARALLAX_X * 1.15 : FAR_PARALLAX_X * 0.9;
-            int x = Math.floorMod((int) (vehicle[2] + vehicle[1] * clock - camX * parallax), span) - 120 + shakeX;
-            int y = farY + (int) (far.getHeight() * vehicle[0]);
+            int x = (Math.floorMod((int) (vehicle[2] + vehicle[1] * clock - camX * parallax), span) - 120 + shakeX) & ~1;
+            int y = (farY + (int) (far.getHeight() * vehicle[0])) & ~1;
             int back = vehicle[1] > 0 ? -1 : 1;
             if (nearLane) {
                 g.setColor(VEHICLE_TAIL);
-                g.fillRect(x + back * 7, y, 4, 2);
-                g.fillRect(x + back * 3, y, 2, 2);
+                g.fillRect(x + back * 6, y, 4, 2);
                 g.setColor(VEHICLE);
-                g.fillRect(x, y, 3, 2);
+                g.fillRect(x, y, 4, 2);
             } else {
                 g.setColor(VEHICLE_FAR_TAIL);
-                g.fillRect(x + back * 4, y, 3, 1);
+                g.fillRect(x + back * 4, y, 2, 2);
                 g.setColor(VEHICLE_FAR);
-                g.fillRect(x, y, 2, 1);
+                g.fillRect(x, y, 2, 2);
             }
         }
     }
 
     /**
-     * Los sólidos con la textura de su zona y sus remates/bordes, en coordenadas del nivel
-     * (la cámara ya está aplicada). Solo los que se ven.
-     *
-     * @param materials material de cada sólido del nivel; los que no estén se deducen de su forma.
+     * Los sólidos con la textura de su zona y sus remates/bordes, en coordenadas del nivel.
+     * Solo los que se ven.
      */
     void renderSolids(Graphics2D g, List<Rectangle2D.Double> solids, Map<Rectangle2D.Double, Level.Material> materials,
             World world, Camera camera) {
-        int margin = (int) Math.ceil(ScreenShake.MAX_OFFSET);
+        int margin = ((int) Math.ceil(ScreenShake.MAX_OFFSET) + 1) & ~1;
         for (Rectangle2D.Double solid : solids) {
             Level.Material material = materials.getOrDefault(solid, guess(solid));
             if (material == Level.Material.INVISIBLE || !camera.sees(solid, margin)) {
@@ -264,7 +253,6 @@ final class Scenery {
             }
             SceneryTheme theme = solidThemes.computeIfAbsent(solid, s -> SceneryTheme.at(level, s.getCenterX()));
             TileSet tiles = solidTiles.computeIfAbsent(solid, s -> tilesFor(theme.textureFamily()));
-            // Lo que toca el borde del nivel se alarga por fuera: al temblar no se ve el hueco.
             Rectangle area = new Rectangle(
                     solid.x <= 0 ? -margin : (int) solid.x,
                     solid.y <= 0 ? -margin : (int) solid.y, 0, 0);
@@ -283,7 +271,6 @@ final class Scenery {
                 int surfaceH = Math.min(SURFACE_HEIGHT, area.height);
                 fillTexture(g, tiles.floor, new Rectangle(area.x, (int) solid.y, area.width, surfaceH), 0, (int) solid.y);
                 if (area.height > SURFACE_HEIGHT + 4) {
-                    // Sombra bajo la chapa caminable: separa el borde pisable del relleno estructural.
                     g.setColor(DECK_SHADOW);
                     g.fillRect(area.x, (int) solid.y + SURFACE_HEIGHT, area.width, 4);
                 }
@@ -291,7 +278,6 @@ final class Scenery {
             case WALL -> {
                 fillTexture(g, tiles.wall, area, (int) solid.x, 0);
                 if (solid.width > 2 * tiles.wall.getWidth()) {
-                    // Una pared ancha también se pisa: arriba lleva la chapa del suelo.
                     fillTexture(g, tiles.floor, new Rectangle(area.x, (int) solid.y, area.width, Math.min(SURFACE_HEIGHT, area.height)),
                             0, (int) solid.y);
                     if (area.height > SURFACE_HEIGHT + 4) {
@@ -312,14 +298,7 @@ final class Scenery {
         g.fill(area);
     }
 
-    /**
-     * Bordes al aire y remates arquitectónicos:
-     * <ul>
-     *   <li>Arriba (se pisa) en cian si se agarra, acero si no.</li>
-     *   <li>Caras de pared en magenta (barra luminosa con grapas metálicas), acero si no.</li>
-     *   <li>Plataformas con escuadras en los extremos y nervios inferiores para que se lean como estructura real.</li>
-     * </ul>
-     */
+    /** Bordes al aire y remates arquitectónicos en múltiplos de 2 px (grano 2×2). */
     private void paintEdges(Graphics2D g, Rectangle2D.Double solid, Level.Material material, boolean grabbable,
             List<Rectangle2D.Double> solids, SceneryTheme theme) {
         boolean[] open = exposed.computeIfAbsent(solid, s -> exposure(s, solids));
@@ -334,9 +313,8 @@ final class Scenery {
 
         if (open[0] && material != Level.Material.CEILING) {
             edge(g, x, y, w, 2, grabbable ? NEON : STEEL, grabbable ? NEON_GLOW : null, x, y - 4, w, 4);
-            // Brillo fino de arista justo debajo de la tira para volumen 1px.
             g.setColor(theme.bracketHighlight());
-            g.fillRect(x, y + 2, w, 1);
+            g.fillRect(x, y + 2, w, 2);
         }
         if (open[1]) {
             Color color = material == Level.Material.CEILING ? NEON_DARK : NEON_DIM;
@@ -354,43 +332,41 @@ final class Scenery {
         }
     }
 
-    /** Escuadras en los extremos y costillas en el canto inferior de las plataformas. */
+    /** Escuadras en los extremos y costillas en el canto inferior de las plataformas (rejilla 2×2). */
     private static void paintPlatformTrim(Graphics2D g, int x, int y, int w, int h, boolean[] open, SceneryTheme theme) {
         if (w < 24 || h < 12) {
             return;
         }
-        // Remates de extremo izquierdo y derecho cuando quedan al aire
         if (open[2]) {
             g.setColor(theme.bracketColor());
             g.fillRect(x, y + 2, 6, h - 2);
             g.setColor(theme.bracketHighlight());
-            g.fillRect(x, y + 2, 1, h - 2);
-            g.fillRect(x + 2, y + 5, 2, 2);
+            g.fillRect(x, y + 2, 2, h - 2);
+            g.fillRect(x + 2, y + 6, 2, 2);
             g.fillRect(x + 2, y + h - 6, 2, 2);
         }
         if (open[3]) {
             g.setColor(theme.bracketColor());
             g.fillRect(x + w - 6, y + 2, 6, h - 2);
             g.setColor(theme.bracketHighlight());
-            g.fillRect(x + w - 1, y + 2, 1, h - 2);
-            g.fillRect(x + w - 4, y + 5, 2, 2);
+            g.fillRect(x + w - 2, y + 2, 2, h - 2);
+            g.fillRect(x + w - 4, y + 6, 2, 2);
             g.fillRect(x + w - 4, y + h - 6, 2, 2);
         }
-        // Nervios estructurales debajo de la plataforma (solo si el borde inferior está al aire)
         if (open[1]) {
             g.setColor(theme.undersideColor());
-            g.fillRect(x + 4, y + h, Math.max(0, w - 8), 3);
+            g.fillRect(x + 4, y + h, Math.max(0, w - 8), 2);
             g.setColor(theme.bracketColor());
             for (int rx = x + 28; rx < x + w - 24; rx += 64) {
-                g.fillRect(rx, y + h, 8, 5);
+                g.fillRect(rx, y + h, 8, 4);
                 g.setColor(theme.bracketHighlight());
-                g.fillRect(rx + 1, y + h + 1, 6, 1);
+                g.fillRect(rx + 2, y + h, 4, 2);
                 g.setColor(theme.bracketColor());
             }
         }
     }
 
-    /** Grapas metálicas sobre las tiras de pared: se leen como barras montadas, no líneas sueltas. */
+    /** Grapas metálicas sobre las tiras de pared (bloques 2×6). */
     private static void paintWallBrackets(Graphics2D g, int x, int y, int h, SceneryTheme theme) {
         g.setColor(theme.bracketColor());
         for (int by = y + 28; by < y + h - 20; by += 64) {
@@ -429,7 +405,7 @@ final class Scenery {
         return true;
     }
 
-    /** El decorado de la capa de juego, con los pies donde dice el nivel. */
+    /** El decorado de la capa de juego, alineado a la rejilla de 2×2. */
     void renderDecor(Graphics2D g, Camera camera) {
         for (int i = 0; i < decor.length; i++) {
             Level.Decor item = level.decor().get(i);
@@ -437,7 +413,7 @@ final class Scenery {
             Rectangle2D.Double box = new Rectangle2D.Double(item.x() - image.getWidth() / 2.0, item.feetY() - image.getHeight(),
                     image.getWidth(), image.getHeight());
             if (camera.sees(box, 0)) {
-                g.drawImage(image, (int) box.x, (int) box.y, null);
+                g.drawImage(image, ((int) box.x) & ~1, ((int) box.y) & ~1, null);
             }
         }
     }
@@ -468,7 +444,7 @@ final class Scenery {
         return load("tex_" + material);
     }
 
-    /** Un dibujo suelto de {@code res/escenarios/}: las cinemáticas, escondites y conductos usan los suyos. */
+    /** Un dibujo suelto de {@code res/escenarios/}, ya ampliado ×2: cinemáticas, escondites y conductos. */
     static BufferedImage image(String name) {
         return load(name);
     }
@@ -478,7 +454,7 @@ final class Scenery {
         return Scenery.class.getResource("/escenarios/" + name + ".png") != null;
     }
 
-    /** Carga {@code res/escenarios/<name>.png} en una imagen compatible rápida. Se lee una vez. */
+    /** Carga {@code res/escenarios/<name>.png} ampliado ×2 con vecino más cercano en formato rápido. */
     private static BufferedImage load(String name) {
         return CACHE.computeIfAbsent(name, Scenery::read);
     }

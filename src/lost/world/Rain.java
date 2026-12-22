@@ -10,32 +10,29 @@ import lost.level.Level;
 
 /**
  * La lluvia de los tramos a la intemperie ({@code lluvia} en el nivel),
- * inclinada por el viento. Es solo dibujo: cada gota y cada salpicadura salen
- * de una cuenta a partir del reloj y de su índice, sin guardar estado.
+ * inclinada por el viento y alineada a la rejilla de pixel art de 2×2.
  * <p>
- * Tres capas de profundidad (neblina lejana fina, lluvia media y gotas cercanas)
- * más pequeñas salpicaduras sobre los bordes superiores expuestos de los sólidos
- * bajo la lluvia.
+ * Tres capas de profundidad (lejana, media y cercana) más pequeñas salpicaduras
+ * en bloques de 2×2 sobre los bordes superiores expuestos bajo la lluvia.
  */
 final class Rain {
 
     /** Gotas por capa en toda la pantalla. */
-    private static final int[] DROPS = { 80, 90, 70 };
-    /** Por capa: velocidad de caída (px/s), largo del trazo, ancho, parallax y color. */
+    private static final int[] DROPS = { 75, 85, 65 };
+    /** Por capa: velocidad de caída (px/s), largo del trazo (múltiplo de 6), parallax y color. */
     private static final double[] FALL = { 680, 960, 1420 };
-    private static final int[] LENGTH = { 10, 16, 26 };
-    private static final int[] WIDTH = { 1, 1, 2 };
+    private static final int[] LENGTH = { 12, 18, 24 };
     private static final double[] PARALLAX = { 0.42, 0.72, 1.0 };
     private static final Color[] COLORS = {
-        new Color(145, 165, 215, 42),
-        new Color(170, 190, 232, 68),
-        new Color(200, 216, 248, 96),
+        new Color(140, 166, 212, 46),
+        new Color(168, 194, 234, 72),
+        new Color(198, 220, 250, 98),
     };
-    private static final Color SPLASH_BRIGHT = new Color(210, 226, 255, 130);
-    private static final Color SPLASH_FADE = new Color(170, 195, 238, 70);
+    private static final Color SPLASH_BRIGHT = new Color(210, 230, 255, 135);
+    private static final Color SPLASH_FADE = new Color(168, 198, 238, 76);
     /** Lo que el viento la echa a un lado por cada píxel que cae. */
     private static final double WIND = -0.28;
-    /** Alto de cada escalón del trazo. */
+    /** Alto de cada escalón del trazo (múltiplo de 2). */
     private static final int SEGMENT = 6;
 
     /** Franja horizontal bajo la lluvia donde rebotan salpicaduras (coordenadas de mundo). */
@@ -98,31 +95,28 @@ final class Rain {
         }
     }
 
-    /** Las gotas de toda la pantalla, sin mirar tramos (para un plano de cinemática). */
+    /** Las gotas de toda la pantalla en escalones de 2×6 px (grano 2×2). */
     void renderDrops(Graphics2D g, int camX, int camY, double clock) {
         for (int layer = 0; layer < FALL.length; layer++) {
             g.setColor(COLORS[layer]);
             int length = LENGTH[layer];
-            int w = WIDTH[layer];
             int drops = DROPS[layer];
             int spanX = viewWidth + 2 * length;
             int spanY = viewHeight + 2 * length;
             for (int i = 0; i < drops; i++) {
-                // Números primos: repartidas sin que se note el patrón.
                 double fallen = (i * 7919 + layer * 313) % spanY + FALL[layer] * (1 + i % 5 * 0.05) * clock;
                 double x = (i * 5171 + layer * 977) % spanX + fallen * WIND - camX * PARALLAX[layer];
                 double y = fallen - camY * PARALLAX[layer];
                 int sx = (int) (x - Math.floor(x / spanX) * spanX) - length;
-                int sy = (int) (y - Math.floor(y / spanY) * spanY) - length;
-                // Escalones nítidos de pixel art; fillRect cuesta mucho menos que drawLine.
+                int sy = ((int) (y - Math.floor(y / spanY) * spanY) - length) & ~1;
                 for (int k = 0; k < length; k += SEGMENT) {
-                    g.fillRect((int) (sx + k * WIND), sy + k, w, SEGMENT);
+                    g.fillRect(((int) (sx + k * WIND)) & ~1, sy + k, 2, SEGMENT);
                 }
             }
         }
     }
 
-    /** Pequeñas salpicaduras sobre plataformas y suelos expuestos a la lluvia. */
+    /** Pequeñas salpicaduras en bloques 2×2 sobre superficies expuestas a la lluvia. */
     private void renderSplashes(Graphics2D g, int camX, int camY, double clock) {
         if (splashEdges.isEmpty()) {
             return;
@@ -130,7 +124,7 @@ final class Rain {
         int tick = (int) (clock * 14);
         for (int e = 0; e < splashEdges.size(); e++) {
             SplashEdge edge = splashEdges.get(e);
-            int sy = edge.y - camY;
+            int sy = (edge.y - camY) & ~1;
             if (sy < 0 || sy > viewHeight + 6) {
                 continue;
             }
@@ -139,7 +133,6 @@ final class Rain {
             if (vx1 - vx0 < 20) {
                 continue;
             }
-            // Una salpicadura determinista cada ~96 px de superficie visible.
             int slots = Math.max(1, (edge.x1 - edge.x0) / 96);
             for (int s = 0; s < slots; s++) {
                 int phase = (tick + e * 7 + s * 13) % 9;
@@ -147,7 +140,7 @@ final class Rain {
                     continue;
                 }
                 int hash = Math.abs((e * 3571 + s * 1997 + (tick / 9) * 811) % Math.max(1, edge.x1 - edge.x0 - 8));
-                int sx = edge.x0 + 4 + hash - camX;
+                int sx = (edge.x0 + 4 + hash - camX) & ~1;
                 if (sx < vx0 || sx > vx1) {
                     continue;
                 }
@@ -156,12 +149,12 @@ final class Rain {
                     g.fillRect(sx, sy - 2, 2, 2);
                 } else if (phase == 1) {
                     g.setColor(SPLASH_BRIGHT);
-                    g.fillRect(sx - 2, sy - 3, 2, 2);
-                    g.fillRect(sx + 2, sy - 3, 2, 2);
+                    g.fillRect(sx - 2, sy - 4, 2, 2);
+                    g.fillRect(sx + 2, sy - 4, 2, 2);
                 } else {
                     g.setColor(SPLASH_FADE);
-                    g.fillRect(sx - 4, sy - 2, 2, 1);
-                    g.fillRect(sx + 4, sy - 2, 2, 1);
+                    g.fillRect(sx - 4, sy - 2, 2, 2);
+                    g.fillRect(sx + 4, sy - 2, 2, 2);
                 }
             }
         }
