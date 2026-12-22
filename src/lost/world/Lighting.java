@@ -69,6 +69,7 @@ final class Lighting {
         }
     }
 
+    private final Level level;
     private final int viewWidth;
     private final int viewHeight;
     private final BufferedImage map;
@@ -93,6 +94,7 @@ final class Lighting {
     private final AffineTransform transform = new AffineTransform();
 
     Lighting(Level level, int viewWidth, int viewHeight) {
+        this.level = level;
         this.viewWidth = viewWidth;
         this.viewHeight = viewHeight;
         this.map = new BufferedImage((viewWidth + SCALE - 1) / SCALE, (viewHeight + SCALE - 1) / SCALE, BufferedImage.TYPE_INT_ARGB_PRE);
@@ -376,20 +378,78 @@ final class Lighting {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    /** Las lámparas de techo se ven: una barra con la luz brillando, para que el cono tenga de dónde salir. */
-    void renderFixtures(Graphics2D g, Rectangle2D.Double view) {
+    /** Las lámparas de techo se ven con carcasa acorde a la zona y su tubo reacciona al parpadeo. */
+    void renderFixtures(Graphics2D g, Rectangle2D.Double view, double clock) {
         for (int i = 0; i < fixed.size(); i++) {
             Level.Light light = fixed.get(i);
-            if (light.type() != Level.LightType.CEILING || light.x() < view.x - 40 || light.x() > view.getMaxX() + 40
-                    || light.y() < view.y - 20 || light.y() > view.getMaxY() + 20) {
+            if (light.type() != Level.LightType.CEILING || light.x() < view.x - 50 || light.x() > view.getMaxX() + 50
+                    || light.y() < view.y - 24 || light.y() > view.getMaxY() + 24) {
                 continue;
             }
-            int x = (int) light.x() - 20;
+            SceneryTheme.FixtureStyle style = SceneryTheme.at(level, light.x()).fixtureStyle();
+            double power = flicker(light.flicker(), clock, i);
+            Color baseCol = new Color(light.rgb());
+            int r = (int) Math.min(255, baseCol.getRed() * (0.25 + 0.9 * power));
+            int gr = (int) Math.min(255, baseCol.getGreen() * (0.25 + 0.9 * power));
+            int b = (int) Math.min(255, baseCol.getBlue() * (0.25 + 0.9 * power));
+            Color tube = new Color(r, gr, b);
+            int cx = (int) light.x();
             int y = (int) light.y() - 6;
-            g.setColor(new Color(40, 40, 62));
-            g.fillRect(x, y - 2, 40, 8);
-            g.setColor(new Color(light.rgb()).brighter());
-            g.fillRect(x + 4, y + 4, 32, 2);
+
+            switch (style) {
+                case INDUSTRIAL -> {
+                    // Pantalla industrial con soporte, capota y rejilla protectora
+                    g.setColor(new Color(34, 34, 44));
+                    g.fillRect(cx - 22, y - 3, 44, 6);
+                    g.setColor(new Color(62, 60, 74));
+                    g.fillRect(cx - 20, y - 3, 40, 2);
+                    g.fillRect(cx - 24, y + 1, 48, 3);
+                    g.setColor(tube);
+                    g.fillRect(cx - 18, y + 4, 36, 3);
+                    g.setColor(new Color(28, 28, 36));
+                    for (int bx = cx - 14; bx <= cx + 14; bx += 7) {
+                        g.fillRect(bx, y + 4, 1, 3);
+                    }
+                }
+                case EXECUTIVE -> {
+                    // Foco empotrado con marco de latón y difusor cálido
+                    g.setColor(new Color(44, 32, 36));
+                    g.fillRect(cx - 22, y - 2, 44, 7);
+                    g.setColor(new Color(148, 118, 76));
+                    g.fillRect(cx - 22, y + 3, 44, 2);
+                    g.setColor(tube);
+                    g.fillRect(cx - 16, y + 4, 32, 3);
+                }
+                case HAZARD -> {
+                    // Baliza blindada con aletas laterales y carcasa oscura
+                    g.setColor(new Color(30, 24, 38));
+                    g.fillRect(cx - 20, y - 3, 40, 8);
+                    g.setColor(new Color(68, 56, 82));
+                    g.fillRect(cx - 20, y - 3, 4, 8);
+                    g.fillRect(cx + 16, y - 3, 4, 8);
+                    g.setColor(tube);
+                    g.fillRect(cx - 14, y + 4, 28, 3);
+                }
+                case LAB -> {
+                    // Luminaria limpia de acero frío con doble difusor
+                    g.setColor(new Color(44, 52, 68));
+                    g.fillRect(cx - 24, y - 2, 48, 7);
+                    g.setColor(new Color(88, 102, 126));
+                    g.fillRect(cx - 24, y - 2, 48, 1);
+                    g.setColor(tube);
+                    g.fillRect(cx - 20, y + 4, 18, 3);
+                    g.fillRect(cx + 2, y + 4, 18, 3);
+                }
+                default -> {
+                    // Corporativa: barra fina biselada con difusor continuo
+                    g.setColor(new Color(38, 40, 62));
+                    g.fillRect(cx - 22, y - 2, 44, 7);
+                    g.setColor(new Color(74, 78, 112));
+                    g.fillRect(cx - 22, y - 2, 44, 1);
+                    g.setColor(tube);
+                    g.fillRect(cx - 18, y + 4, 36, 3);
+                }
+            }
         }
     }
 }

@@ -533,7 +533,7 @@ public final class World {
             duct.renderBack(scene);
             duct.renderFront(scene);
         }
-        lighting.renderFixtures(scene, camera.view());
+        lighting.renderFixtures(scene, camera.view(), time);
         scene.dispose();
 
         rain.render(g, viewX, viewY, time);
@@ -551,7 +551,7 @@ public final class World {
         for (Hideout hideout : hideouts) {
             hideout.render(g);
         }
-        lighting.renderFixtures(g, camera.view());
+        lighting.renderFixtures(g, camera.view(), clock);
         effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
         for (Duct duct : ducts) {
