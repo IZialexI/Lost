@@ -1293,6 +1293,33 @@ abstract class Enemy extends Entity {
     }
 
     /**
+     * Golpe ambiental o de objeto de combate (nodo, láser, suelo electrificado):
+     * daña, reduce estamina, corta el ataque en curso, aturde y empuja. En los que
+     * caen de un golpe (dron), los lanza hacia fuera.
+     */
+    void takeHazardHit(double damage, double staminaLoss, double stunTime, int dir, double push) {
+        if (!isAlive()) {
+            return;
+        }
+        int side = dir == 0 ? 1 : dir;
+        if (strikeAway(side, -0.35)) {
+            setHitDirection(side, -0.35);
+            return;
+        }
+        hitDirection = side;
+        setHitDirection(side, -0.2);
+        absorb(damage, staminaLoss, damage >= 2.0 || staminaLoss >= 50);
+        if (isAlive()) {
+            dropTraversal();
+            cancelAttack();
+            stun = Math.max(stun, stunTime);
+            if (push > 0) {
+                knockBack(side, push);
+            }
+        }
+    }
+
+    /**
      * Recibe un golpe. Si le queda estamina, el golpe se la quita y a la vida
      * solo le llega una parte; si está roto, recibe el doble.
      *

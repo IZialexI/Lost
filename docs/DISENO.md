@@ -702,6 +702,12 @@ pies**.
 | `escondite contenedor\|armario\|taquilla <x> <pies>` | Escondite sin colisión donde Eclipse puede meterse (`res/escenarios/escondite_<tipo>.png` y `escondite_<tipo>_dentro.png`); `x` = centro, `pies` = suelo. Ver «Sigilo → Escondites» |
 | `conducto <x> <y> <ancho> <alto> [cerrado_izq] [cerrado_der]` | Conducto de ventilación (caja exterior; alto 70-74, chapa de 12 px arriba y abajo, que crea la propia orden). Bocas abiertas en los extremos salvo que se cierren. Ver «Conductos» |
 | `rejilla <x> <y>` | Rejilla de 64 px en el suelo de un conducto ya escrito: `x` = centro, `y` = suelo del tubo (`y + alto - 12` del conducto), a 40 px o más de sus extremos |
+| `cobertura <x> <y> <ancho> <alto>` | Cobertura baja táctica (`ancho ≥ 16`, `alto` 20–56, recomendado 38–40): bloquea balas y vista al agacharse detrás; se puede saltar encima; no agarrable con gancho |
+| `cristal <x> <y> <ancho> <alto>` | Panel de cristal rompible (`ancho ≥ 8`, `alto ≥ 16`): bloquea paso y balas entero pero deja ver a través; se rompe de un tajo, dash, onda, golpe o bala, emite ruido y abre el hueco |
+| `nodo <x> <pies> [energia\|pulso]` | Objeto de combate apoyado en el suelo (`x` = centro, `pies` = suelo; `32×44` px; por defecto `energia`): cubre balas entero y detona una sola vez al golpearlo o dispararle |
+| `laser <x1> <y1> <x2> <y2> <encendido> <apagado> [fase]` | Haz láser entre emisores (`largo ≥ 16`, `encendido > 0`, `apagado` 0 fijo o ≥ 0,50 s; últimos 0,50 s = aviso visible). `fase` opcional en s (por defecto 0) |
+| `suelo_elec <x> <y> <ancho> <encendido> <apagado> [fase]` | Tramo de suelo electrificado en `(x, y)` (`ancho ≥ 24`, `encendido > 0`, `apagado` 0 fijo o ≥ 0,55 s; últimos 0,55 s = aviso visible). `fase` opcional en s |
+| `vapor <x> <y> <arriba\|abajo\|izq\|der> <largo> <encendido> <apagado> [fase]` | Chorro de vapor desde `(x, y)` (`largo ≥ 40`, ancho 40, `encendido > 0`, `apagado` 0 fijo o ≥ 0,50 s; últimos 0,50 s = aviso visible). Empuja y bloquea la vista activo |
 | `oleada <n>` | Los enemigos que siguen son de la oleada n de su tramo (por defecto, la 1). De la 2 en adelante no están al empezar: llegan, ya en combate y con el aviso «REFUERZOS», al caer la anterior |
 | `salida <x> <y> <ancho> <alto>` | Salida al aire libre: se abre al limpiar su tramo (todas sus oleadas) y, al entrar, lanza la cinemática final |
 | `lluvia <desde x> <hasta x>` | Tramo a la intemperie: llueve |
@@ -908,6 +914,53 @@ centro de la rejilla, hasta 220 px por debajo y visible a través de ella) sale 
 | 1 | Almacén, colgado bajo la pasarela (x 11060-11560) | dos (ligero y pesado) | saltando desde el suelo |
 | 2 | Segundo laboratorio, planta baja (x 1820-2380) | dos (ligero y pesado) | saltando desde el suelo |
 | 3 | Segunda sala ejecutiva, planta baja (x 1800-2240) | una (ninja) | saltando desde el suelo |
+
+### Coberturas, peligros y objetos de combate (`world/LevelInteractive`, 22/12/2026)
+Repertorio de piezas interactivas opcionales para que los niveles combinen recorrido, sigilo y combate sin tocar el motor.
+Todas son **100 % opcionales** (un nivel sin ellas activa el atajo `empty` de `LevelInteractive` con coste nulo) y se
+dibujan en **pixel art estricto a grano `2×2`** (`PixelDraw`, alineado a `Sprite.SCALE = 2`, sin `BasicStroke`, `drawLine`
+ni `fillOval`, con pools fijos de esquirlas y aros sin reservas por fotograma). Al reiniciar nivel o punto de control,
+todas las piezas vuelven a su estado inicial (cristales enteros, nodos intactos, ciclos en su `fase`). Todas las cifras
+son *propuestas*.
+
+- **Coberturas bajas (`world/Cover`, orden `cobertura <x> <y> <ancho> <alto>`)**:
+  - Sólido táctico bajo (`ancho ≥ 16`, `alto` de 20 a 56 px; recomendado `38–40` px), no agarrable con el gancho.
+  - Detrás y agachada (34 px), Eclipse queda protegida de las balas (el barrido de bala en `Bullet.update` impide atravesar
+    coberturas delgadas y enciende un destello en el borde balístico) y fuera de la línea de visión de los enemigos. De pie
+    o al saltar por encima no la cubre; además se puede saltar y apoyarse encima (y los enemigos navegan sobre ella en el
+    `NavGraph`).
+  - Aspecto: parapeto blindado azul acero con remaches, franja de peligro ámbar/oscuro y borde superior balístico cian.
+- **Cristales rompibles (`world/BreakableGlass`, orden `cristal <x> <y> <ancho> <alto>`)**:
+  - Sólido mientras está entero (`ancho ≥ 8`, `alto ≥ 16`; p. ej. `16×140` vertical o `120×16` horizontal), pero marcado en
+    `World.transparentSolids`: **bloquea paso y balas, no la vista** (los conos de visión atraviesan el cristal).
+  - Se rompe de un solo impacto por tajo de Eclipse, **dash o dash especial** (rotura previa al movimiento para atravesarlo
+    sin frenar), onda expansiva, golpe enemigo, enemigo lanzado o bala (la bala que lo rompe se detiene al estallarlo).
+  - Al romperse quita su sólido (`World.removeSolid`, el `NavGraph` se actualiza solo), lanza esquirlas pixel art `2×2`,
+    sonido, sacudida ligera (`2,5 px`), pulso en el mando (`HitFeedback.onGlassBreak`) y ruido de distracción
+    (`SHATTER_NOISE = 380` px) que atrae a los guardias dormidos cercanos. Deja los anclajes metálicos con restos dentados.
+- **Objetos de combate (`world/CombatProp`, orden `nodo <x> <pies> [energia|pulso]`)**:
+  - Caja táctica de `32×44` px apoyada en el suelo (por defecto `energia`); mientras está entera actúa como cobertura compacta
+    y detiene balas.
+  - Reacciona una sola vez (`spent`, imposible disparar dos veces) a tajo, dash especial, onda expansiva, golpe enemigo,
+    enemigo lanzado o bala: quita su sólido, dispara anillo pixel art `2×2`, chispas, luz, `Sound.EXPLOSION`, parada breve
+    (`HitStop.Kind.LIGHT`), vibración (`HEAVY_HIT`), ruido de distracción (`520` px) y cadena (`0,10 s`) con otros nodos en su radio.
+  - **`energia`** (núcleo ámbar, radio `170` px): `2,5` de daño, `55` de estamina, `1,1 s` de aturdimiento y empuje `420` px/s a enemigos con línea de visión (derriba drones).
+  - **`pulso`** (núcleo cian PEM, radio `200` px): `0,5` de daño, `100` de estamina (rompe guardia al instante), `1,8 s` de aturdimiento y empuje `280` px/s.
+  - **Regla de seguridad del jugador**: si lo detona Eclipse (tajo, especial, onda o bala devuelta), no daña a los jugadores; si lo dispara o golpea un enemigo a ≤ `100` px de Eclipse, hace `1,0` de daño (nunca mata de golpe desde vida sana).
+- **Ciclo común de peligros periódicos (`world/HazardCycle`)**:
+  - Con `apagado > 0`, el periodo es `encendido + apagado` dividido en: `apagado - aviso` seguro (`OFF`) → **`aviso` visible y seguro (`WARNING`, ≥ 0,45 s)** → `encendido` (`ACTIVE`). Con `apagado == 0` es fijo (`ACTIVE`). `fase` (opcional, en s) desfasa baterías de peligros.
+  - El reloj avanza con `dt` del mundo (se congela durante `HitStop`).
+- **Láseres (`world/LaserHazard`, orden `laser <x1> <y1> <x2> <y2> <encendido> <apagado> [fase]`)**:
+  - Aviso visible de **`0,50 s`** (emisores parpadeantes + línea discontinua ámbar `2×2`, sin daño).
+  - En `ACTIVE`: haz rojo-carmín con núcleo blanco `2×2` (radio `4` px, comprobado contra `.cuerpo`) y luz roja. Hace **`1,5`** de daño al jugador (con invulnerabilidad, retroceso y `HitFeedback`) y **`2,0`** + `0,5 s` de aturdimiento a enemigos (con enfriamiento de `0,6 s`, útil para empujar enemigos al haz).
+  - **Regla de dash**: el dash normal y el dash especial atraviesan un láser activo sin daño (sin activar esquiva perfecta ni cámara lenta).
+- **Suelos electrificados (`world/ElectricFloor`, orden `suelo_elec <x> <y> <ancho> <encendido> <apagado> [fase]`)**:
+  - Aviso visible de **`0,55 s`** (bornes iluminados y miniarcos ámbar a ras de la placa, sin daño).
+  - En `ACTIVE`: arcos eléctricos quebrados `2×2` en una franja de `14` px sobre `(x, y)` con luz ámbar. Al pisarlo hace **`1,5`** de daño y repele a Eclipse hacia arriba (`vy = -420`) para no quedar atrapada (el dash o el salto lo evitan); a enemigos terrestres les hace `1,5` de daño y `0,45 s` de aturdimiento (enfriamiento `0,7 s`).
+- **Chorros de vapor (`world/SteamJet`, orden `vapor <x> <y> <arriba|abajo|izq|der> <largo> <encendido> <apagado> [fase]`)**:
+  - Aviso visible de **`0,50 s`** (boquilla temblando con destello ámbar y bocanadas cortas, sin empuje ni ocultación).
+  - En `ACTIVE`: columna densa gris-cian `2×2` de `40` px de ancho pintada detrás de los personajes (para no tapar a Eclipse) con luz suave. No quita vida: empuja en su dirección (`arriba` levanta hasta `-520 px/s` superando la gravedad para saltos con ritmo; lateral empuja hasta `420 px/s`, atravesable en dash) y **bloquea `lineOfSight` y `rayLength`** mientras dura, formando cortinas de sigilo intermitentes.
+- **Rendimiento y capturas**: verificado con `.sim/lost/world/CapturasPeligros` (capturas en `orq/capturas/peligros/`): la sala final de Pantalla 1 se mantiene en ~`4,9 ms`/fotograma (sin subida) y una sala con las seis piezas activas a la vez ronda ~`3,9 ms`/fotograma.
 
 ### Modo Historia y Pantalla 1 (`world/StoryRules`, `res/niveles/pantalla1.nivel`)
 - **Pantalla 1**: una planta de la torre corporativa, **17840 × 1500 px** (casi 14 pantallas de ancho),
@@ -1472,3 +1525,4 @@ apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo `Spr
 - 22/12/2026 — Portada en pixel art estricto a grano 2×2 (`dic22/menus`): generador reproducible `.sim/ui/portada_pixel.py` que convierte la referencia de portada a `res/portada.png` en **640×360** opacos (sin alfa, paleta cyberpunk cerrada de 42 colores, dithering Bayer 4×4 selectivo en cielo/niebla/neón, limpieza de píxeles huérfanos y oscurecimiento izquierdo integrado para el contraste del menú); `TitleArtwork` pinta a 1280×720 con `NEAREST_NEIGHBOR` y sin antialiasing, con lluvia, chispas y composición provisional estrictamente en bloques 2×2 alineados a pares.
 - 22/12/2026 — Escenarios y arte (rama `dic22/escenarios-arte`): todos los escenarios, decorados, escondites, conductos y cinemática rehechos en **pixel art estricto a escala 2** (`Scenery.SCALE = 2`, grano único 2×2 con alfa binario 0/255, paletas acotadas según `zonas_concepto.png` —P1 azul acero con tornos y conductos, P2 verde-cian industrial con tríos de tanques bio, brazos robóticos y franjas de peligro, P3 ejecutiva cálida ámbar/madera y azotea lluviosa— y tramado Bayer 4×4); cuarta capa de parallax (`profundo_<tema>` a 0,30×/0,25×, opaca en salas cerradas); 12 familias de texturas por zona (`SceneryTheme`), remates metálicos, luminarias de techo por zona, lluvia en 3 capas con salpicaduras 2×2, ascensor y helipuerto alineados a la rejilla 2×2, y aspecto propio para Entrenamiento distinto de Supervivencia sin modificar `.nivel`. Rendimiento mejorado (~4,2 ms en `Capturas`, antes ~5,4 ms; ~4,8 ms en azotea con lluvia). *Propuestas*: paletas por zona, 12 familias de texturas, capa profunda 0,30×/0,25× y diferenciación visual de Entrenamiento.
 - 22/12/2026 — Enemigos (rama `dic22/enemigos-saltos`): saltos con física real (agacharse, arco con `World.GRAVITY`, aterrizaje con polvo; interrumpibles), tambaleo según de dónde viene el golpe (`HitStagger`) y muertes de frente, por la espalda y en el aire con cuerpo que se queda unos segundos (`Fallen`). Capturas en `CapturasEnemigosSaltos`. No cambian daño, vida, estamina ni sigilo.
+- 22/12/2026 — Coberturas, peligros leíbles y objetos de combate (rama `dic22/peligros`): nuevas órdenes opcionales de `.nivel` (`cobertura`, `cristal`, `nodo`, `laser`, `suelo_elec`, `vapor`) en `Level`/`LevelParser` y coordinador `world/LevelInteractive` con atajo O(1) para niveles sin ellas (`Cover`, `BreakableGlass`, `CombatProp`, `HazardCycle`, `LaserHazard`, `ElectricFloor`, `SteamJet`). Todo dibujado en pixel art estricto `2×2` (`PixelDraw`), integrado con `Bullet`, `HitFeedback`, `World.noise`, `Lighting`, `lineOfSight`/`rayLength` (cristales transparentes a la vista; vapor activo bloquea visión) y reinicio limpio en puntos de control. Avisos visibles ≥ 0,50 s en todos los peligros cíclicos y dash seguro a través de láseres y suelos electrificados. Capturas revisadas en `orq/capturas/peligros/` y rendimiento sin regresión (~4,9 ms sala final, ~3,9 ms sala con todos los peligros activos). *Propuestas*: sintaxis de las 6 órdenes, daños/radios/tiempos de aviso y regla de dash en láseres.

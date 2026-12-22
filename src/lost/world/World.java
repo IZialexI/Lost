@@ -165,8 +165,12 @@ public final class World {
     private final List<Rectangle2D.Double> solids = new ArrayList<>();
     /** Sólidos cuyos bordes no se pueden agarrar con el gancho (por identidad: dos iguales pueden ser distintos). */
     private final Set<Rectangle2D.Double> notGrabbable = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Sólidos transparentes a la vista (cristales rompibles enteros): bloquean paso y balas, no visión. */
+    private final Set<Rectangle2D.Double> transparentSolids = Collections.newSetFromMap(new IdentityHashMap<>());
     /** Cómo se ve cada sólido del nivel (por identidad, como el agarre). */
     private final Map<Rectangle2D.Double, Level.Material> materials = new IdentityHashMap<>();
+    /** Piezas interactivas de escenario: coberturas, cristales, nodos y peligros cíclicos. */
+    private final LevelInteractive interactive;
     private final Scenery scenery;
     private NavGraph navGraph;
     /** Cuántos sólidos había al hacer el grafo. */
@@ -333,6 +337,7 @@ public final class World {
                 noFooting.add(solid);
             }
         }
+        interactive = new LevelInteractive(level, solids, materials, notGrabbable, transparentSolids);
         List<Camera.FixedZone> zones = new ArrayList<>();
         for (Level.CameraZone zone : level.cameras()) {
             zones.add(new Camera.FixedZone(zone.area(), zone.center()));
@@ -369,6 +374,7 @@ public final class World {
         }
         double dt = realDt * Math.min(deathTimeScale(), isDownedPause() ? DOWNED_TIME_SCALE : 1);
         clock += dt;
+        interactive.beforePlayersUpdate(this, players, dt);
         for (int i = 0; i < players.size(); i++) {
             if (!isCutscene()) {
                 updateHideout(i, dt);
@@ -420,6 +426,7 @@ public final class World {
         resolveThrownEnemies();
         resolveSlideTrips();
         pushPlayerOutOfEnemies();
+        interactive.update(this, players, enemies, dt);
         resolveImpacts();
         for (int i = 0; i < players.size(); i++) {
             effects.watch(i, players.get(i), dt);
@@ -583,6 +590,7 @@ public final class World {
             duct.renderBack(scene);
             duct.renderFront(scene);
         }
+        interactive.renderScene(scene, camera.view(), time);
         lighting.renderFixtures(scene, camera.view(), time);
         scene.dispose();
 
@@ -601,6 +609,7 @@ public final class World {
         for (Hideout hideout : hideouts) {
             hideout.render(g);
         }
+        interactive.renderScene(g, camera.view(), clock);
         lighting.renderFixtures(g, camera.view(), clock);
         effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
@@ -679,6 +688,7 @@ public final class World {
             }
         }
         effects.renderEmissive(g, camera.view());
+        interactive.renderEmissive(g, camera.view());
         renderBlasts(g);
         renderSparks(g);
         renderPopups(g);
@@ -703,6 +713,7 @@ public final class World {
             lighting.addLight(spark.x(), spark.y(), 120, 0xFFF0AA, Math.max(0, 1 - (clock - spark.createdAt()) / SPARK_TIME));
         }
         effects.emitLights(lighting);
+        interactive.collectLights(lighting, view, clock);
         for (Blast blast : blasts) {
             double life = 1 - (clock - blast.createdAt()) / BLAST_TIME;
             lighting.addLight(blast.x(), blast.y(), blast.radius() * 2.2, BLAST_LIGHT, Math.max(0, life));
@@ -751,6 +762,24 @@ public final class World {
     /** Los efectos del mundo (polvo, sangre, chispas), para quien los emite. */
     Effects effects() {
         return effects;
+    }
+
+    /** Coordinador de sensación táctil (parada, chispas, vibración). */
+    HitFeedback feedback() {
+        return feedback;
+    }
+
+    /** Coordinador de piezas interactivas del escenario (coberturas, cristales, nodos, peligros). */
+    LevelInteractive interactive() {
+        return interactive;
+    }
+
+    /** Quita un sólido del nivel en caliente (cristal roto o nodo detonado). */
+    void removeSolid(Rectangle2D.Double solid) {
+        solids.removeIf(s -> s == solid);
+        notGrabbable.remove(solid);
+        transparentSolids.remove(solid);
+        materials.remove(solid);
     }
 
     /** La capa de luz: otros sistemas le añaden luces cada fotograma (ver {@link Lighting}). */
@@ -1064,24 +1093,27 @@ public final class World {
         }
     }
 
-    /** ¿Se ve de un punto a otro sin que lo tape ningún sólido? */
+    /** ¿Se ve de un punto a otro sin que lo tape ningún sólido opaco ni un chorro de vapor activo? */
     boolean lineOfSight(double x1, double y1, double x2, double y2) {
         for (Rectangle2D.Double solid : solids) {
-            if (solid.intersectsLine(x1, y1, x2, y2)) {
+            if (!transparentSolids.contains(solid) && solid.intersectsLine(x1, y1, x2, y2)) {
                 return false;
             }
         }
-        return true;
+        return !interactive.blocksSight(x1, y1, x2, y2);
     }
 
     /**
      * Hasta dónde llega un rayo desde ({@code x}, {@code y}) en la dirección
-     * ({@code dx}, {@code dy}) (unitaria) antes de chocar con un sólido, como
+     * ({@code dx}, {@code dy}) (unitaria) antes de chocar con un sólido opaco, como
      * mucho {@code max}. Para el cono de visión de los enemigos.
      */
     double rayLength(double x, double y, double dx, double dy, double max) {
         double best = max;
         for (Rectangle2D.Double s : solids) {
+            if (transparentSolids.contains(s)) {
+                continue;
+            }
             // Lo que queda más lejos que el rayo no puede cortarlo: con los pisos hay muchos sólidos y muchos rayos.
             if (s.x > x + best || s.x + s.width < x - best || s.y > y + best || s.y + s.height < y - best) {
                 continue;
@@ -1107,7 +1139,7 @@ public final class World {
                 best = tMin;
             }
         }
-        return best;
+        return interactive.clipRayLength(x, y, dx, dy, best);
     }
 
     /** Todo lo sólido del nivel actual. */
@@ -1440,6 +1472,7 @@ public final class World {
 
             Rectangle2D.Double area = new Rectangle2D.Double(
                     shockwaveX - wave.width / 2, shockwaveY - Shockwave.HEIGHT, wave.width, Shockwave.HEIGHT);
+            interactive.onShockwave(this, area, i);
             for (Enemy enemy : enemies) {
                 if (!enemy.isThrown() && area.intersects(enemy.bounds())) {
                     boolean wasBroken = enemy.isBroken();

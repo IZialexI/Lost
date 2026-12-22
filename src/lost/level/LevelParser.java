@@ -46,6 +46,12 @@ public final class LevelParser {
     private final List<Level.Rain> rains = new ArrayList<>();
     private final List<Level.Hideout> hideouts = new ArrayList<>();
     private final List<Level.Duct> ducts = new ArrayList<>();
+    private final List<Level.Cover> covers = new ArrayList<>();
+    private final List<Level.Glass> glasses = new ArrayList<>();
+    private final List<Level.CombatNode> nodes = new ArrayList<>();
+    private final List<Level.Laser> lasers = new ArrayList<>();
+    private final List<Level.ElectricFloor> electricFloors = new ArrayList<>();
+    private final List<Level.SteamJet> steamJets = new ArrayList<>();
     /** Oleada en curso: los enemigos que vengan son de ella. Vuelve a 1 al empezar otra sección. */
     private int wave = 1;
     /** Sala en curso: los enemigos que vengan son de ella. Se cierra al empezar otra sección. */
@@ -145,6 +151,12 @@ public final class LevelParser {
             case "escondite" -> hideouts.add(new Level.Hideout(hideoutType(words[1]), number(words, 2), number(words, 3)));
             case "conducto" -> ducts.add(duct(words));
             case "rejilla" -> grate(number(words, 1), number(words, 2));
+            case "cobertura" -> covers.add(cover(words));
+            case "cristal" -> glasses.add(glass(words));
+            case "nodo" -> nodes.add(combatNode(words));
+            case "laser", "láser" -> lasers.add(laser(words));
+            case "suelo_elec" -> electricFloors.add(electricFloor(words));
+            case "vapor" -> steamJets.add(steamJet(words));
             case "decorado" -> decor.add(new Level.Decor(words[1], number(words, 2), number(words, 3)));
             default -> throw new IllegalArgumentException("orden desconocida «" + words[0] + "»");
         }
@@ -157,6 +169,109 @@ public final class LevelParser {
     /** El interior de un conducto: cabe Eclipse agachada (34), no de pie (64). */
     private static final double DUCT_MIN_INSIDE = 46;
     private static final double DUCT_MAX_INSIDE = 50;
+
+    /** Tiempo mínimo de apagado (para que quepa la fase de aviso visible ≥ 0,45 s). */
+    public static final double LASER_WARN_TIME = 0.50;
+    public static final double ELECTRIC_WARN_TIME = 0.55;
+    public static final double STEAM_WARN_TIME = 0.50;
+
+    /** {@code cobertura x y ancho alto}: parapeto bajo (alto de 20 a 56 px, ancho ≥ 16). */
+    private static Level.Cover cover(String[] words) {
+        Rectangle2D.Double box = rect(words, 1);
+        if (box.width < 16 || box.height < 20 || box.height > 56) {
+            throw new IllegalArgumentException("cobertura: ancho ≥ 16 y alto entre 20 y 56");
+        }
+        return new Level.Cover(box);
+    }
+
+    /** {@code cristal x y ancho alto}: panel rompible (ancho ≥ 8, alto ≥ 16). */
+    private static Level.Glass glass(String[] words) {
+        Rectangle2D.Double box = rect(words, 1);
+        if (box.width < 8 || box.height < 16) {
+            throw new IllegalArgumentException("cristal: ancho ≥ 8 y alto ≥ 16");
+        }
+        return new Level.Glass(box);
+    }
+
+    /** {@code nodo x pies [energia|pulso]}: objeto de combate apoyado en el suelo. */
+    private static Level.CombatNode combatNode(String[] words) {
+        double x = number(words, 1);
+        double feetY = number(words, 2);
+        Level.NodeType type = Level.NodeType.ENERGY;
+        if (words.length > 3) {
+            type = switch (words[3].toLowerCase(Locale.ROOT)) {
+                case "energia", "energía" -> Level.NodeType.ENERGY;
+                case "pulso" -> Level.NodeType.PULSE;
+                default -> throw new IllegalArgumentException("tipo de nodo desconocido «" + words[3] + "» (energia o pulso)");
+            };
+        }
+        return new Level.CombatNode(type, x, feetY);
+    }
+
+    /** {@code laser x1 y1 x2 y2 encendido apagado [fase]}. */
+    private static Level.Laser laser(String[] words) {
+        double x1 = number(words, 1);
+        double y1 = number(words, 2);
+        double x2 = number(words, 3);
+        double y2 = number(words, 4);
+        if (Math.hypot(x2 - x1, y2 - y1) < 16) {
+            throw new IllegalArgumentException("laser: largo mínimo de 16 px");
+        }
+        double on = number(words, 5);
+        double off = number(words, 6);
+        double phase = words.length > 7 ? number(words, 7) : 0;
+        validateCycle("laser", on, off, LASER_WARN_TIME);
+        return new Level.Laser(x1, y1, x2, y2, on, off, phase);
+    }
+
+    /** {@code suelo_elec x y ancho encendido apagado [fase]}. */
+    private static Level.ElectricFloor electricFloor(String[] words) {
+        double x = number(words, 1);
+        double y = number(words, 2);
+        double w = number(words, 3);
+        if (w < 24) {
+            throw new IllegalArgumentException("suelo_elec: ancho mínimo de 24 px");
+        }
+        double on = number(words, 4);
+        double off = number(words, 5);
+        double phase = words.length > 6 ? number(words, 6) : 0;
+        validateCycle("suelo_elec", on, off, ELECTRIC_WARN_TIME);
+        return new Level.ElectricFloor(x, y, w, on, off, phase);
+    }
+
+    /** {@code vapor x y arriba|abajo|izq|der largo encendido apagado [fase]}. */
+    private static Level.SteamJet steamJet(String[] words) {
+        double x = number(words, 1);
+        double y = number(words, 2);
+        if (words.length <= 3) {
+            throw new IllegalArgumentException("falta la dirección en «vapor»");
+        }
+        Level.Direction dir = switch (words[3].toLowerCase(Locale.ROOT)) {
+            case "arriba" -> Level.Direction.UP;
+            case "abajo" -> Level.Direction.DOWN;
+            case "izq", "izquierda" -> Level.Direction.LEFT;
+            case "der", "derecha" -> Level.Direction.RIGHT;
+            default -> throw new IllegalArgumentException("dirección de vapor desconocida «" + words[3] + "» (arriba, abajo, izq o der)");
+        };
+        double length = number(words, 4);
+        if (length < 40) {
+            throw new IllegalArgumentException("vapor: largo mínimo de 40 px");
+        }
+        double on = number(words, 5);
+        double off = number(words, 6);
+        double phase = words.length > 7 ? number(words, 7) : 0;
+        validateCycle("vapor", on, off, STEAM_WARN_TIME);
+        return new Level.SteamJet(x, y, dir, length, on, off, phase);
+    }
+
+    private static void validateCycle(String name, double on, double off, double minWarn) {
+        if (on <= 0) {
+            throw new IllegalArgumentException(name + ": el tiempo encendido debe ser > 0");
+        }
+        if (off < 0 || (off > 0 && off < minWarn)) {
+            throw new IllegalArgumentException(name + ": el tiempo apagado debe ser 0 (fijo) o ≥ " + minWarn + " s para el aviso");
+        }
+    }
 
     /** {@code conducto x y ancho alto [cerrado_izq] [cerrado_der]}. */
     private static Level.Duct duct(String[] words) {
@@ -325,6 +440,8 @@ public final class LevelParser {
         return new Level(name, subtitle, width, height, next, far, start, List.copyOf(blocks), List.copyOf(cameras),
                 List.copyOf(sections), List.copyOf(rooms), List.copyOf(enemies), elevator,
                 List.copyOf(backdrops), List.copyOf(decor), List.copyOf(ambients), List.copyOf(lights), exit, List.copyOf(rains), music, List.copyOf(hideouts),
-                ducts.stream().map(d -> new Level.Duct(d.box(), d.closedLeft(), d.closedRight(), List.copyOf(d.grates()))).toList());
+                ducts.stream().map(d -> new Level.Duct(d.box(), d.closedLeft(), d.closedRight(), List.copyOf(d.grates()))).toList(),
+                List.copyOf(covers), List.copyOf(glasses), List.copyOf(nodes), List.copyOf(lasers),
+                List.copyOf(electricFloors), List.copyOf(steamJets));
     }
 }
