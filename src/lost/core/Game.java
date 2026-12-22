@@ -378,6 +378,13 @@ public final class Game implements Runnable {
                 GameOptions.setBlood(!GameOptions.blood());
                 optionsStore.save();
             }
+            case VIBRATION -> {
+                GameOptions.setVibration(!GameOptions.vibration());
+                optionsStore.save();
+                if (!GameOptions.vibration()) {
+                    input.stopAll();
+                }
+            }
             case BACK -> state = optionsReturn;
             case NONE -> {
             }
@@ -412,6 +419,7 @@ public final class Game implements Runnable {
         }
         if (input.wasPressed(Action.EXIT) && !world.isCutscene()) {
             // Esc / Start de cualquier jugador: pausa. El mundo no se toca, así queda congelado.
+            input.stopAll();
             pause = new PauseScreen(WIDTH, HEIGHT, mixer);
             state = State.PAUSED;
             return;
@@ -645,6 +653,7 @@ public final class Game implements Runnable {
      * @param endScreen pantalla del modo de juego para cuando caen todos.
      */
     private void startGame(World world, Runnable endScreen) {
+        world.setRumble(input);
         this.endScreen = endScreen;
         this.world = world;
         state = State.PLAYING;
@@ -672,7 +681,7 @@ public final class Game implements Runnable {
         }
         switch (state) {
             case MENU -> menu.render(g, device);
-            case OPTIONS -> options.render(g, device, window.isFullscreen(), GameOptions.blood());
+            case OPTIONS -> options.render(g, device, window.isFullscreen(), GameOptions.blood(), GameOptions.vibration());
             case CONTROLS -> controls.render(g, device);
             case SOUND -> soundScreen.render(g, device);
             case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());

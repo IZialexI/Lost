@@ -129,6 +129,31 @@ final class Gamepads {
     }
 
     /**
+     * Vibra el mando del jugador {@code playerIndex} (0 = jugador 1, 1 = jugador 2;
+     * negativo = todos los conectados). Sin SDL o sin mando en esa posición, no hace nada.
+     */
+    void rumble(int playerIndex, double low, double high, int durationMs) {
+        if (sdl == null) {
+            return;
+        }
+        if (playerIndex < 0) {
+            for (Gamepad gamepad : connected.values()) {
+                gamepad.rumble(sdl, low, high, durationMs);
+            }
+            return;
+        }
+        Gamepad gamepad = gamepadAt(playerIndex);
+        if (gamepad != null) {
+            gamepad.rumble(sdl, low, high, durationMs);
+        }
+    }
+
+    /** Detiene la vibración en todos los mandos conectados. */
+    void stopRumble() {
+        rumble(-1, 0, 0, 0);
+    }
+
+    /**
      * ¿Se mantiene el botón en algún mando? Como en las demás consultas, el
      * mando {@code excluded} no cuenta; {@code null} para mirarlos todos.
      */

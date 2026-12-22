@@ -326,6 +326,7 @@ final class Gunner extends Enemy {
             return;
         }
         world.addBullet(new Bullet(muzzleX(), muzzleY(), dx / length * BULLET_SPEED, dy / length * BULLET_SPEED, this));
+        world.effects().casing(muzzleX() - facing * 16, muzzleY() - 2, -facing);
     }
 
     private double muzzleX() {

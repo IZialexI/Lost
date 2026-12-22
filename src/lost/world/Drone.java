@@ -243,6 +243,7 @@ final class Drone extends Enemy {
     @Override
     void update(World world, double dt) {
         age += dt;
+        hitReaction.update(dt);
         tickAwareness(dt);
         recoil -= dt;
         if (falling) {
@@ -654,7 +655,8 @@ final class Drone extends Enemy {
         if (falling) {
             g.rotate(spin * fallTime * SPIN_SPEED, centerX(), centerY());
         }
-        Sprite.draw(g, currentFrame(), centerX(), y + height + bob, facing, null);
+        Sprite.draw(g, currentFrame(), centerX() + hitReaction.offsetX(), y + height + bob + hitReaction.offsetY(),
+                facing, hitReaction.tint(null));
     }
 
     /** El «!» y el destello del cañón: son avisos, se ven aunque la sala esté a oscuras. */

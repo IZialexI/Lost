@@ -19,6 +19,7 @@ import lost.audio.SoundPlayer;
 import lost.input.Action;
 import lost.input.DeviceType;
 import lost.input.PlayerInput;
+import lost.input.Rumble;
 import lost.level.Level;
 import lost.level.LevelParser;
 import lost.ui.Glyphs;
@@ -179,6 +180,8 @@ public final class World {
     /** Cuántos sólidos había al hacer el grafo. */
     private int navSolids;
     private final Effects effects = new Effects();
+    private final HitStop hitStop = new HitStop();
+    private final HitFeedback feedback = new HitFeedback(hitStop, effects);
     private final Lighting lighting;
     private final Rain rain;
     private final List<Enemy> enemies = new ArrayList<>();
@@ -352,12 +355,23 @@ public final class World {
     }
 
     public void update(PlayerInput input, double realDt) {
+        inputs.set(0, input);
         if (allPlayersDead()) {
+            hitStop.clear();
             deathTime += realDt;
+        } else if (isDownedPause()) {
+            hitStop.clear();
+        } else if (hitStop.consume(realDt)) {
+            // Congelado al impacto: se siguen guardando pulsaciones y el temblor/cámara siguen en tiempo real.
+            for (int i = 0; i < players.size(); i++) {
+                players.get(i).bufferInput(inputs.get(i));
+            }
+            screenShake.update(realDt);
+            updateCamera(realDt);
+            return;
         }
         double dt = realDt * Math.min(deathTimeScale(), isDownedPause() ? DOWNED_TIME_SCALE : 1);
         clock += dt;
-        inputs.set(0, input);
         for (int i = 0; i < players.size(); i++) {
             if (!isCutscene()) {
                 updateHideout(i, dt);
@@ -471,6 +485,16 @@ public final class World {
     /** El temblor de pantalla: cualquiera que tenga el mundo puede pedir uno. */
     public ScreenShake screenShake() {
         return screenShake;
+    }
+
+    /** La parada al impacto (para pruebas y ajustes). */
+    HitStop hitStop() {
+        return hitStop;
+    }
+
+    /** Conecta la vibración de los mandos (o un espía en pruebas). */
+    public void setRumble(Rumble rumble) {
+        feedback.setRumble(rumble);
     }
 
     public void render(Graphics2D g, DeviceType device) {
@@ -865,6 +889,7 @@ public final class World {
             if (!victim.isPulled()) {
                 sounds.play(Sound.HIT); // Golpe sordo.
                 screenShake.shake(SHAKE_HEAVY, SHAKE_HEAVY_TIME);
+                feedback.onDuctDropImpact(victim.x(), victim.feet());
                 effects.dust(victim.x(), victim.feet(), 1, 5);
                 effects.dust(victim.x(), victim.feet(), -1, 5);
                 noise(victim.x(), victim.feet(), DuctTakedown.DROP_NOISE, NoiseKind.DISTRACTION);
@@ -1313,6 +1338,7 @@ public final class World {
         effects.explosion(x, y);
         sounds.play(Sound.EXPLOSION);
         screenShake.shake(SHAKE_EXPLOSION, SHAKE_EXPLOSION_TIME);
+        feedback.onExplosion();
         for (Enemy enemy : enemies) {
             if (enemy == source || !enemy.isAlive() || !reachedByBlast(enemy, x, y, radius)) {
                 continue;
@@ -1324,6 +1350,8 @@ public final class World {
 
     /** Hasta dónde se oye una explosión. */
     private static final double EXPLOSION_NOISE = 700;
+    /** Distancia (px) a la que un disparo se nota con un pulso corto en el mando. */
+    static final double NEARBY_SHOT_RADIUS = 420;
 
     /**
      * ¿Llega la explosión a ese cuerpo? A menos de {@code radius} del punto más cercano de su caja y sin un sólido
@@ -1347,8 +1375,14 @@ public final class World {
     /** Entra en juego una bala recién disparada. */
     void addBullet(Bullet bullet) {
         bullets.add(bullet);
-        effects.muzzle(bullet.getX(), bullet.getY(), bullet.angle());
+        effects.muzzle(bullet.getX(), bullet.getY(), bullet.angle(), bullet.getShooter() instanceof Drone);
         sounds.play(Sound.SHOT);
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
+            if (player.isAlive() && Math.hypot(player.centerX() - bullet.getX(), player.centerY() - bullet.getY()) <= NEARBY_SHOT_RADIUS) {
+                feedback.onNearbyShot(i);
+            }
+        }
     }
 
     /** Porrazos de los enemigos contra los jugadores: alcanza a quien esté en la zona. */
@@ -1389,7 +1423,8 @@ public final class World {
      * cuerpo, también le da, en {@link #resolvePlayerAttack}.
      */
     private void resolveParries() {
-        for (Player player : players) {
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
             Rectangle2D.Double zone = player.attackHitbox();
             if (zone == null) {
                 continue;
@@ -1402,14 +1437,14 @@ public final class World {
                 player.parryWith(enemy);
                 enemy.attackResolved();
                 parry(enemy);
-                clash(closestPoint(weapon, zone.getCenterX(), zone.getCenterY()));
+                clash(closestPoint(weapon, zone.getCenterX(), zone.getCenterY()), awayFrom(player, enemy), 0, false, i);
             }
             for (Bullet bullet : bullets) {
                 if (bullet.isAlive() && !bullet.isReflected() && zone.intersects(bullet.bounds())) {
                     bullet.reflect();
                     player.parryWith(bullet.getShooter());
                     popup("PARRY", player);
-                    clash(new Point2D.Double(bullet.getX(), bullet.bounds().getCenterY()));
+                    clash(new Point2D.Double(bullet.getX(), bullet.bounds().getCenterY()), bullet.speedX(), bullet.speedY(), true, i);
                 }
             }
         }
@@ -1430,10 +1465,11 @@ public final class World {
         return new Point2D.Double(line.x1 + t * dx, line.y1 + t * dy);
     }
 
-    /** Chispa y temblor pequeño en el punto del choque. */
-    private void clash(Point2D.Double where) {
+    /** Chispa, temblor pequeño y parada táctil en el punto del choque. */
+    private void clash(Point2D.Double where, double dirX, double dirY, boolean bullet, int playerIndex) {
         sparks.add(new Spark(where.x, where.y, clock));
         screenShake.shake(SHAKE_PARRY, SHAKE_PARRY_TIME);
+        feedback.onParry(where.x, where.y, dirX, dirY, bullet, playerIndex);
     }
 
     private void resolveBullets() {
@@ -1446,6 +1482,8 @@ public final class World {
                     if (enemy.isAlive() && bullet.bounds().intersects(enemy.bounds())) {
                         bullet.destroy();
                         enemy.takeBullet(bullet.speedX(), bullet.speedY());
+                        enemy.setHitDirection(bullet.speedX(), bullet.speedY());
+                        feedback.onBulletHitCharacter(bullet.getX(), bullet.getY(), bullet.speedX(), bullet.speedY());
                         parry(enemy);
                         break;
                     }
@@ -1458,7 +1496,11 @@ public final class World {
                     }
                     switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
                         case PERFECT_DODGE -> popup("¡ESQUIVA PERFECTA!", player);
-                        case HIT -> bullet.destroy();
+                        case HIT -> {
+                            player.setHitDirection(bullet.speedX(), bullet.speedY());
+                            feedback.onBulletHitCharacter(bullet.getX(), bullet.getY(), bullet.speedX(), bullet.speedY());
+                            bullet.destroy();
+                        }
                         case AVOIDED -> {
                             // La bala sigue su camino.
                         }
@@ -1470,7 +1512,8 @@ public final class World {
     }
 
     private void resolvePlayerAttack() {
-        for (Player player : players) {
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
             Rectangle2D.Double hitbox = player.attackHitbox();
             if (hitbox == null) {
                 continue;
@@ -1486,7 +1529,9 @@ public final class World {
                 }
                 if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
                     Point2D.Double strike = player.strikeDirection();
+                    enemy.setLastAttacker(i);
                     if (enemy.strikeAway(strike.x, strike.y)) {
+                        enemy.setHitDirection(strike.x, strike.y);
                         continue; // Cae de un golpe hacia donde iba (el dron): sin vida ni estamina.
                     }
                     boolean wasBroken = enemy.isBroken();
@@ -1496,6 +1541,7 @@ public final class World {
                     } else {
                         enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), direction, player.attackKnockback());
                     }
+                    enemy.setHitDirection(strike.x, strike.y);
                     announceBreak(enemy, wasBroken);
                 }
             }
@@ -1507,7 +1553,8 @@ public final class World {
      * cercanos, sin quitar vida. La del dash especial es más ancha y fuerte.
      */
     private void resolveShockwave() {
-        for (Player player : players) {
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
             Shockwave wave = player.consumeShockwave();
             if (wave == null) {
                 continue;
@@ -1517,6 +1564,7 @@ public final class World {
             shockwaveAt = clock;
             lastShockwave = wave;
             screenShake.shake(SHAKE_SHOCKWAVE, SHAKE_SHOCKWAVE_TIME);
+            feedback.onShockwave(i);
             sounds.play(Sound.SHOCKWAVE);
             effects.dust(shockwaveX, shockwaveY, 1, 7);
             effects.dust(shockwaveX, shockwaveY, -1, 7);
@@ -1538,18 +1586,22 @@ public final class World {
      * hirientes: a cada uno solo le puede dar una vez por pasada.
      */
     private void resolvePiercing() {
-        for (Player player : players) {
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
             if (!player.isPiercing()) {
                 continue;
             }
             for (Enemy enemy : enemies) {
                 if (enemy.isAlive() && player.bounds().intersects(enemy.bounds()) && player.registerHit(enemy)) {
                     Point2D.Double strike = player.strikeDirection();
+                    enemy.setLastAttacker(i);
                     if (enemy.strikeAway(strike.x, strike.y)) {
+                        enemy.setHitDirection(strike.x, strike.y);
                         continue;
                     }
                     boolean wasBroken = enemy.isBroken();
                     enemy.takeHit(player.pierceDamage(), player.pierceStaminaLoss(), awayFrom(player, enemy), player.attackKnockback());
+                    enemy.setHitDirection(strike.x, strike.y);
                     announceBreak(enemy, wasBroken);
                 }
             }
@@ -1562,23 +1614,32 @@ public final class World {
      * quitar a los muertos, para no perderse el golpe que los mata.
      */
     private void resolveImpacts() {
-        for (Player player : players) {
-            switch (player.consumeImpact()) {
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
+            Entity.Impact impact = player.consumeImpact();
+            switch (impact) {
                 case NONE, LIGHT -> {
                 }
                 case HEAVY -> {
                     screenShake.shake(SHAKE_PLAYER_HIT, SHAKE_PLAYER_HIT_TIME);
                     effects.blood(player.centerX(), player.centerY() - 6, (int) Math.signum(player.vx), BLOOD_BASE + 4);
+                    feedback.onPlayerHit(player, player.centerX(), player.centerY() - 6, player.hitDirX(), player.hitDirY(), impact, i);
                 }
                 case FATAL -> {
                     screenShake.shake(SHAKE_PLAYER_DOWN, SHAKE_PLAYER_DOWN_TIME);
                     effects.blood(player.centerX(), player.centerY() - 6, (int) Math.signum(player.vx), BLOOD_MAX);
+                    feedback.onPlayerHit(player, player.centerX(), player.centerY() - 6, player.hitDirX(), player.hitDirY(), impact, i);
                 }
             }
         }
         for (Enemy enemy : enemies) {
             Entity.Impact impact = enemy.consumeImpact();
-            bleed(enemy, impact);
+            boolean guarded = bleed(enemy, impact);
+            if (impact != Entity.Impact.NONE) {
+                int attacker = enemy.lastAttacker();
+                feedback.onEnemyHit(enemy, enemy.centerX(), enemy.centerY() - 6, enemy.hitDirX(), enemy.hitDirY(), impact, guarded,
+                        attacker >= 0 ? attacker : 0);
+            }
             switch (impact) {
                 case NONE -> {
                 }
@@ -1595,11 +1656,11 @@ public final class World {
      * la muerte), chispas si lo ha parado la estamina. Con el parry no pasa nada
      * aquí: ya lo cubre el choque.
      */
-    private void bleed(Enemy enemy, Entity.Impact impact) {
+    private boolean bleed(Enemy enemy, Entity.Impact impact) {
         double lost = enemy.consumeBlood();
         boolean guarded = enemy.consumeGuarded();
         if (impact == Entity.Impact.NONE) {
-            return;
+            return false;
         }
         int dir = enemy.hitDirection();
         if (lost > 0) {
@@ -1613,11 +1674,13 @@ public final class World {
         } else if (guarded) {
             effects.sparks(enemy.centerX() - dir * 14, enemy.centerY() - 10, -dir, 5);
         }
+        return guarded;
     }
 
     /** El dash especial devuelve las balas que toca, como un parry. */
     private void reflectBulletsOnSpecialDash() {
-        for (Player player : players) {
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
             if (!player.isSpecialDashing()) {
                 continue;
             }
@@ -1626,6 +1689,7 @@ public final class World {
                     bullet.reflect();
                     sounds.play(Sound.PARRY);
                     popup("DEVUELTA", player);
+                    feedback.onParry(bullet.getX(), bullet.getY(), bullet.speedX(), bullet.speedY(), true, i);
                 }
             }
         }

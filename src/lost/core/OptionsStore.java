@@ -34,6 +34,7 @@ public final class OptionsStore {
     /** Aplica el fichero a {@link GameOptions} y {@link AudioOptions}; sin fichero o ilegible, los valores por defecto. */
     public void load() {
         GameOptions.setBlood(true);
+        GameOptions.setVibration(true);
         AudioOptions.setMusic(AudioOptions.DEFAULT_MUSIC);
         AudioOptions.setEffects(AudioOptions.DEFAULT_EFFECTS);
         Properties props = new Properties();
@@ -43,6 +44,7 @@ public final class OptionsStore {
             return;
         }
         GameOptions.setBlood(!"no".equals(props.getProperty("sangre", "si").trim()));
+        GameOptions.setVibration(!"no".equals(props.getProperty("vibracion", "si").trim()));
         AudioOptions.setMusic(volume(props, "musica", AudioOptions.DEFAULT_MUSIC));
         AudioOptions.setEffects(volume(props, "efectos", AudioOptions.DEFAULT_EFFECTS));
     }
@@ -59,6 +61,7 @@ public final class OptionsStore {
     public void save() {
         Properties props = new Properties();
         props.setProperty("sangre", GameOptions.blood() ? "si" : "no");
+        props.setProperty("vibracion", GameOptions.vibration() ? "si" : "no");
         props.setProperty("musica", String.valueOf(AudioOptions.music()));
         props.setProperty("efectos", String.valueOf(AudioOptions.effects()));
         try {

@@ -68,6 +68,7 @@ final class Sdl {
     private final MethodHandle getGamepadType;
     private final MethodHandle getGamepadButton;
     private final MethodHandle getGamepadAxis;
+    private final MethodHandle rumbleGamepad;
 
     /**
      * Carga SDL3 y arranca su sistema de mandos.
@@ -89,6 +90,8 @@ final class Sdl {
         getGamepadType = function("SDL_GetGamepadType", FunctionDescriptor.of(JAVA_INT, ADDRESS));
         getGamepadButton = function("SDL_GetGamepadButton", FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, JAVA_INT));
         getGamepadAxis = function("SDL_GetGamepadAxis", FunctionDescriptor.of(JAVA_SHORT, ADDRESS, JAVA_INT));
+        rumbleGamepad = function("SDL_RumbleGamepad",
+                FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, JAVA_SHORT, JAVA_SHORT, JAVA_INT));
 
         event = arena.allocate(EVENT_SIZE);
 
@@ -153,6 +156,16 @@ final class Sdl {
     /** Valor de un eje: de -32768 a 32767 en los sticks, de 0 a 32767 en los gatillos. */
     short gamepadAxis(MemorySegment gamepad, int axis) {
         return (short) call(getGamepadAxis, gamepad, axis);
+    }
+
+    /**
+     * Activa los dos motores del mando ({@code low} y {@code high} en [0, 1]) durante
+     * {@code durationMs} ms. Pasar 0 en ambos detiene la vibración en curso.
+     */
+    boolean rumbleGamepad(MemorySegment gamepad, double low, double high, int durationMs) {
+        short lowU16 = (short) Math.clamp(Math.round(low * 0xFFFF), 0, 0xFFFF);
+        short highU16 = (short) Math.clamp(Math.round(high * 0xFFFF), 0, 0xFFFF);
+        return (boolean) call(rumbleGamepad, gamepad, lowU16, highU16, Math.max(0, durationMs));
     }
 
     private SymbolLookup loadLibrary() {

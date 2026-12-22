@@ -16,7 +16,7 @@ import java.util.Set;
  * como {@link PlayerInput}: el mundo no necesita saber de qué dispositivo
  * viene, solo que hay un jugador.
  */
-public class Input implements PlayerInput {
+public class Input implements PlayerInput, Rumble {
 
     private final Keyboard keyboard;
     private final Gamepads gamepads = new Gamepads();
@@ -41,7 +41,20 @@ public class Input implements PlayerInput {
     }
 
     public void stop() {
+        gamepads.stopRumble();
         gamepads.stop();
+    }
+
+    @Override
+    public void play(int playerIndex, Pulse pulse) {
+        if (pulse != null) {
+            gamepads.rumble(playerIndex, pulse.low, pulse.high, pulse.durationMs);
+        }
+    }
+
+    @Override
+    public void stopAll() {
+        gamepads.stopRumble();
     }
 
     /**

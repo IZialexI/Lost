@@ -748,6 +748,7 @@ abstract class Enemy extends Entity {
     void update(World world, double dt) {
         age += dt;
         hurtFlash -= dt;
+        hitReaction.update(dt);
         tickAwareness(dt);
 
         if (thrown) {
@@ -1120,6 +1121,7 @@ abstract class Enemy extends Entity {
             return;
         }
         hitDirection = direction;
+        setHitDirection(direction, 0);
         health = 0;
         blood += 3;
         hurtFlash = HURT_FLASH_TIME;
@@ -1143,6 +1145,7 @@ abstract class Enemy extends Entity {
      */
     void takeHit(double damage, double staminaLoss, int direction, double pushMultiplier) {
         hitDirection = direction;
+        setHitDirection(direction, 0);
         absorb(damage, staminaLoss, false);
         if (!isAttacking()) {
             knockBack(direction, HIT_KNOCKBACK * pushMultiplier);
@@ -1162,6 +1165,7 @@ abstract class Enemy extends Entity {
      */
     void takeFinisher(double damage, double staminaLoss, int direction, double pushMultiplier) {
         hitDirection = direction;
+        setHitDirection(direction, 0);
         switch (size) {
             case SMALL -> {
                 absorb(damage, staminaLoss, true);
@@ -1229,6 +1233,7 @@ abstract class Enemy extends Entity {
             return;
         }
         hitDirection = direction;
+        setHitDirection(direction, 0);
         health = 0;
         blood += 1;
         hurtFlash = HURT_FLASH_TIME;
@@ -1297,6 +1302,8 @@ abstract class Enemy extends Entity {
 
     /** Patada al llegar con el gancho: corta su ataque, le quita estamina y lo empuja. */
     void kicked(int direction, double staminaLoss, double push) {
+        hitDirection = direction;
+        setHitDirection(direction, 0);
         stagger(staminaLoss);
         knockBack(direction, push);
         sounds.play(Sound.HIT);
@@ -1375,7 +1382,8 @@ abstract class Enemy extends Entity {
     }
 
     void render(Graphics2D g) {
-        Sprite.draw(g, visibleFrame(), centerX(), y + height, drawFacing(), hurtFlash > 0 ? HURT_TINT : warningTint());
+        Sprite.draw(g, visibleFrame(), centerX() + hitReaction.offsetX(), y + height + hitReaction.offsetY(),
+                drawFacing(), hitReaction.tint(hurtFlash > 0 ? HURT_TINT : warningTint()));
 
         if (stun > 0 && !thrown) {
             // Estrellitas girando sobre la cabeza: aturdido.
