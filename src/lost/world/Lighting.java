@@ -69,6 +69,7 @@ final class Lighting {
         }
     }
 
+    private final Level level;
     private final int viewWidth;
     private final int viewHeight;
     private final BufferedImage map;
@@ -93,6 +94,7 @@ final class Lighting {
     private final AffineTransform transform = new AffineTransform();
 
     Lighting(Level level, int viewWidth, int viewHeight) {
+        this.level = level;
         this.viewWidth = viewWidth;
         this.viewHeight = viewHeight;
         this.map = new BufferedImage((viewWidth + SCALE - 1) / SCALE, (viewHeight + SCALE - 1) / SCALE, BufferedImage.TYPE_INT_ARGB_PRE);
@@ -376,20 +378,73 @@ final class Lighting {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    /** Las lámparas de techo se ven: una barra con la luz brillando, para que el cono tenga de dónde salir. */
-    void renderFixtures(Graphics2D g, Rectangle2D.Double view) {
+    /** Las lámparas de techo se ven con carcasa acorde a la zona (en rejilla 2×2) y su tubo reacciona al parpadeo. */
+    void renderFixtures(Graphics2D g, Rectangle2D.Double view, double clock) {
         for (int i = 0; i < fixed.size(); i++) {
             Level.Light light = fixed.get(i);
-            if (light.type() != Level.LightType.CEILING || light.x() < view.x - 40 || light.x() > view.getMaxX() + 40
-                    || light.y() < view.y - 20 || light.y() > view.getMaxY() + 20) {
+            if (light.type() != Level.LightType.CEILING || light.x() < view.x - 50 || light.x() > view.getMaxX() + 50
+                    || light.y() < view.y - 24 || light.y() > view.getMaxY() + 24) {
                 continue;
             }
-            int x = (int) light.x() - 20;
-            int y = (int) light.y() - 6;
-            g.setColor(new Color(40, 40, 62));
-            g.fillRect(x, y - 2, 40, 8);
-            g.setColor(new Color(light.rgb()).brighter());
-            g.fillRect(x + 4, y + 4, 32, 2);
+            SceneryTheme.FixtureStyle style = SceneryTheme.at(level, light.x()).fixtureStyle();
+            double power = flicker(light.flicker(), clock, i);
+            Color baseCol = new Color(light.rgb());
+            int r = (int) Math.min(255, baseCol.getRed() * (0.25 + 0.9 * power));
+            int gr = (int) Math.min(255, baseCol.getGreen() * (0.25 + 0.9 * power));
+            int b = (int) Math.min(255, baseCol.getBlue() * (0.25 + 0.9 * power));
+            Color tube = new Color(r, gr, b);
+            int cx = ((int) light.x()) & ~1;
+            int y = (((int) light.y()) - 6) & ~1;
+
+            switch (style) {
+                case INDUSTRIAL -> {
+                    g.setColor(new Color(32, 36, 44));
+                    g.fillRect(cx - 22, y - 2, 44, 6);
+                    g.setColor(new Color(62, 66, 78));
+                    g.fillRect(cx - 20, y - 2, 40, 2);
+                    g.fillRect(cx - 24, y + 2, 48, 2);
+                    g.setColor(tube);
+                    g.fillRect(cx - 18, y + 4, 36, 2);
+                    g.setColor(new Color(26, 30, 38));
+                    for (int bx = cx - 12; bx <= cx + 12; bx += 8) {
+                        g.fillRect(bx, y + 4, 2, 2);
+                    }
+                }
+                case EXECUTIVE -> {
+                    g.setColor(new Color(44, 32, 28));
+                    g.fillRect(cx - 22, y - 2, 44, 6);
+                    g.setColor(new Color(156, 122, 74));
+                    g.fillRect(cx - 22, y + 2, 44, 2);
+                    g.setColor(tube);
+                    g.fillRect(cx - 16, y + 4, 32, 2);
+                }
+                case HAZARD -> {
+                    g.setColor(new Color(30, 26, 40));
+                    g.fillRect(cx - 20, y - 2, 40, 6);
+                    g.setColor(new Color(68, 58, 84));
+                    g.fillRect(cx - 20, y - 2, 4, 6);
+                    g.fillRect(cx + 16, y - 2, 4, 6);
+                    g.setColor(tube);
+                    g.fillRect(cx - 14, y + 4, 28, 2);
+                }
+                case LAB -> {
+                    g.setColor(new Color(34, 52, 56));
+                    g.fillRect(cx - 24, y - 2, 48, 6);
+                    g.setColor(new Color(74, 112, 110));
+                    g.fillRect(cx - 24, y - 2, 48, 2);
+                    g.setColor(tube);
+                    g.fillRect(cx - 20, y + 4, 18, 2);
+                    g.fillRect(cx + 2, y + 4, 18, 2);
+                }
+                default -> {
+                    g.setColor(new Color(34, 44, 64));
+                    g.fillRect(cx - 22, y - 2, 44, 6);
+                    g.setColor(new Color(68, 86, 118));
+                    g.fillRect(cx - 22, y - 2, 44, 2);
+                    g.setColor(tube);
+                    g.fillRect(cx - 18, y + 4, 36, 2);
+                }
+            }
         }
     }
 }

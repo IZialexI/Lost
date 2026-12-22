@@ -338,7 +338,7 @@ public final class World {
         camera = new Camera(width, height, level.width(), level.height(), zones);
         scenery = new Scenery(level, width, height);
         lighting = new Lighting(level, width, height);
-        rain = new Rain(level.rains(), width, height);
+        rain = new Rain(level.rains(), level.blocks(), width, height);
 
         for (Level.Hideout hideout : level.hideouts()) {
             hideouts.add(new Hideout(hideout));
@@ -573,7 +573,7 @@ public final class World {
             duct.renderBack(scene);
             duct.renderFront(scene);
         }
-        lighting.renderFixtures(scene, camera.view());
+        lighting.renderFixtures(scene, camera.view(), time);
         scene.dispose();
 
         rain.render(g, viewX, viewY, time);
@@ -591,7 +591,7 @@ public final class World {
         for (Hideout hideout : hideouts) {
             hideout.render(g);
         }
-        lighting.renderFixtures(g, camera.view());
+        lighting.renderFixtures(g, camera.view(), clock);
         effects.renderGround(g, camera.view());
         rules.renderScene(g, clock);
         for (Duct duct : ducts) {
