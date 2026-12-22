@@ -222,12 +222,13 @@ Máximo 100, debajo de la de poder. Lanzar gasta **30** (el especial, 40 de la s
 y sin ella no se puede. Se llena a la vez que la de poder y con lo mismo. Cada
 lanzamiento necesita una esquiva perfecta, pero con sus +12 no se paga solo.
 
-### Iconos de recarga
-Debajo de la barra de poder se muestran las habilidades con recarga (onda
-expansiva, curación) **solo mientras se recargan**: cuando están listas,
-desaparecen (estilo Cyberpunk 2077). El relleno sube de abajo hacia arriba y
-lleva los segundos que faltan a **14 px**, legibles dentro del cuadrado de
-22 px.
+### Iconos de recarga y HUD (`world/Hud`)
+El HUD vive en su propia clase (`world/Hud`, separado de `World`) con el mismo lenguaje cyberpunk de los menús (placas oscuras con esquinas en chaflán, acentos violeta para Eclipse y naranja-ámbar para el jugador 2, pensadas para leerse sin esfuerzo en una pantalla de 8"):
+- **Bloque por jugador** (arriba a la izquierda, 288×86 px; en coop se apilan con salto de 122 px): encabezado con nombre (`ECLIPSE` / `P1 · ECLIPSE` / `P2 · JUGADOR 2`) y lectura numérica de vida (o `ABATIDO`), **6 celdas de vida inclinadas** con relleno fraccional, barra de poder `ESP` (pasa a cian al alcanzar el coste del especial) y barra de lanzamiento `LAN`, con muescas cada coste. Con ≤ 2 de vida el borde pasa a carmesí.
+- **Iconos de recarga**: debajo de la placa se muestran las habilidades en recarga (**Onda** y **Cura**) **solo mientras se recargan** (estilo Cyberpunk 2077): pastillas de **96×28 px** con icono vectorial, progreso horizontal, segundos a **18 px** y etiqueta a **15 px**. Cuando están listas desaparecen.
+- **Modo y avisos**: arriba a la derecha, placa en chaflán con el texto del modo (`Ronda N`, `Pantalla 1 · tramo`, `Entrenamiento`) a 24 px (y debajo la pastilla del menú de enemigos en Entrenamiento). En Supervivencia, cada ronda muestra una **tarjeta de ronda** (`SUPERVIVENCIA / RONDA N`) en la franja superior central; los avisos de modo y jugador abatido usan tarjetas coherentes sin tapar el suelo ni los personajes.
+- **Franja inferior**: barra fija de **38 px** pegada al borde inferior con los glifos del dispositivo activo (24 px), eliminando las dos líneas de texto sueltas que antes tapaban a Eclipse y el suelo. Los avisos contextuales (contraataque, escondites y conductos) van en pastillas oscuras con borde luminoso.
+- **Rendimiento**: medido en la sala final de la Pantalla 1 (media de 200 fotogramas headless): **4,99 ms/fotograma** (frente a los 5,1 ms previos).
 
 ### Estamina de los enemigos (escudo)
 - Mientras al enemigo le queda estamina, **a su vida solo llega el 25 % del
@@ -287,7 +288,15 @@ comparten `MenuList` (opciones, navegación y opciones deshabilitadas),
 `MenuNav` (entrada), `MenuPainter` (colores, títulos, paneles y glifos de
 ayuda) y `Fonts` (tipografías).
 Navegación con teclado (W/S o flechas + Enter/Espacio) y con cualquier mando
-(cruceta/stick + A o X; el clic del ratón no confirma); los glifos se dibujan según el dispositivo activo.
+(cruceta/stick + A o X; el clic del ratón no confirma); **Atrás** en submenús,
+pausa y tarjetas funciona con **Esc / Start** y también con **B / Círculo**
+(`MenuNav.isBack`, sin dispararse con Ctrl en teclado); los glifos se dibujan
+según el dispositivo activo (`Glyphs.drawBackPrompt` muestra B / ○ en mando y
+Esc en teclado).
+
+- **Portada y logotipo** (`ui/TitleArtwork`, `ui/LostLogo`, `ui/MenuScreen`): el menú principal usa diseño asimétrico con carril izquierdo (logotipo, insignia de récord y las 5 opciones a x=68, ancho 440 px) y la ilustración a la derecha. `TitleArtwork` carga `res/portada.png` (ilustración de Eclipse con dos espadas sobre la ciudad bajo la lluvia) con encuadre hacia la derecha, velo lateral suave y lluvia/chispas animadas; si el fichero faltara, cae sin romperse a una composición provisional equivalente dibujada por código. El logotipo **«LOST»** (`LostLogo`, 440×112 px base) está dibujado con geometría cyberpunk propia (no con fuente): trazos biselados, la «O» convertida en el eclipse cortado por un tajo diagonal, desplazamiento cromático magenta, destello periódico cada 3,8 s y fallo de señal de 0,11 s cada 4,6 s.
+- **Transiciones** (`ui/MenuTransition`): cambios visuales cortos y no bloqueantes (≤ 0,3 s) que **nunca retrasan la entrada** (`Game` cambia de estado y atiende la entrada al instante). Entre menús (`MENU_SWAP`, **0,20 s**): deslizamiento lateral suave de 26 px (`easeOutCubic`) y barrido de escaneo cian; al entrar en partida desde un menú (`TO_GAME`, **0,25 s**): velo oscuro con pulso cian-violeta que se abre sobre la acción.
+- **Estilo** (`MenuPainter`, `SelectionBand`): paleta cyberpunk centralizada (cian `40F0FF`, violeta `A855FF`, magenta `FF40C0`, ámbar `FFB840`, carmesí `F0465A`, fondo `080B14`), paneles con esquinas en chaflán y remates de esquina (`chamferPanel`), barra inferior fija de ayuda (54 px, glifos a 30 px) y banda de foco acotada a su panel (barra lateral cian, degradado cian-violeta y marcador pulsante, deslizamiento en 0,08 s). Opciones booleanas en `OptionsScreen` usan pastillas «SÍ / NO» (`drawToggle`, listo para añadir «Vibración»); `LevelSelectScreen` muestra filas-tarjeta con índice `01..03`, estado `DISPONIBLE` / `SIN TERMINAR` y candado; `SoundScreen` usa barra segmentada en degradado cian-violeta con lectura `N / 10`; `PauseScreen`, `TrainingScreen`, `LevelTransition`, `GameOverScreen`, `StoryOverScreen` y `DemoEndScreen` comparten el mismo formato de tarjeta enmarcada. *Propuestas*: todas las medidas y duraciones visuales.
 
 - **Tipografía** (`ui/Fonts`): «Press Start 2P» solo para títulos y «Jersey 10»
   para todo lo demás, cargadas una vez de `res/fuentes/` con `Font.createFont`
@@ -1295,3 +1304,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Revisión final de Atlas: en «HAS CAÍDO» la tilde es una tilde (dos bloques de la rejilla de la fuente; antes parecía la de una «ñ») y la sombra magenta vuelve a quedar detrás del cian, como en los demás títulos; la franja de abajo de la pausa crece a 120 px, como la del Entrenamiento, para tapar la ayuda del HUD, que ahora ocupa dos líneas.
 - 19/12/2026 — Teclado: un toque corto ya no se pierde en un PC lento (visto al probar el paquete en la máquina virtual de Windows, donde un Escape de 100 ms no abría la pausa). `Keyboard` guarda lo pulsado entre dos fotos. Los mandos no cambian: se leen una vez por paso.
 - 19/12/2026 — Conductos (rama dic19/conductos, pendiente de que Zia la pruebe): órdenes `conducto` y `rejilla`, regla general de «sin sitio no se levanta» (arregla el túnel de 60 px de la Pantalla 1), ocultación y espera en las salidas, remates «subirlo» y «caer encima» con rejillas que se quedan abiertas, y cuatro conductos en los niveles. El gancho a una boca acaba agachada dentro. En la primera sala de oficinas el cartel pasa de x 7500 a 7720 para no estorbar la rejilla. *Propuestas*: todos los números.
+- 22/12/2026 — Menús, portada, tarjetas y HUD (rama `dic22/menus`): portada asimétrica con `ui/TitleArtwork` (carga `res/portada.png`, con composición provisional por código como reserva), logotipo geométrico propio `ui/LostLogo` (con eclipse y tajo en la «O», destello y fallo de señal) y transiciones cortas no bloqueantes `ui/MenuTransition` (0,20 s entre menús, 0,25 s hacia partida); todos los submenús, pausa, menú de enemigos y tarjetas (`LevelTransition`, `GameOverScreen`, `StoryOverScreen`, `DemoEndScreen`, `StoryMenuScreen`, `LevelSelectScreen`, `OptionsScreen` con pastillas `SÍ/NO`, `SoundScreen`, `ControlsScreen`, `InputTestScreen`) unificados con paneles en chaflán, barra inferior fija de ayuda y atrás con **B / Círculo** además de Esc / Start; HUD extraído de `World` a `world/Hud` (placas por jugador en solo y coop, celdas de vida inclinadas, barras `ESP`/`LAN`, pastillas de recarga de 96×28 px solo activas al recargar, franja inferior compacta de 38 px sin tapar el suelo, avisos contextuales en pastilla y tarjeta de ronda `RONDA N` en Supervivencia). Rendimiento medido en la sala final de Pantalla 1: 4,99 ms/fotograma. *Propuestas*: todas las medidas, colores y tiempos visuales.

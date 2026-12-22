@@ -29,6 +29,7 @@ final class SurvivalRules implements GameRules {
     @Override
     public void start(World world) {
         spawnEnemies(world);
+        world.announce("RONDA " + round);
     }
 
     /**
@@ -45,6 +46,7 @@ final class SurvivalRules implements GameRules {
             round++;
             reviveFallen(world);
             spawnEnemies(world);
+            world.announce("RONDA " + round);
         }
     }
 

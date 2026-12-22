@@ -21,7 +21,6 @@ import lost.input.DeviceType;
 import lost.input.PlayerInput;
 import lost.level.Level;
 import lost.level.LevelParser;
-import lost.ui.Glyphs;
 
 /**
  * La escena de juego: el nivel, los jugadores, los enemigos y las balas.
@@ -95,17 +94,8 @@ public final class World {
      */
     static final double WALL_MIN_HEIGHT = 120;
 
-    private static final Color BACKGROUND = new Color(20, 20, 30);
     private static final Color COUNTER_TINT = new Color(60, 120, 255, 45);
-    private static final Color TEXT = new Color(235, 235, 235);
-    private static final Color HEART = new Color(230, 60, 80);
-    private static final Color HEART_EMPTY = new Color(80, 80, 90);
-    private static final Color POWER = new Color(150, 110, 255);
-    private static final Color POWER_EMPTY = new Color(50, 45, 75);
-    private static final Color THROW_POWER = new Color(60, 210, 190);
-    private static final Color THROW_POWER_EMPTY = new Color(30, 65, 65);
     private static final Color SHOCKWAVE = new Color(255, 230, 150);
-    private static final Color ANNOUNCE = new Color(60, 255, 170);
     /** Fichero de la arena de Supervivencia en {@code res/niveles/}. */
     private static final String SURVIVAL_LEVEL = "supervivencia";
     private static final String TRAINING_LEVEL = "entrenamiento";
@@ -194,6 +184,7 @@ public final class World {
      */
     private final List<PlayerInput> inputs = new ArrayList<>();
     private final ScreenShake screenShake = new ScreenShake();
+    private final Hud hud;
     private final Camera camera;
     /** Hay jugador 2: los enemigos nacen reforzados (y ya lo estaban los vivos). */
     private boolean coop;
@@ -311,6 +302,7 @@ public final class World {
         this.sounds = sounds;
         this.width = width;
         this.height = height;
+        this.hud = new Hud(width, height);
         this.level = level;
         this.rules = rules;
         for (Level.Block block : level.blocks()) {
@@ -503,9 +495,9 @@ public final class World {
             rules.cutscene().renderOverlay(g, device);
             return; // Sin HUD ni avisos.
         }
-        renderHud(g, device);
-        renderDowned(g);
-        renderAnnouncement(g);
+        hud.render(g, device, this, players, rules, camera, hideouts);
+        hud.renderDowned(g, downedText, downedTime, DOWNED_TIME, DOWNED_FADE);
+        hud.renderAnnouncement(g, announceText, announceTime, ANNOUNCE_TIME, ANNOUNCE_FADE);
     }
 
     /**
@@ -968,40 +960,6 @@ public final class World {
             }
         }
         return null;
-    }
-
-    /** Los avisos de «Esconderse» y «Salir» sobre los escondites. */
-    private void renderHideoutPrompts(Graphics2D g, DeviceType device) {
-        for (Player player : players) {
-            if (!player.isAlive() || isCutscene()) {
-                continue;
-            }
-            for (Hideout hideout : hideouts) {
-                boolean mine = hideout.occupant() == player;
-                if (mine || hideout.isFree() && !player.isHidden() && hideout.isInFront(player)) {
-                    int x = (int) hideout.x() - camera.viewX() - 54;
-                    int y = (int) hideout.feetY() - camera.viewY() - 120;
-                    Glyphs.drawPrompt(g, Action.MOVE_UP, mine ? "Salir" : "Esconderse", device, x, y, 26);
-                }
-            }
-        }
-    }
-
-    /** Los glifos de los dos remates, encima del conducto. */
-    private void renderDuctPrompts(Graphics2D g, DeviceType device) {
-        for (Player player : players) {
-            DuctTakedown.Option option = isCutscene() || !player.isAlive() ? null : DuctTakedown.find(this, player);
-            if (option == null) {
-                continue;
-            }
-            int x = (int) option.grate().x() - camera.viewX() - 110;
-            int y = (int) option.duct().box().y - camera.viewY() - 34;
-            if (option.canPull()) {
-                x += Glyphs.drawPrompt(g, Action.ATTACK, "Subirlo", device, x, y, 26) + 22;
-            }
-            x += Glyphs.draw(g, Action.MOVE_DOWN, device, x, y, 26) + 4;
-            Glyphs.drawPrompt(g, Action.ATTACK, "Caer encima", device, x, y, 26);
-        }
     }
 
     /** Los pasos, carreras y caídas de cada jugador vivo suenan (ver {@link Player#noiseRadius}). */
@@ -1784,163 +1742,5 @@ public final class World {
         g.setStroke(new BasicStroke(4));
         g.drawArc((int) shockwaveX - radiusX, (int) shockwaveY - radiusY, radiusX * 2, radiusY * 2, 0, 180);
         g.setStroke(new BasicStroke());
-    }
-
-    /** Aviso grande de quién ha caído («Eclipse ha caído»): fijo mientras el tiempo va frenado y luego se desvanece. */
-    private void renderDowned(Graphics2D g) {
-        double opacity = Math.min(1, 1 - (downedTime - DOWNED_TIME) / DOWNED_FADE);
-        if (opacity <= 0) {
-            return;
-        }
-        int alpha = (int) (255 * opacity);
-        g.setFont(g.getFont().deriveFont(Font.BOLD, 56f));
-        int left = (width - g.getFontMetrics().stringWidth(downedText)) / 2;
-        int baseline = height / 3;
-        g.setColor(new Color(0, 0, 0, alpha)); // Sombra: que se lea encima de cualquier cosa.
-        g.drawString(downedText, left + 3, baseline + 3);
-        g.setColor(new Color(HEART.getRed(), HEART.getGreen(), HEART.getBlue(), alpha));
-        g.drawString(downedText, left, baseline);
-    }
-
-    /** Aviso del modo de juego («ASCENSOR ACTIVO»), arriba en el centro, que se desvanece. */
-    private void renderAnnouncement(Graphics2D g) {
-        double opacity = Math.min(1, 1 - (announceTime - ANNOUNCE_TIME) / ANNOUNCE_FADE);
-        if (announceText == null || opacity <= 0) {
-            return;
-        }
-        int alpha = (int) (255 * opacity);
-        g.setFont(g.getFont().deriveFont(Font.BOLD, 40f));
-        int left = (width - g.getFontMetrics().stringWidth(announceText)) / 2;
-        int baseline = height / 4;
-        g.setColor(new Color(0, 0, 0, alpha));
-        g.drawString(announceText, left + 3, baseline + 3);
-        g.setColor(new Color(ANNOUNCE.getRed(), ANNOUNCE.getGreen(), ANNOUNCE.getBlue(), alpha));
-        g.drawString(announceText, left, baseline);
-    }
-
-    private void renderHud(Graphics2D g, DeviceType device) {
-        // Ronda actual, arriba a la derecha, con el mismo estilo de texto
-        // del resto del HUD (18 px, para que se lea sin esfuerzo).
-        g.setColor(TEXT);
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 18f));
-        String roundText = rules.hudText();
-        g.drawString(roundText, width - g.getFontMetrics().stringWidth(roundText) - 24, 32);
-        rules.renderHud(g, device, width);
-
-        // Un bloque de HUD por jugador (corazones + barras + iconos),
-        // apilados: con el jugador 2, el suyo va debajo.
-        int rowHeight = 108;
-        for (int i = 0; i < players.size(); i++) {
-            renderPlayerHud(g, players.get(i), device, i * rowHeight);
-        }
-        renderHideoutPrompts(g, device);
-        renderDuctPrompts(g, device);
-
-        // Abajo, en la franja del suelo: botones y, encima, las combinaciones.
-        int size = 24;
-        int x = 24;
-        int y = height - 31;
-        Action[] shown = { Action.JUMP, Action.ATTACK, Action.DASH, Action.CROUCH, Action.SPECIAL, Action.HEAL, Action.HOOK, Action.EXIT };
-        for (Action action : shown) {
-            x += Glyphs.drawPrompt(g, action, action == Action.EXIT ? "Pausa" : action.getLabel(), device, x, y, size) + 20;
-        }
-        g.setColor(TEXT);
-        // A 18 px la ayuda no cabe en una línea: va partida en dos, por
-        // encima de la fila de glifos (cuyo borde superior queda en y - 24).
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 18f));
-        String move = device == DeviceType.KEYBOARD ? "WASD" : "stick o cruceta";
-        g.drawString("Moverse: " + move + "   ·   Correr: mantener Dash"
-                + "   ·   Deslizarse: agachado + Dash, al agacharse corriendo o al agacharse al caer", 24, y - 57);
-        g.drawString("Caer rápido: abajo en el aire   ·   Onda: Dash abajo en el aire"
-                + "   ·   Especial: mantener y soltar", 24, y - 33);
-    }
-
-    /**
-     * El bloque de HUD de un jugador: corazones, barras de poder y de
-     * lanzamiento, iconos de recarga y, en el contraataque, los
-     * controles disponibles encima del personaje.
-     *
-     * @param top desplazamiento vertical: el jugador 2 se apila debajo.
-     */
-    private void renderPlayerHud(Graphics2D g, Player player, DeviceType device, int top) {
-        // Vida en corazones (cuadrados, por ahora). Un corazón a medias se
-        // rellena solo en parte: la cura puede devolver fracciones.
-        for (int i = 0; i < Player.MAX_HEALTH; i++) {
-            int left = 24 + i * 34;
-            double fill = Math.clamp(player.getHealth() - i, 0, 1);
-            g.setColor(HEART_EMPTY);
-            g.fillRoundRect(left, 20 + top, 26, 26, 8, 8);
-            g.setColor(HEART);
-            g.fillRoundRect(left, 20 + top, (int) (26 * fill), 26, 8, 8);
-        }
-
-        // Poder (con una marca por cada dash especial que cabe) y lanzamiento (una por cada uno).
-        drawBar(g, 54 + top, 12, player.getPower(), Player.MAX_POWER, Player.SPECIAL_COST, POWER, POWER_EMPTY);
-        drawBar(g, 70 + top, 8, player.getThrowPower(), Player.MAX_THROW_POWER, Player.THROW_COST,
-                THROW_POWER, THROW_POWER_EMPTY);
-        renderCooldownIcons(g, player, top);
-
-        // Controles abajo. En el contraataque, encima del jugador, solo los
-        // que se pueden usar y con lo que hacen en ese momento.
-        if (player.isCounterAvailable()) {
-            int size = 30;
-            int x = (int) Math.clamp(player.centerX() - camera.viewX() - 230, 10, width - 480);
-            int y = (int) player.y - camera.viewY() - 100;
-            x += Glyphs.drawPrompt(g, Action.ATTACK, "Golpear", device, x, y, size) + 24;
-            x += Glyphs.drawPrompt(g, Action.JUMP, "Rebotar", device, x, y, size) + 24;
-            if (player.canThrow()) {
-                Glyphs.drawPrompt(g, Action.THROW, "Lanzar", device, x, y, size);
-            }
-        }
-    }
-
-    /** Barra del ancho de los corazones, con una marca por cada uso ({@code cost}) que cabe en ella. */
-    private static void drawBar(Graphics2D g, int y, int barHeight, double value, double max, double cost,
-            Color full, Color empty) {
-        int barWidth = (int) (Player.MAX_HEALTH * 34 - 8);
-        g.setColor(empty);
-        g.fillRect(24, y, barWidth, barHeight);
-        g.setColor(full);
-        g.fillRect(24, y, (int) (barWidth * value / max), barHeight);
-        g.setColor(BACKGROUND);
-        for (double mark = cost; mark < max; mark += cost) {
-            g.fillRect(24 + (int) (barWidth * mark / max) - 1, y, 2, barHeight);
-        }
-    }
-
-    /**
-     * Iconos de recarga debajo de las barras, estilo Cyberpunk 2077:
-     * solo se ven mientras se recargan; cuando están listos, desaparecen.
-     */
-    private void renderCooldownIcons(Graphics2D g, Player player, int top) {
-        int size = 22;
-        int y = 84 + top;
-        int x = 24;
-        x = drawCooldownIcon(g, x, y, size, "onda", player.getShockwaveCooldown(), Player.SHOCKWAVE_COOLDOWN);
-        drawCooldownIcon(g, x, y, size, "cura", player.getHealCooldown(), Player.HEAL_COOLDOWN);
-    }
-
-    /**
-     * Dibuja un icono de habilidad en recarga: cuadrado oscuro con el borde
-     * rellenando según falta poco para estar lista, y el nombre debajo.
-     *
-     * @return la x donde dejar sitio al siguiente icono.
-     */
-    private int drawCooldownIcon(Graphics2D g, int x, int y, int size, String name, double remaining, double total) {
-        if (remaining <= 0) {
-            return x + size + 8; // Lista: no se muestra.
-        }
-        double fraction = 1 - remaining / total; // De 0 (empezando) a 1 (lista).
-        g.setColor(POWER_EMPTY);
-        g.fillRect(x, y, size, size);
-        // Relleno que sube desde abajo a medida que se recarga.
-        int fillHeight = (int) (size * fraction);
-        g.setColor(new Color(POWER.getRed(), POWER.getGreen(), POWER.getBlue(), 160));
-        g.fillRect(x, y + size - fillHeight, size, fillHeight);
-        g.setColor(TEXT);
-        // A 14 px el número sigue cabiendo en el cuadrado de 22 px.
-        g.setFont(g.getFont().deriveFont(Font.PLAIN, 14f));
-        g.drawString(String.format("%.1f", remaining), x + 2, y + size - 3);
-        return x + size + 8;
     }
 }
