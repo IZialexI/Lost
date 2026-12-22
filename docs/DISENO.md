@@ -997,16 +997,18 @@ PNG se commitean). 1 píxel de arte = 2 de pantalla.
 ### Efectos y luz (`world/Effects`, `world/Lighting`, `world/GameOptions`)
 Una capa que no toca la jugabilidad (la hitbox de las balas, el parry y la IA siguen igual).
 
-**Balas como trazadores** (`Bullet`): trazo de 36 px orientado según su velocidad (halo exterior, cuerpo de color,
-tramo delantero caliente, núcleo blanco y **cabeza brillante** de 5–10 px en la punta), con una **estela** de sus
-últimas 8 posiciones (cada 1/90 s) que se afina y se desvanece. Roja la del enemigo; **cian** la devuelta por parry.
-Hitbox: la misma, 12×12 px.
-- **Fogonazo del arma** (`Effects.muzzle`): estrella de 0,09 s (lengua principal, dos lenguas laterales y núcleo
-  blanco, con luz de radio 150) distinta en el guardia ligero (ámbar cálido + humo leve) y el dron (rojo-naranja).
-- **Impactos distintos**: en pared o sólido (`Effects.impact`), deja un **agujero/marca** con brasa caliente los
-  primeros 0,35 s que se desvanece en 10 s (últimos 3 s) junto a chispas rebotadas y polvo; en personaje, chispas
-  direccionales sin marca en pared; al desviarla la espada o el dash especial (`Effects.deflect`), abanico de chispas
-  y destello **cian**.
+**Balas como trazadores** (`Bullet`, `PixelDraw`): dibujo en pixel art 2×2 estricto alineado al grano único del juego
+(`Sprite.SCALE = 2`, solo `fillRect` en bloques discretos, sin `BasicStroke`, líneas suavizadas ni óvalos): trazo de
+36 px orientado según su velocidad (borde exterior de 3 celdas que se afina a 1 en la cola, cuerpo de color, tramo
+delantero caliente, núcleo blanco y **cabeza en rombo/cruz pixel art** de 5×5 celdas en la punta), con una **estela**
+Bresenham 2×2 de sus últimas 8 posiciones (cada 1/90 s). Roja la del enemigo; **cian** la devuelta por parry. Hitbox:
+la misma, 12×12 px.
+- **Fogonazo del arma** (`Effects.muzzle`): abanico escalonado de bloques 2×2 y cruz pixel art de 0,09 s (con luz de
+  radio 150), distinto en el guardia ligero (ámbar cálido + humo leve) y el dron (rojo-naranja).
+- **Impactos distintos**: en pared o sólido (`Effects.impact`), deja un **agujero/marca** pixel art (cruz de 5×5 celdas
+  y centro oscuro de 2×2) con brasa caliente los primeros 0,35 s que se desvanece en 10 s (últimos 3 s) junto a chispas
+  Bresenham 2×2 y polvo; en personaje, chispas direccionales sin marca en pared; al desviarla la espada o el dash
+  especial (`Effects.deflect`), abanico de chispas y destello **cian**.
 
 **Partículas y marcas** (`Effects`): pools fijos sin reservas por fotograma (**512 partículas**, **96 manchas** de
 sangre, **48 marcas** de bala en pared, **48 casquillos** y **24 destellos**; si se llenan, se pisan los más viejos).
@@ -1333,3 +1335,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Teclado: un toque corto ya no se pierde en un PC lento (visto al probar el paquete en la máquina virtual de Windows, donde un Escape de 100 ms no abría la pausa). `Keyboard` guarda lo pulsado entre dos fotos. Los mandos no cambian: se leen una vez por paso.
 - 19/12/2026 — Conductos (rama dic19/conductos, pendiente de que Zia la pruebe): órdenes `conducto` y `rejilla`, regla general de «sin sitio no se levanta» (arregla el túnel de 60 px de la Pantalla 1), ocultación y espera en las salidas, remates «subirlo» y «caer encima» con rejillas que se quedan abiertas, y cuatro conductos en los niveles. El gancho a una boca acaba agachada dentro. En la primera sala de oficinas el cartel pasa de x 7500 a 7720 para no estorbar la rejilla. *Propuestas*: todos los números.
 - 22/12/2026 — Sensación táctil (rama `dic22/sensacion`): parada al impacto (`HitStop`: 30/48/62/78/95 ms, tope 115 ms), destello blanco y retroceso visual 2D (`HitReaction`), chispas direccionales y coordinación central (`HitFeedback`), ataque guardado (`AttackBuffer`, 0,12 s), vibración de mandos por SDL3 (`input/Rumble`, `SDL_RumbleGamepad`, 6 pulsos cortos y opción persistida «Vibración» en Opciones), balas con cabeza luminosa y fogonazos en abanico (ligero vs dron), marcas de bala en pared con brasa (tope 48, 10 s), polvo al dashar y al frenar corriendo (umbral 45 px/s, antes 90 inalcanzable) y casquillos de latón rebotantes del guardia ligero (tope 48, 4,5 s). Rendimiento medido en la sala final con pools al máximo: 4,44–5,21 ms/fotograma (sin subida apreciable). *Propuestas*: todas las duraciones de parada, intensidades/duraciones de vibración, topes de marcas y casquillos, ventana de 0,12 s y radio de disparo cercano (420 px).
+- 22/12/2026 — Sensación táctil (alineación pixel art 2×2): eliminados `BasicStroke`, `drawLine` y `fillOval` en `Bullet` y `Effects`; nueva utilidad `PixelDraw` (rejilla `Sprite.SCALE = 2`, segmentos Bresenham en `fillRect`, cabezas de bala en cruz/rombo pixel art y fogonazos escalonados en bloques 2×2), con cero reservas por fotograma y rendimiento en sala final con pools al máximo de 4,56 ms/fotograma.

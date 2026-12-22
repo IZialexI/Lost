@@ -1,7 +1,6 @@
 package lost.world;
 
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
@@ -16,11 +15,11 @@ import java.util.Random;
  * si se piden más elementos de los que caben, los más viejos se pisan en lugar
  * de crecer sin límite.
  * <p>
- * Las coordenadas son de mundo: la cámara los desplaza al pintar. Solo es
- * dibujo y física de adorno: no influye en la jugabilidad. Se pinta en dos
- * pasadas: {@link #renderGround} (manchas, marcas de bala, casquillos, polvo y
- * sangre, que la luz oscurece como al resto del mundo) y {@link #renderEmissive}
- * (chispas, brasas de impacto y destellos, que brillan por encima de la oscuridad).
+ * Todo se dibuja en <b>pixel art 2×2 estricto</b> ({@link PixelDraw}): bloques
+ * discretos alineados a {@code Sprite.SCALE}, sin trazos vectoriales suavizados
+ * ni óvalos. Se pinta en dos pasadas: {@link #renderGround} (manchas, marcas de
+ * bala, casquillos, polvo y sangre, que la luz oscurece) y {@link #renderEmissive}
+ * (chispas, brasas de impacto y destellos, que brillan sobre la oscuridad).
  */
 final class Effects {
 
@@ -70,11 +69,6 @@ final class Effects {
     private static final Color CASING_BRASS = new Color(228, 184, 72);
     private static final Color CASING_GLINT = new Color(255, 242, 185);
     private static final Color DRONE_FLASH = new Color(255, 80, 60);
-
-    private static final BasicStroke STROKE_1 = new BasicStroke(1);
-    private static final BasicStroke STROKE_2 = new BasicStroke(2);
-    private static final BasicStroke STROKE_3 = new BasicStroke(3);
-    private static final BasicStroke STROKE_4 = new BasicStroke(4);
 
     /** Un nivel de transparencia por cada paso de 1/16: así se cambia de AlphaComposite pocas veces. */
     private static final AlphaComposite[] ALPHAS = new AlphaComposite[17];
@@ -474,8 +468,9 @@ final class Effects {
 
     // ------------------------------------------------------------------ pintado
 
-    /** Manchas, marcas de bala, casquillos, polvo y sangre: parte del mundo, detrás de los personajes. */
+    /** Manchas, marcas de bala, casquillos, polvo y sangre en bloques 2×2 alineados a la rejilla. */
     void renderGround(Graphics2D g, Rectangle2D.Double view) {
+        int gSize = PixelDraw.G;
         java.awt.Composite saved = g.getComposite();
         int bucket = -1;
         g.setColor(STAIN_COLOR);
@@ -488,11 +483,13 @@ final class Effects {
                 g.setComposite(ALPHAS[b]);
                 bucket = b;
             }
-            int w = ((int) sw[i]) & ~1;
-            g.fillRect(((int) sx[i] - w / 2) & ~1, ((int) sy[i] - 2) & ~1, w, 2);
-            g.fillRect(((int) sx[i] - w / 2 + 2) & ~1, ((int) sy[i] - 4) & ~1, Math.max(2, w - 4), 2);
+            int w = Math.max(gSize, PixelDraw.snap(sw[i]));
+            int x = PixelDraw.snap(sx[i] - w / 2.0);
+            int y = PixelDraw.snap(sy[i]);
+            g.fillRect(x, y - gSize, w, gSize);
+            g.fillRect(x + gSize, y - gSize * 2, Math.max(gSize, w - gSize * 2), gSize);
         }
-        // Agujeros / quemaduras de bala en las paredes.
+        // Agujeros / quemaduras de bala en las paredes (cruz pixel art de 4×4 celdas de arte).
         bucket = -1;
         for (int i = 0; i < MARK_CAPACITY; i++) {
             if (mLife[i] <= 0 || mx[i] < view.x - 20 || mx[i] > view.getMaxX() + 20 || my[i] < view.y - 20 || my[i] > view.getMaxY() + 20) {
@@ -503,14 +500,14 @@ final class Effects {
                 g.setComposite(ALPHAS[b]);
                 bucket = b;
             }
-            int x = ((int) mx[i]) & ~1;
-            int y = ((int) my[i]) & ~1;
+            int gx = PixelDraw.cell(mx[i]);
+            int gy = PixelDraw.cell(my[i]);
             g.setColor(MARK_RING);
-            g.fillRect(x - 4, y - 4, 8, 8);
+            PixelDraw.cross(g, gx, gy, 2);
             g.setColor(MARK_CORE);
-            g.fillRect(x - 2, y - 2, 4, 4);
+            PixelDraw.block(g, gx, gy, 2);
         }
-        // Casquillos de latón del guardia ligero.
+        // Casquillos de latón del guardia ligero (2×1 o 1×2 píxeles de arte según su giro).
         bucket = -1;
         for (int i = 0; i < CASING_CAPACITY; i++) {
             if (cLife[i] <= 0 || cx[i] < view.x - 20 || cx[i] > view.getMaxX() + 20 || cy[i] < view.y - 20 || cy[i] > view.getMaxY() + 20) {
@@ -521,17 +518,17 @@ final class Effects {
                 g.setComposite(ALPHAS[b]);
                 bucket = b;
             }
-            int x = ((int) cx[i]) & ~1;
-            int y = ((int) cy[i]) & ~1;
+            int x = PixelDraw.snap(cx[i]);
+            int y = PixelDraw.snap(cy[i]);
             boolean upright = Math.abs(Math.sin(cAngle[i])) > 0.65;
             g.setColor(CASING_BRASS);
             if (upright) {
-                g.fillRect(x, y - 2, 2, 4);
+                g.fillRect(x, y - gSize, gSize, gSize * 2);
             } else {
-                g.fillRect(x - 2, y, 4, 2);
+                g.fillRect(x - gSize, y, gSize * 2, gSize);
             }
             g.setColor(CASING_GLINT);
-            g.fillRect(x, y, 2, 2);
+            g.fillRect(x, y, gSize, gSize);
         }
         bucket = -1;
         for (int i = 0; i < CAPACITY; i++) {
@@ -545,13 +542,13 @@ final class Effects {
                 bucket = b;
             }
             g.setColor(PALETTE[color[i]]);
-            int s = ((int) size[i]) & ~1;
-            g.fillRect(((int) px[i] - s / 2) & ~1, ((int) py[i] - s / 2) & ~1, s, s);
+            int cells = Math.max(1, (int) Math.round(size[i] / gSize));
+            PixelDraw.block(g, PixelDraw.cell(px[i]), PixelDraw.cell(py[i]), cells);
         }
         g.setComposite(saved);
     }
 
-    /** Chispas, brasas de impactos recientes y destellos: brillan por encima de la oscuridad. */
+    /** Chispas, brasas de impactos recientes y fogonazos en pixel art 2×2 estricto: brillan sobre la oscuridad. */
     void renderEmissive(Graphics2D g, Rectangle2D.Double view) {
         // Brasa caliente en marcas de bala recién hechas.
         for (int i = 0; i < MARK_CAPACITY; i++) {
@@ -560,20 +557,21 @@ final class Effects {
                     || my[i] < view.y - 20 || my[i] > view.getMaxY() + 20) {
                 continue;
             }
-            int x = ((int) mx[i]) & ~1;
-            int y = ((int) my[i]) & ~1;
+            int gx = PixelDraw.cell(mx[i]);
+            int gy = PixelDraw.cell(my[i]);
             g.setColor(age < MARK_EMBER_TIME * 0.4 ? PALETTE[7] : MARK_EMBER);
-            g.fillRect(x - 2, y - 2, 4, 4);
+            PixelDraw.block(g, gx, gy, age < MARK_EMBER_TIME * 0.4 ? 2 : 1);
         }
-        g.setStroke(STROKE_2);
+        // Chispas direccionales: trazos discretos Bresenham de 1 píxel de arte (2×2 pantalla).
         for (int i = 0; i < CAPACITY; i++) {
             if (life[i] <= 0 || kind[i] != SPARK || !inView(i, view)) {
                 continue;
             }
             g.setColor(PALETTE[color[i]]);
-            double k = 0.035; // Un trazo corto en la dirección del movimiento.
-            g.drawLine((int) px[i], (int) py[i], (int) (px[i] - pvx[i] * k), (int) (py[i] - pvy[i] * k));
+            double k = 0.035;
+            PixelDraw.line(g, px[i], py[i], px[i] - pvx[i] * k, py[i] - pvy[i] * k, 1);
         }
+        // Fogonazos e impactos: abanico escalonado de bloques 2×2 y cruz pixel art en la boca.
         for (int i = 0; i < FLASH_CAPACITY; i++) {
             if (fLife[i] <= 0 || fx[i] < view.x - 60 || fx[i] > view.getMaxX() + 60
                     || fy[i] < view.y - 60 || fy[i] > view.getMaxY() + 60) {
@@ -581,32 +579,34 @@ final class Effects {
             }
             double t = Math.min(1, fLife[i] / Math.max(0.01, fMax[i]));
             byte style = fStyle[i];
+            boolean muzzle = style == FLASH_MUZZLE_GUNNER || style == FLASH_MUZZLE_DRONE;
             Color outer = style == FLASH_MUZZLE_DRONE ? DRONE_FLASH : style == FLASH_DEFLECT ? PALETTE[9] : PALETTE[8];
-            double len = (style == FLASH_MUZZLE_GUNNER || style == FLASH_MUZZLE_DRONE ? 14 + 26 * t : 8 + 18 * t);
+            Color mid = style == FLASH_DEFLECT ? PALETTE[10] : PALETTE[6];
+            double len = muzzle ? 14 + 24 * t : 8 + 16 * t;
             double cos = Math.cos(fAngle[i]);
             double sin = Math.sin(fAngle[i]);
-            int x0 = (int) fx[i];
-            int y0 = (int) fy[i];
-            // Lengua principal del fogonazo o impacto.
-            g.setStroke(STROKE_4);
+            int gx0 = PixelDraw.cell(fx[i]);
+            int gy0 = PixelDraw.cell(fy[i]);
+
+            // Lengua principal escalonada: base gruesa (3 celdas) y punta fina (1 celda).
             g.setColor(outer);
-            g.drawLine(x0, y0, (int) (fx[i] + cos * len), (int) (fy[i] + sin * len));
-            // En fogonazos de arma, dos lenguas laterales en abanico y núcleo brillante en la boca.
-            if (style == FLASH_MUZZLE_GUNNER || style == FLASH_MUZZLE_DRONE) {
-                double sideLen = len * 0.55;
-                g.setStroke(STROKE_3);
+            PixelDraw.line(g, fx[i], fy[i], fx[i] + cos * len * 0.55, fy[i] + sin * len * 0.55, muzzle ? 3 : 2);
+            PixelDraw.line(g, fx[i] + cos * len * 0.45, fy[i] + sin * len * 0.45, fx[i] + cos * len, fy[i] + sin * len, 1);
+            // En fogonazos de arma, dos lenguas laterales en abanico de bloques 2×2.
+            if (muzzle) {
+                double sideLen = len * 0.58;
                 double a1 = fAngle[i] + 0.65;
                 double a2 = fAngle[i] - 0.65;
-                g.drawLine(x0, y0, (int) (fx[i] + Math.cos(a1) * sideLen), (int) (fy[i] + Math.sin(a1) * sideLen));
-                g.drawLine(x0, y0, (int) (fx[i] + Math.cos(a2) * sideLen), (int) (fy[i] + Math.sin(a2) * sideLen));
+                PixelDraw.line(g, fx[i], fy[i], fx[i] + Math.cos(a1) * sideLen, fy[i] + Math.sin(a1) * sideLen, 1);
+                PixelDraw.line(g, fx[i], fy[i], fx[i] + Math.cos(a2) * sideLen, fy[i] + Math.sin(a2) * sideLen, 1);
+                PixelDraw.cross(g, gx0, gy0, t > 0.45 ? 2 : 1);
             }
-            g.setStroke(STROKE_2);
+            g.setColor(mid);
+            PixelDraw.line(g, fx[i], fy[i], fx[i] + cos * len * 0.7, fy[i] + sin * len * 0.7, 1);
             g.setColor(PALETTE[7]);
-            g.drawLine(x0, y0, (int) (fx[i] + cos * len * 0.65), (int) (fy[i] + sin * len * 0.65));
-            int core = (int) (4 + 4 * t);
-            g.fillOval(x0 - core / 2, y0 - core / 2, core, core);
+            PixelDraw.line(g, fx[i], fy[i], fx[i] + cos * len * 0.45, fy[i] + sin * len * 0.45, 1);
+            PixelDraw.cross(g, gx0, gy0, t > 0.5 ? 1 : 0);
         }
-        g.setStroke(STROKE_1);
     }
 
     private boolean inView(int i, Rectangle2D.Double view) {
