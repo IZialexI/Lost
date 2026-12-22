@@ -36,9 +36,10 @@ final class SteamJet {
     private static final Color GAUGE_WARN = new Color(248, 186, 68);
     private static final Color GAUGE_ON = new Color(152, 240, 255);
 
-    private static final Color STEAM_OUTER = new Color(116, 152, 168);
-    private static final Color STEAM_MID = new Color(168, 206, 218);
-    private static final Color STEAM_CORE = new Color(224, 244, 248);
+    private static final Color STEAM_SHADOW = new Color(76, 108, 124);
+    private static final Color STEAM_OUTER = new Color(118, 158, 174);
+    private static final Color STEAM_MID = new Color(172, 212, 224);
+    private static final Color STEAM_CORE = new Color(228, 246, 250);
 
     private final double x;
     private final double y;
@@ -128,14 +129,33 @@ final class SteamJet {
         if (!renderBounds.intersects(view) || !cycle.isActive()) {
             return;
         }
-        lighting.addLight(x + dir.dx() * 26, y + dir.dy() * 26, 86, 0x9ED8E8, 0.34);
+        lighting.addLight(x + dir.dx() * 28, y + dir.dy() * 28, 96, 0x9ED8E8, 0.45);
+        if (length >= 120) {
+            lighting.addLight(x + dir.dx() * (length * 0.55), y + dir.dy() * (length * 0.55), 110, 0x9ED8E8, 0.36);
+        }
     }
 
-    /** Boquilla industrial con válvula y manómetro en pixel art 2×2. */
+    /** Boquilla industrial y chorro de vapor (en la capa de escena, detrás de los personajes para no tapar a Eclipse). */
     void renderScene(Graphics2D g, Rectangle2D.Double view) {
         if (!renderBounds.intersects(view)) {
             return;
         }
+        renderPlume(g);
+        renderNozzle(g);
+    }
+
+    /** Solo el destello de aviso de la boquilla brilla por encima de la oscuridad. */
+    void renderEmissive(Graphics2D g, Rectangle2D.Double view) {
+        if (!renderBounds.intersects(view)) {
+            return;
+        }
+        if (cycle.isWarning() && ((int) (cycle.time() * (10 + cycle.warnProgress() * 14))) % 2 == 0) {
+            g.setColor(GAUGE_WARN);
+            PixelDraw.cross(g, PixelDraw.cell(x), PixelDraw.cell(y), 2);
+        }
+    }
+
+    private void renderNozzle(Graphics2D g) {
         int s = PixelDraw.G;
         int jitter = cycle.isWarning() && ((int) (cycle.time() * 26)) % 2 == 0 ? s : 0;
         int cx = PixelDraw.snap(x) + (dir.dy() != 0 ? jitter : 0);
@@ -171,46 +191,90 @@ final class SteamJet {
         g.fillRect(cx - s, cy - s, s * 2, s * 2);
     }
 
-    /** Chorro o soplos de aviso en bloques discretos 2×2 gris-cian (legibles también en salas oscuras). */
-    void renderEmissive(Graphics2D g, Rectangle2D.Double view) {
-        if (!renderBounds.intersects(view)) {
-            return;
-        }
+    /** Chorro o soplos de aviso en nubes escalonadas 2×2 gris-cian. */
+    private void renderPlume(Graphics2D g) {
         HazardCycle.Phase p = cycle.phase();
         if (p == HazardCycle.Phase.OFF) {
             return;
         }
+        int s = PixelDraw.G;
         double t = cycle.time();
+        boolean vertical = dir == Level.Direction.UP || dir == Level.Direction.DOWN;
+
         if (p == HazardCycle.Phase.WARNING) {
             double wp = cycle.warnProgress();
-            int puffs = 3 + (int) (wp * 4);
+            int puffs = 4 + (int) (wp * 4);
             for (int k = 0; k < puffs; k++) {
-                double frac = ((t * 2.6 + k / (double) puffs) % 1.0);
-                double dist = 8 + frac * (18 + wp * 16);
-                double lateral = Math.sin(k * 2.3 + t * 14) * (4 + frac * 6);
-                double px = x + dir.dx() * dist + (dir.dy() != 0 ? lateral : 0);
-                double py = y + dir.dy() * dist + (dir.dx() != 0 ? lateral : 0);
-                g.setColor(frac < 0.5 ? STEAM_MID : STEAM_OUTER);
-                PixelDraw.block(g, PixelDraw.cell(px), PixelDraw.cell(py), frac < 0.4 ? 2 : 1);
+                double frac = ((t * 2.4 + k / (double) puffs) % 1.0);
+                double dist = 10 + frac * (22 + wp * 22);
+                double lateral = Math.sin(k * 2.3 + t * 14) * (5 + frac * 7);
+                int cx = PixelDraw.snap(x + dir.dx() * dist + (vertical ? lateral : 0));
+                int cy = PixelDraw.snap(y + dir.dy() * dist + (!vertical ? lateral : 0));
+                int w = (frac < 0.5 ? 4 : 3) * s;
+                int h = (frac < 0.5 ? 3 : 2) * s;
+                g.setColor(STEAM_OUTER);
+                g.fillRect(cx - w / 2 - s, cy - h / 2, w + s * 2, h);
+                g.setColor(frac < 0.55 ? STEAM_CORE : STEAM_MID);
+                g.fillRect(cx - w / 2, cy - h / 2, w, h);
             }
             return;
         }
 
-        // Activo: columna escalonada de bloques 2×2 que avanza a lo largo de la boquilla.
-        int bands = Math.clamp((int) (length / 12), 5, 28);
-        double scroll = (t * 260.0) % 24.0;
-        for (int b = 0; b < bands; b++) {
-            double dist = ((b * (length / bands) + scroll) % length);
+        // Activo: columna densa y cohesionada de vapor en bloques 2×2 superpuestos con borde, cuerpo y núcleo.
+        int bands = Math.clamp((int) (length / 10), 6, 32);
+        double step = length / bands;
+        double scroll = (t * 240.0) % step;
+
+        // 1.ª pasada: silueta exterior gris-cian oscura (forma una columna continua y legible).
+        g.setColor(STEAM_SHADOW);
+        for (int b = 0; b <= bands; b++) {
+            double dist = Math.min(length - 4, b * step + scroll);
             double norm = dist / length;
-            double spread = (JET_WIDTH * 0.28) + norm * (JET_WIDTH * 0.22);
-            int wave = (int) Math.round(Math.sin(b * 1.7 + t * 18) * 2);
-            for (int layer = -1; layer <= 1; layer++) {
-                double lat = layer * spread * 0.68 + wave * PixelDraw.G;
-                double px = x + dir.dx() * dist + (dir.dy() != 0 ? lat : 0);
-                double py = y + dir.dy() * dist + (dir.dx() != 0 ? lat : 0);
-                int cells = layer == 0 ? (norm < 0.7 ? 4 : 3) : (norm < 0.8 ? 3 : 2);
-                g.setColor(layer == 0 ? (norm < 0.45 ? STEAM_CORE : STEAM_MID) : STEAM_OUTER);
-                PixelDraw.block(g, PixelDraw.cell(px), PixelDraw.cell(py), cells);
+            double halfSpan = (JET_WIDTH * 0.30) + Math.sin(norm * Math.PI * 0.85) * (JET_WIDTH * 0.24);
+            double sway = Math.sin(b * 0.9 - t * 12.0) * 4.0 * norm;
+            int px = PixelDraw.snap(x + dir.dx() * dist + (vertical ? sway : 0));
+            int py = PixelDraw.snap(y + dir.dy() * dist + (!vertical ? sway : 0));
+            int cross = Math.max(s * 6, PixelDraw.snap(halfSpan * 2));
+            int along = Math.max(s * 6, PixelDraw.snap(step * 1.45));
+            if (vertical) {
+                g.fillRect(px - cross / 2, py - along / 2, cross, along);
+            } else {
+                g.fillRect(px - along / 2, py - cross / 2, along, cross);
+            }
+        }
+
+        // 2.ª pasada: cuerpo principal gris-cian medio con lóbulos escalonados 2×2.
+        for (int b = 0; b <= bands; b++) {
+            double dist = Math.min(length - 6, b * step + scroll);
+            double norm = dist / length;
+            double halfSpan = (JET_WIDTH * 0.24) + Math.sin(norm * Math.PI * 0.85) * (JET_WIDTH * 0.18);
+            double sway = Math.sin(b * 0.9 - t * 12.0) * 4.0 * norm;
+            int px = PixelDraw.snap(x + dir.dx() * dist + (vertical ? sway : 0));
+            int py = PixelDraw.snap(y + dir.dy() * dist + (!vertical ? sway : 0));
+            int cross = Math.max(s * 4, PixelDraw.snap(halfSpan * 2));
+            int along = Math.max(s * 5, PixelDraw.snap(step * 1.25));
+            g.setColor(norm < 0.72 ? STEAM_MID : STEAM_OUTER);
+            if (vertical) {
+                g.fillRect(px - cross / 2, py - along / 2, cross, along);
+            } else {
+                g.fillRect(px - along / 2, py - cross / 2, along, cross);
+            }
+        }
+
+        // 3.ª pasada: venas internas brillantes de presión saliendo de la boquilla.
+        g.setColor(STEAM_CORE);
+        for (int b = 0; b < bands; b++) {
+            double dist = ((b * step + scroll * 1.6) % (length * 0.88));
+            double norm = dist / length;
+            double offset = (((b % 3) - 1) * 4.0) * (0.4 + norm * 0.7);
+            int px = PixelDraw.snap(x + dir.dx() * dist + (vertical ? offset : 0));
+            int py = PixelDraw.snap(y + dir.dy() * dist + (!vertical ? offset : 0));
+            int cross = (norm < 0.4 ? 3 : 2) * s;
+            int along = (norm < 0.5 ? 5 : 4) * s;
+            if (vertical) {
+                g.fillRect(px - cross / 2, py - along / 2, cross, along);
+            } else {
+                g.fillRect(px - along / 2, py - cross / 2, along, cross);
             }
         }
     }

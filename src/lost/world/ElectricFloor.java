@@ -160,17 +160,18 @@ final class ElectricFloor {
             double wp = cycle.warnProgress();
             boolean blink = ((int) (cycle.time() * (10 + wp * 14))) % 2 == 0;
             g.setColor(blink ? ARC_CORE : ARC_OUTER);
-            g.fillRect(sx + s, sy - s * 3, s * 2, s * 2);
-            g.fillRect(sx + sw - s * 3, sy - s * 3, s * 2, s * 2);
+            PixelDraw.cross(g, PixelDraw.cell(sx + s * 2), PixelDraw.cell(sy - s * 2), blink ? 2 : 1);
+            PixelDraw.cross(g, PixelDraw.cell(sx + sw - s * 2), PixelDraw.cell(sy - s * 2), blink ? 2 : 1);
 
-            // Chispas previas saltando a ras de la placa (más densas conforme se acerca el encendido).
-            int sparks = 2 + (int) (wp * 4);
+            // Miniarcos y chispas previas a ras de la placa (lectura inmediata del aviso antes de electrificar).
+            int sparks = 3 + (int) (wp * 4);
             for (int k = 0; k < sparks; k++) {
                 int h = hash(tick * 31 + k * 97 + sx);
-                int gx = PixelDraw.cell(sx + s * 4 + (h % Math.max(1, sw - s * 8)));
-                int gy = PixelDraw.cell(sy - s - ((h >>> 8) % 3) * s);
+                int px = sx + s * 4 + (h % Math.max(1, sw - s * 8));
+                int py = sy - s * 2 - ((h >>> 8) % 3) * s;
                 g.setColor(k % 2 == 0 ? ARC_MID : ARC_OUTER);
-                PixelDraw.block(g, gx, gy, 1);
+                PixelDraw.line(g, px - s * 2, sy - s, px, py, 1);
+                PixelDraw.line(g, px, py, px + s * 2, sy - s, 1);
             }
             return;
         }
