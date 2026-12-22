@@ -198,6 +198,8 @@ public final class World {
     private final Camera camera;
     /** Hay jugador 2: los enemigos nacen reforzados (y ya lo estaban los vivos). */
     private boolean coop;
+    /** Vista de depuración (tecla F3): pinta cápsulas de cuerpo y barrido de armas encima de los sprites. */
+    private boolean hitboxDebug;
 
     /** El tiempo va frenado, por lo que sea: sirve para que suene cada cambio una sola vez. */
     private boolean timeSlowed;
@@ -475,6 +477,21 @@ public final class World {
         return Math.max(0, 1 - deathTime / DEATH_TIME);
     }
 
+    /** Activa o desactiva la vista de depuración de armas y cuerpos ({@code F3}). */
+    public void setHitboxDebug(boolean enabled) {
+        hitboxDebug = enabled;
+    }
+
+    /** Alterna la vista de depuración de armas y cuerpos ({@code F3}). */
+    public void toggleHitboxDebug() {
+        hitboxDebug = !hitboxDebug;
+    }
+
+    /** ¿Está activa la vista de depuración de armas y cuerpos? */
+    public boolean isHitboxDebug() {
+        return hitboxDebug;
+    }
+
     /** El temblor de pantalla: cualquiera que tenga el mundo puede pedir uno. */
     public ScreenShake screenShake() {
         return screenShake;
@@ -636,6 +653,9 @@ public final class World {
         renderBlasts(g);
         renderSparks(g);
         renderPopups(g);
+        if (hitboxDebug) {
+            HitboxOverlay.render(g, players, enemies, bullets);
+        }
     }
 
     /**
