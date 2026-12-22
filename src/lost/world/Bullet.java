@@ -5,6 +5,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 
+import lost.sprite.SegmentTrack.Segment;
+
 /**
  * Bala del tirador. Va en línea recta (no le afecta la gravedad) hasta que
  * choca con algo.
@@ -20,6 +22,8 @@ import java.awt.geom.Rectangle2D;
 final class Bullet {
 
     private static final double RADIUS = 6;
+    /** Radio efectivo contra las cápsulas de cuerpo (.cuerpo): a juego con el trazo de 4 px del proyectil. */
+    private static final double BODY_RADIUS = 2;
     private static final double REFLECT_SPEED_MULTIPLIER = 1.5;
     /** Daño a un jugador: como un porrazo del guardia pesado (antes 1). */
     static final double DAMAGE = 3;
@@ -49,6 +53,8 @@ final class Bullet {
 
     private double x;
     private double y;
+    private double prevX;
+    private double prevY;
     private double vx;
     private double vy;
     private final Enemy shooter;
@@ -71,6 +77,8 @@ final class Bullet {
         this.damage = damage;
         this.x = x;
         this.y = y;
+        this.prevX = x;
+        this.prevY = y;
         this.vx = vx;
         this.vy = vy;
         this.shooter = shooter;
@@ -93,6 +101,8 @@ final class Bullet {
             trailHead = (trailHead + 1) % TRAIL;
             trailCount = Math.min(TRAIL, trailCount + 1);
         }
+        prevX = x;
+        prevY = y;
         x += vx * dt;
         y += vy * dt;
         if (world.collidesWithSolid(bounds())) {
@@ -164,6 +174,16 @@ final class Bullet {
 
     Rectangle2D.Double bounds() {
         return new Rectangle2D.Double(x - RADIUS, y - RADIUS, RADIUS * 2, RADIUS * 2);
+    }
+
+    /** Segmento barrido en el último paso con radio de impacto contra cuerpos ({@code .cuerpo}). */
+    Segment bodySegment() {
+        return new Segment(prevX, prevY, x, y, BODY_RADIUS);
+    }
+
+    /** Segmento barrido en el último paso con radio de parry (generoso para cortar balas). */
+    Segment parrySegment() {
+        return new Segment(prevX, prevY, x, y, RADIUS);
     }
 
     double getX() {

@@ -155,6 +155,70 @@ public final class SegmentTrack {
         return result;
     }
 
+    /**
+     * Como {@link #at}, pero interpolando suavemente entre fotogramas activos
+     * consecutivos para que el barrido del arma sea continuo en cada paso de
+     * simulación (sin saltos bruscos entre fotogramas de la tira). En un
+     * fotograma vacío ({@code -}) devuelve lista vacía.
+     */
+    public List<Segment> atContinuous(double progress, double centerX, double feetY, int facing, double scale) {
+        if (frames.length == 0) {
+            return List.of();
+        }
+        double u = Math.clamp(progress, 0, 1) * frames.length;
+        int idx = clampFrame((int) u);
+        double[][] raw = frames[idx];
+        if (raw.length == 0) {
+            return List.of();
+        }
+        int start = idx;
+        while (start > 0 && frames[start - 1].length == raw.length) {
+            start--;
+        }
+        int end = idx;
+        while (end + 1 < frames.length && frames[end + 1].length == raw.length) {
+            end++;
+        }
+        if (start == end) {
+            return atFrame(idx, centerX, feetY, facing, scale);
+        }
+        double span = end - start + 1;
+        double pos = Math.clamp(start + (u - start) / span * (end - start), start, end);
+        int i0 = Math.min((int) pos, end - 1);
+        int i1 = i0 + 1;
+        double frac = pos - i0;
+        double[][] a = frames[i0];
+        double[][] b = frames[i1];
+        List<Segment> result = new ArrayList<>(raw.length);
+        for (int k = 0; k < raw.length; k++) {
+            double x0 = a[k][0] + (b[k][0] - a[k][0]) * frac;
+            double y0 = a[k][1] + (b[k][1] - a[k][1]) * frac;
+            double x1 = a[k][2] + (b[k][2] - a[k][2]) * frac;
+            double y1 = a[k][3] + (b[k][3] - a[k][3]) * frac;
+            double r = a[k][4] + (b[k][4] - a[k][4]) * frac;
+            result.add(new Segment(centerX + facing * x0 * scale, feetY - y0 * scale,
+                    centerX + facing * x1 * scale, feetY - y1 * scale, r * scale));
+        }
+        return result;
+    }
+
+    /** Índice del primer fotograma del tramo activo que contiene a {@code progress}, o -1 si está en {@code -}. */
+    public int activeRunStart(double progress) {
+        if (frames.length == 0) {
+            return -1;
+        }
+        int idx = frameIndex(progress);
+        int count = frames[idx].length;
+        if (count == 0) {
+            return -1;
+        }
+        int start = idx;
+        while (start > 0 && frames[start - 1].length == count) {
+            start--;
+        }
+        return start;
+    }
+
     /** Los segmentos en ese instante de una acción (0 a 1), escalados por {@code scale}. */
     public List<Segment> at(double progress, double centerX, double feetY, int facing, double scale) {
         return atFrame(frameIndex(progress), centerX, feetY, facing, scale);

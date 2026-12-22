@@ -3,13 +3,10 @@ package lost.world;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 import lost.audio.SoundPlayer;
 import lost.sprite.Animation;
-import lost.sprite.WeaponTrack;
 
 /**
  * Enemigo a distancia. Mantiene las distancias con el jugador, apunta y
@@ -67,12 +64,11 @@ final class Gunner extends Enemy {
     private static final double LOW_SHOT_MAX_RISE = 40;
 
     // Culatazo.
-    /** Distancia entre los cuerpos a la que da un culatazo en vez de apuntar. */
-    private static final double BUTT_DISTANCE = 30;
+    /** Distancia entre los cuerpos a la que da un culatazo en vez de apuntar, ajustada al alcance de {@code culatazo.arma}. */
+    private static final double BUTT_DISTANCE = 24;
     private static final double BUTT_HEIGHT_TOLERANCE = 50;
     private static final double BUTT_WINDUP_TIME = 0.45;
     private static final double BUTT_TIME = 0.12;
-    private static final double BUTT_REACH = 45;
     /** La mitad que una bala: es para quitarse al jugador de encima, y lo empuja. */
     private static final double BUTT_DAMAGE = 1.5;
     private static final double BUTT_PUSH = 2;
@@ -83,7 +79,6 @@ final class Gunner extends Enemy {
     private static final Animation SHOOTING_LOW = Animation.load("tirador/disparar_agachado");
     private static final Animation BUTT_READY = Animation.load("tirador/aviso_culatazo");
     private static final Animation BUTT_STRIKE = Animation.load("tirador/culatazo");
-    private static final WeaponTrack BUTT_TRACK = WeaponTrack.load("tirador/culatazo");
 
     private static final Animation IDLE = Animation.load("tirador/quieto");
     private static final Animation WALK = Animation.load("tirador/andar");
@@ -225,29 +220,15 @@ final class Gunner extends Enemy {
         return phase != Phase.REPOSITION && phase != Phase.COOLDOWN;
     }
 
-    /** El culatazo: lo único suyo que golpea de cerca. */
+    /** El culatazo: lo único suyo que golpea de cerca (sigue a {@code tirador/culatazo.arma}). */
     @Override
-    Rectangle2D.Double attackHitbox() {
-        if (phase != Phase.BUTT || buttResolved) {
-            return null;
-        }
-        return new Rectangle2D.Double(facing > 0 ? x + width : x - BUTT_REACH, y + 8, BUTT_REACH, height - 24);
+    protected boolean weaponActive() {
+        return phase == Phase.BUTT && !buttResolved;
     }
 
     @Override
-    Line2D.Double weapon() {
-        if (phase != Phase.BUTT || buttResolved) {
-            return null;
-        }
-        // La pistola es corta y pega muy de cerca: cuenta también el brazo, desde el cuerpo. Si no, al
-        // jugador pegado a él le pasaría por encima de la zona de la katana y no se podría parar.
-        Line2D.Double gun = BUTT_TRACK.at(phaseTime / BUTT_TIME, centerX(), y + height, facing);
-        return new Line2D.Double(facing > 0 ? x + width : x, gun.y1, gun.x2, gun.y2);
-    }
-
-    @Override
-    double weaponRadius() {
-        return BUTT_TRACK.radius(phaseTime / BUTT_TIME);
+    protected double weaponProgress() {
+        return phaseTime / BUTT_TIME;
     }
 
     @Override
@@ -263,6 +244,7 @@ final class Gunner extends Enemy {
     @Override
     void attackResolved() {
         buttResolved = true;
+        resetWeaponSweep();
     }
 
     /** El aviso del culatazo parpadea en naranja, como los demás golpes; el disparo avisa con su línea. */
@@ -339,5 +321,8 @@ final class Gunner extends Enemy {
     private void setPhase(Phase next) {
         phase = next;
         phaseTime = 0;
+        if (next != Phase.BUTT) {
+            resetWeaponSweep();
+        }
     }
 }

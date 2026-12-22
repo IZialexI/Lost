@@ -1,8 +1,6 @@
 package lost.world;
 
 import java.awt.Color;
-import java.awt.geom.Line2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
@@ -10,7 +8,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import lost.audio.Sound;
 import lost.audio.SoundPlayer;
 import lost.sprite.Animation;
-import lost.sprite.WeaponTrack;
 
 /**
  * Enemigo cuerpo a cuerpo ágil con espada: más vida que el tirador y menos que
@@ -45,8 +42,8 @@ final class Swordsman extends Enemy {
     private static final NavGraph.Mobility MOBILITY = new NavGraph.Mobility(200, 280, true, WIDTH, HEIGHT);
     private static final double CLIMB_TIME = 0.28;
 
-    /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
-    private static final double ATTACK_DISTANCE = 90;
+    /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar, ajustada al alcance real de los tajos (.arma). */
+    private static final double ATTACK_DISTANCE = 78;
     private static final double ATTACK_HEIGHT_TOLERANCE = 90;
 
     /** Ataca algo más lento que antes (0,35 y 0,16): más fácil de leer, pero ataca más a menudo. */
@@ -57,7 +54,6 @@ final class Swordsman extends Enemy {
     /** Más agresivo: apenas se para tras un combo (antes 0,4). */
     private static final double RECOVER_TIME = 0.3;
     private static final int COMBO_HITS = 3;
-    private static final double SWORD_REACH = 120;
     /** Más daño que antes (1), por tajo y en el dash. */
     private static final double DAMAGE = 1.5;
 
@@ -85,14 +81,10 @@ final class Swordsman extends Enemy {
     /** Velocidad horizontal máxima del salto, y la del rebote en una pared. */
     private static final double JUMP_MAX_SPEED = 450;
     private static final double WALL_BOUNCE_SPEED = 600;
-    /** Cae a esta distancia del jugador (entre centros). */
-    private static final double JUMP_LANDING_GAP = 75;
+    /** Cae a esta distancia del jugador (entre centros), acorde al largo de la katana en {@code tajo_salto.arma}. */
+    private static final double JUMP_LANDING_GAP = 88;
     private static final double JUMP_WAIT_MIN = 2.5;
     private static final double JUMP_WAIT_MAX = 4;
-    /** Alcance del tajo en salto por delante del cuerpo (el cuerpo también cuenta). */
-    private static final double JUMP_SLASH_REACH = 80;
-    /** La zona que hace daño acaba a esta altura de los pies: así la espada llega antes que el golpe y se puede parar. */
-    private static final double JUMP_SLASH_FEET_MARGIN = 30;
     /** Lo que se tarda en bajar la espada al caer (luego se queda abajo). */
     private static final double JUMP_SLASH_TIME = 0.25;
 
@@ -116,18 +108,14 @@ final class Swordsman extends Enemy {
     private static final Animation JUMP_READY = load("aviso_salto");
     private static final Animation JUMP_RISE = load("salto_ataque");
     private static final Animation JUMP_SLASH = load("tajo_salto");
-    private static final WeaponTrack JUMP_SWORD = track("tajo_salto");
     /** El dash según hacia dónde va: recto, y en diagonal o vertical hacia arriba y hacia abajo. */
     private static final String[] DASH_NAMES = { "dash", "dash_diagonal_arriba", "dash_arriba", "dash_diagonal_abajo", "dash_abajo" };
     private static final Animation[] DASHES = Arrays.stream(DASH_NAMES).map(Swordsman::load).toArray(Animation[]::new);
-    private static final WeaponTrack[] DASH_SWORDS = Arrays.stream(DASH_NAMES).map(Swordsman::track).toArray(WeaponTrack[]::new);
     /** Los dos órdenes de los tajos del combo, que se alternan. */
     private static final int[][] COMBO_ORDERS = { { 0, 1, 2 }, { 1, 0, 2 } };
     /** El tajo que es una estocada: el que cierra el combo y el de después del dash. */
     private static final int THRUST = 2;
     private static final Animation WALL_RUN = load("pared_subir");
-    /** Dónde va la espada en cada tajo: la katana puede pararla. */
-    private static final WeaponTrack[] SLASH_SWORD = { track("tajo1"), track("tajo2"), track("tajo3") };
     /** Píxeles que recorre en una vuelta completa de la animación de andar. */
     private static final double WALK_CYCLE = 80;
     /** Segundos que se ve el gesto de su parry. */
@@ -403,44 +391,13 @@ final class Swordsman extends Enemy {
     }
 
     @Override
-    Rectangle2D.Double attackHitbox() {
-        if (swingResolved) {
-            return null;
-        }
-        if (phase == Phase.DASH) {
-            return bounds(); // En el dash el daño es el propio cuerpo.
-        }
-        if (phase == Phase.JUMP && fallTime > 0) {
-            double left = facing > 0 ? x : x - JUMP_SLASH_REACH;
-            return new Rectangle2D.Double(left, y + 10, width + JUMP_SLASH_REACH, height - 10 - JUMP_SLASH_FEET_MARGIN);
-        }
-        if (phase != Phase.SLASH) {
-            return null;
-        }
-        double left = facing > 0 ? x + width : x - SWORD_REACH;
-        return new Rectangle2D.Double(left, y + 10, SWORD_REACH, height - 20);
-    }
-
-    /** La espada mientras corta (tajo o dash), hasta que el golpe se resuelve. */
-    @Override
-    Line2D.Double weapon() {
-        WeaponTrack sword = currentSword();
-        return sword == null || swingResolved ? null : sword.at(swordProgress(), centerX(), y + height, facing);
+    protected boolean weaponActive() {
+        return !swingResolved && (phase == Phase.SLASH || phase == Phase.DASH || (phase == Phase.JUMP && fallTime > 0));
     }
 
     @Override
-    double weaponRadius() {
-        WeaponTrack sword = currentSword();
-        return sword == null ? 0 : sword.radius(swordProgress());
-    }
-
-    private WeaponTrack currentSword() {
-        return switch (phase) {
-            case SLASH -> SLASH_SWORD[currentSlash()];
-            case DASH -> DASH_SWORDS[dashPose];
-            case JUMP -> fallTime > 0 ? JUMP_SWORD : null; // Subiendo la lleva atrás: aún no corta.
-            default -> null;
-        };
+    protected double weaponProgress() {
+        return swordProgress();
     }
 
     private double swordProgress() {
@@ -459,6 +416,7 @@ final class Swordsman extends Enemy {
     @Override
     void attackResolved() {
         swingResolved = true;
+        resetWeaponSweep();
     }
 
     /** El parry del jugador contra su dash no le afecta: ni aturdido ni estamina. */
@@ -573,10 +531,6 @@ final class Swordsman extends Enemy {
         return false;
     }
 
-    private static WeaponTrack track(String name) {
-        return WeaponTrack.load(FOLDER + "/" + name);
-    }
-
     private static Animation load(String name) {
         return Animation.load(FOLDER + "/" + name);
     }
@@ -584,5 +538,6 @@ final class Swordsman extends Enemy {
     private void setPhase(Phase next) {
         phase = next;
         phaseTime = 0;
+        resetWeaponSweep();
     }
 }

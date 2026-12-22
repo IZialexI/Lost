@@ -647,6 +647,12 @@ final class Drone extends Enemy {
         return (isAlert() ? COMBAT : FLYING).loop(age, 14);
     }
 
+    @Override
+    protected double bodyFeetY() {
+        double bob = falling ? 0 : Math.sin(age * BOB_SPEED + bobPhase) * BOB_AMPLITUDE;
+        return y + height + bob;
+    }
+
     /** Se balancea suavemente en el aire; al caer, da vueltas hacia donde lo han lanzado. */
     @Override
     void render(Graphics2D g) {

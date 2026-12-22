@@ -1,15 +1,12 @@
 package lost.world;
 
 import java.awt.Color;
-import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 import lost.audio.SoundPlayer;
 import lost.sprite.Animation;
 import lost.sprite.Sprite;
-import lost.sprite.WeaponTrack;
 
 /**
  * Enemigo cuerpo a cuerpo con una porra. Va a por el jugador y, cuando lo
@@ -46,8 +43,8 @@ final class Brute extends Enemy {
     private static final NavGraph.Mobility MOBILITY = new NavGraph.Mobility(175, 120, false, WIDTH, HEIGHT);
     private static final double CLIMB_TIME = 0.75;
 
-    /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar. */
-    private static final double ATTACK_DISTANCE = 60;
+    /** Distancia (entre los bordes de los cuerpos) a la que empieza a atacar, ajustada al alcance real de la porra (.arma). */
+    private static final double ATTACK_DISTANCE = 42;
     /** No ataca si el jugador está mucho más arriba o abajo, por ejemplo en una plataforma. */
     private static final double ATTACK_HEIGHT_TOLERANCE = 90;
 
@@ -63,8 +60,6 @@ final class Brute extends Enemy {
     private static final double RECOVER_TIME = 0.8;
     /** Porrazos del combo: tras el último viene la recuperación larga. */
     private static final int COMBO_HITS = 2;
-    /** La porra eléctrica es corta (15 px de arte, antes 24): el alcance del golpe baja con ella. */
-    private static final double CLUB_REACH = 64;
     /** Mucho daño (antes 2 y 3): medio jugador por porrazo. */
     private static final double DAMAGE = 3;
     private static final double LAST_HIT_DAMAGE = 3;
@@ -76,46 +71,32 @@ final class Brute extends Enemy {
     private static final Animation RAISE_CLUB = Animation.load("bruto/aviso");
     private static final Animation CLUB_SWING = Animation.load("bruto/porrazo");
     private static final Animation RECOVERING = Animation.load("bruto/recuperar");
-    /** Dónde va la porra en cada fotograma del porrazo: la katana puede pararla. */
-    private static final WeaponTrack CLUB_TRACK = WeaponTrack.load("bruto/porrazo");
     /** Píxeles que recorre en una vuelta completa de la animación de andar. */
     private static final double WALK_CYCLE = 72;
 
     private enum Phase { CHASE, WINDUP, SWING, RECOVER }
 
     /**
-     * Un ataque: cuándo lo empieza, lo que avisa y lo que dura, su zona de
-     * golpe (alcance hacia delante y franja del cuerpo, desde arriba) y su
-     * dibujo con el recorrido de la porra.
+     * Un ataque: cuándo lo empieza, lo que avisa y lo que dura, y su dibujo
+     * (el daño y el parry siguen al {@code .arma} de la tira {@code strike}).
      */
     private enum Attack {
-        CLUB(ATTACK_DISTANCE, WINDUP_TIME, SWING_TIME, CLUB_REACH, 10, HEIGHT - 10, RAISE_CLUB, CLUB_SWING, CLUB_TRACK),
-        THRUST(70, 0.6, 0.15, 80, 18, 45, Animation.load("bruto/aviso_estocada"),
-                Animation.load("bruto/estocada"), WeaponTrack.load("bruto/estocada")),
-        SWEEP(ATTACK_DISTANCE, 0.6, 0.15, CLUB_REACH, 50, HEIGHT, Animation.load("bruto/aviso_barrido"),
-                Animation.load("bruto/barrido"), WeaponTrack.load("bruto/barrido"));
+        CLUB(ATTACK_DISTANCE, WINDUP_TIME, SWING_TIME, RAISE_CLUB, CLUB_SWING),
+        THRUST(48, 0.6, 0.15, Animation.load("bruto/aviso_estocada"), Animation.load("bruto/estocada")),
+        SWEEP(ATTACK_DISTANCE, 0.6, 0.15, Animation.load("bruto/aviso_barrido"), Animation.load("bruto/barrido"));
 
         final double distance;
         final double windup;
         final double swing;
-        final double reach;
-        final double top;
-        final double bottom;
         final Animation warning;
         final Animation strike;
-        final WeaponTrack track;
 
-        Attack(double distance, double windup, double swing, double reach, double top, double bottom,
-                Animation warning, Animation strike, WeaponTrack track) {
+        Attack(double distance, double windup, double swing, Animation warning, Animation strike) {
             this.distance = distance;
             this.windup = windup;
             this.swing = swing;
-            this.reach = reach;
-            this.top = top;
-            this.bottom = bottom;
             this.warning = warning;
             this.strike = strike;
-            this.track = track;
         }
     }
 
@@ -242,22 +223,13 @@ final class Brute extends Enemy {
     }
 
     @Override
-    Rectangle2D.Double attackHitbox() {
-        if (phase != Phase.SWING || swingResolved) {
-            return null;
-        }
-        double left = facing > 0 ? x + width : x - attack.reach;
-        return new Rectangle2D.Double(left, y + attack.top, attack.reach, attack.bottom - attack.top);
+    protected boolean weaponActive() {
+        return phase == Phase.SWING && !swingResolved;
     }
 
     @Override
-    Line2D.Double weapon() {
-        return phase == Phase.SWING && !swingResolved ? attack.track.at(swingProgress(), centerX(), y + height, facing) : null;
-    }
-
-    @Override
-    double weaponRadius() {
-        return attack.track.radius(swingProgress());
+    protected double weaponProgress() {
+        return swingProgress();
     }
 
     private double swingProgress() {
@@ -282,12 +254,14 @@ final class Brute extends Enemy {
     @Override
     void attackResolved() {
         swingResolved = true;
+        resetWeaponSweep();
     }
 
     @Override
     void attackLanded() {
         swingResolved = true;
         comboLanded = true;
+        resetWeaponSweep();
     }
 
     @Override
@@ -353,5 +327,8 @@ final class Brute extends Enemy {
     private void setPhase(Phase next) {
         phase = next;
         phaseTime = 0;
+        if (next != Phase.SWING) {
+            resetWeaponSweep();
+        }
     }
 }

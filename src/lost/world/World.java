@@ -179,6 +179,7 @@ public final class World {
     /** Cuántos sólidos había al hacer el grafo. */
     private int navSolids;
     private final Effects effects = new Effects();
+    private final CombatResolver combat = new CombatResolver();
     private final Lighting lighting;
     private final Rain rain;
     private final List<Enemy> enemies = new ArrayList<>();
@@ -391,14 +392,20 @@ public final class World {
         for (Bullet bullet : bullets) {
             bullet.update(this, enemyDt);
         }
+        for (Player player : players) {
+            player.sampleWeapon();
+        }
+        for (Enemy enemy : enemies) {
+            enemy.sampleWeapon();
+        }
 
-        resolveParries(); // Antes que los golpes enemigos: la katana que llega a tiempo los para.
+        combat.resolveParries(this, players, enemies, bullets); // Antes que los golpes enemigos: la katana los para.
         if (!isCutscene()) { // Empezada la cinemática ya no se puede caer.
-            resolveEnemyAttacks();
-            resolveBullets();
+            combat.resolveEnemyAttacks(this, players, enemies);
+            combat.resolveBullets(this, players, enemies, bullets);
         }
         reflectBulletsOnSpecialDash();
-        resolvePlayerAttack();
+        combat.resolvePlayerAttacks(this, players, enemies);
         resolvePiercing();
         resolveThrownEnemies();
         resolveSlideTrips();
@@ -1351,155 +1358,20 @@ public final class World {
         sounds.play(Sound.SHOT);
     }
 
-    /** Porrazos de los enemigos contra los jugadores: alcanza a quien esté en la zona. */
-    private void resolveEnemyAttacks() {
-        for (Enemy enemy : enemies) {
-            Rectangle2D.Double hitbox = enemy.attackHitbox();
-            if (hitbox == null) {
-                continue;
-            }
-            for (Player player : players) {
-                if (player.isOutOfReach() || !hitbox.intersects(player.bounds())) {
-                    continue;
-                }
-                Player.HitOutcome outcome = player.receiveAttack(enemy, enemy.centerX(), enemy.attackDamageScaled(),
-                        enemy.attackPush());
-                switch (outcome) {
-                    case PERFECT_DODGE -> {
-                        enemy.attackResolved();
-                        popup("¡ESQUIVA PERFECTA!", player);
-                        enemy.dashedThrough(player, true);
-                    }
-                    case HIT -> enemy.attackLanded();
-                    case AVOIDED -> {
-                        // Se esquiva solo mientras dura el dash: si el golpe sigue
-                        // activo cuando acaba, aún puede dar.
-                        enemy.dashedThrough(player, false);
-                    }
-                }
-            }
-        }
+    /** Resolutor central de combate (expone el último contacto para pruebas e inspección). */
+    CombatResolver combat() {
+        return combat;
     }
 
-    /**
-     * Parry: la zona de la katana, mientras corta, toca un arma enemiga
-     * peligrosa (porra, espada) o una bala. El golpe enemigo ya no da
-     * (cuenta como resuelto) y la bala sale devuelta hacia su tirador; el
-     * jugador gana poder y puede encadenar. El tajo sigue: si además toca el
-     * cuerpo, también le da, en {@link #resolvePlayerAttack}.
-     */
-    private void resolveParries() {
-        for (Player player : players) {
-            Rectangle2D.Double zone = player.attackHitbox();
-            if (zone == null) {
-                continue;
-            }
-            for (Enemy enemy : enemies) {
-                Line2D.Double weapon = enemy.weapon();
-                if (weapon == null || !touches(zone, weapon, enemy.weaponRadius())) {
-                    continue;
-                }
-                player.parryWith(enemy);
-                enemy.attackResolved();
-                parry(enemy);
-                clash(closestPoint(weapon, zone.getCenterX(), zone.getCenterY()));
-            }
-            for (Bullet bullet : bullets) {
-                if (bullet.isAlive() && !bullet.isReflected() && zone.intersects(bullet.bounds())) {
-                    bullet.reflect();
-                    player.parryWith(bullet.getShooter());
-                    popup("PARRY", player);
-                    clash(new Point2D.Double(bullet.getX(), bullet.bounds().getCenterY()));
-                }
-            }
-        }
-    }
-
-    /** ¿El arma (un segmento con grosor) toca la zona? Se ensancha la zona con el grosor: basta para esto. */
-    private static boolean touches(Rectangle2D.Double zone, Line2D.Double weapon, double radius) {
-        return new Rectangle2D.Double(zone.x - radius, zone.y - radius, zone.width + 2 * radius, zone.height + 2 * radius)
-                .intersectsLine(weapon);
-    }
-
-    /** El punto del segmento más cercano a (x, y): ahí salta la chispa. */
-    private static Point2D.Double closestPoint(Line2D.Double line, double x, double y) {
-        double dx = line.x2 - line.x1;
-        double dy = line.y2 - line.y1;
-        double length2 = dx * dx + dy * dy;
-        double t = length2 == 0 ? 0 : Math.clamp(((x - line.x1) * dx + (y - line.y1) * dy) / length2, 0, 1);
-        return new Point2D.Double(line.x1 + t * dx, line.y1 + t * dy);
-    }
-
-    /** Chispa y temblor pequeño en el punto del choque. */
-    private void clash(Point2D.Double where) {
-        sparks.add(new Spark(where.x, where.y, clock));
+    /** Chispa y temblor pequeño en el punto exacto de un choque de armas o parry. */
+    void clashAt(double x, double y) {
+        sparks.add(new Spark(x, y, clock));
         screenShake.shake(SHAKE_PARRY, SHAKE_PARRY_TIME);
     }
 
-    private void resolveBullets() {
-        for (Bullet bullet : bullets) {
-            if (!bullet.isAlive()) {
-                continue;
-            }
-            if (bullet.isReflected()) {
-                for (Enemy enemy : enemies) {
-                    if (enemy.isAlive() && bullet.bounds().intersects(enemy.bounds())) {
-                        bullet.destroy();
-                        enemy.takeBullet(bullet.speedX(), bullet.speedY());
-                        parry(enemy);
-                        break;
-                    }
-                }
-            } else {
-                // Una bala solo puede alcanzar a un jugador: al primero que la toca.
-                for (Player player : players) {
-                    if (!player.isAlive() || player.isOutOfReach() || !bullet.bounds().intersects(player.bounds())) {
-                        continue;
-                    }
-                    switch (player.receiveAttack(bullet.getShooter(), bullet.getX(), bullet.getDamage(), 1)) {
-                        case PERFECT_DODGE -> popup("¡ESQUIVA PERFECTA!", player);
-                        case HIT -> bullet.destroy();
-                        case AVOIDED -> {
-                            // La bala sigue su camino.
-                        }
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    private void resolvePlayerAttack() {
-        for (Player player : players) {
-            Rectangle2D.Double hitbox = player.attackHitbox();
-            if (hitbox == null) {
-                continue;
-            }
-            for (Enemy enemy : enemies) {
-                // Un golpe que ya le ha dado no se puede parryar a mitad: la zona de golpe dura varios pasos.
-                if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && !player.hasHit(enemy)
-                        && enemy.blocksPlayerAttack(player)) {
-                    // El enemigo le hace parry: el golpe no cuenta y el jugador se queda sin atacar un rato.
-                    player.attackParried();
-                    popup("PARRY", enemy);
-                    break;
-                }
-                if (enemy.isAlive() && hitbox.intersects(enemy.bounds()) && player.registerHit(enemy)) {
-                    Point2D.Double strike = player.strikeDirection();
-                    if (enemy.strikeAway(strike.x, strike.y)) {
-                        continue; // Cae de un golpe hacia donde iba (el dron): sin vida ni estamina.
-                    }
-                    boolean wasBroken = enemy.isBroken();
-                    int direction = awayFrom(player, enemy);
-                    if (player.isFinisher()) {
-                        enemy.takeFinisher(player.attackDamage(), player.attackStaminaLoss(), direction, player.attackKnockback());
-                    } else {
-                        enemy.takeHit(player.attackDamage(), player.attackStaminaLoss(), direction, player.attackKnockback());
-                    }
-                    announceBreak(enemy, wasBroken);
-                }
-            }
-        }
+    /** Efecto común de cualquier parry (llamado desde {@link CombatResolver}). */
+    void parryEnemy(Enemy enemy) {
+        parry(enemy);
     }
 
     /**
@@ -1733,7 +1605,7 @@ public final class World {
     }
 
     /** Avisa con un texto si el enemigo se acaba de quedar sin estamina. */
-    private void announceBreak(Enemy enemy, boolean wasBroken) {
+    void announceBreak(Enemy enemy, boolean wasBroken) {
         if (!wasBroken && enemy.isBroken()) {
             popup("¡ROTO!", enemy);
         }

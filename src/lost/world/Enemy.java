@@ -6,11 +6,13 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import lost.audio.Sound;
 import lost.audio.SoundPlayer;
 import lost.sprite.Animation;
+import lost.sprite.SegmentTrack.Segment;
 import lost.sprite.Sprite;
 
 /**
@@ -269,6 +271,8 @@ abstract class Enemy extends Entity {
     private boolean fallingFromClimb;
     private final Animation climbAnimation;
     private final Animation jumpAnimation;
+    /** Barrido del arma entre el paso anterior y el actual, cuando está en fase activa de golpe. */
+    private final WeaponTracker weaponTracker = new WeaponTracker();
 
     /** Velocidad a la que quiere andar; la decide {@link #think}. */
     protected double walkSpeed;
@@ -647,26 +651,94 @@ abstract class Enemy extends Entity {
         return null;
     }
 
-    /**
-     * Zona que hace daño en este paso, o {@code null} si no está golpeando.
-     * Solo los enemigos cuerpo a cuerpo la tienen.
-     */
-    Rectangle2D.Double attackHitbox() {
-        return null;
+    /** ¿Está el arma en la parte activa del golpe (puede dañar y se puede parar)? */
+    protected boolean weaponActive() {
+        return false;
+    }
+
+    /** Altura de los pies al alinear las cápsulas de {@code .cuerpo}; el dron suma su balanceo. */
+    protected double bodyFeetY() {
+        return y + height;
+    }
+
+    /** Cápsulas del cuerpo en el fotograma actual (respaldo: {@code quieto.cuerpo} o la caja). */
+    List<Segment> bodySegments() {
+        Animation.Frame frame = Animation.frameOf(visibleFrame());
+        if (frame != null) {
+            List<Segment> body = frame.animation().bodyAt(frame.index(), centerX(), bodyFeetY(), drawFacing());
+            if (body != null) {
+                return body;
+            }
+        }
+        return HitGeometry.boxAsSegments(bounds());
+    }
+
+    /** Avance de 0 a 1 dentro de la animación de ataque actual (para barrido continuo de {@code .arma}). */
+    protected double weaponProgress() {
+        return 0;
+    }
+
+    /** Actualiza el barrido del arma para este paso de simulación. */
+    void sampleWeapon() {
+        if (!isAlive() || isStunned() || !weaponActive()) {
+            weaponTracker.reset();
+            return;
+        }
+        Animation.Frame frame = Animation.frameOf(visibleFrame());
+        if (frame == null) {
+            weaponTracker.reset();
+            return;
+        }
+        weaponTracker.update(frame.animation(), weaponProgress(), centerX(), bodyFeetY(), drawFacing());
+    }
+
+    /** Limpia el barrido cuando un golpe se resuelve o se corta. */
+    protected final void resetWeaponSweep() {
+        weaponTracker.reset();
+    }
+
+    /** Barrido del arma en este paso (vacío si no está golpeando). */
+    HitGeometry.Sweep weaponSweep() {
+        if (!isAlive() || isStunned() || !weaponActive()) {
+            return HitGeometry.Sweep.EMPTY;
+        }
+        HitGeometry.Sweep sweep = weaponTracker.current();
+        if (!sweep.isEmpty()) {
+            return sweep;
+        }
+        // Si se consulta antes de sampleWeapon() (p. ej. tras cambiar de fase en una prueba), se lee el fotograma actual.
+        Animation.Frame frame = Animation.frameOf(visibleFrame());
+        if (frame == null) {
+            return HitGeometry.Sweep.EMPTY;
+        }
+        List<Segment> curr = frame.animation().weaponAt(frame.index(), centerX(), bodyFeetY(), drawFacing());
+        return curr.isEmpty() ? HitGeometry.Sweep.EMPTY : new HitGeometry.Sweep(List.of(curr));
     }
 
     /**
-     * El arma mientras es peligrosa (en la parte del golpe que hace daño, no
-     * en el aviso ni en reposo), o {@code null}. Si la katana del jugador la
-     * toca, es parry. Sigue al dibujo del golpe: ver {@link lost.sprite.WeaponTrack}.
+     * Caja envolvente del arma activa en este paso, o {@code null} si no está golpeando.
+     */
+    Rectangle2D.Double attackHitbox() {
+        return weaponSweep().bounds();
+    }
+
+    /**
+     * Primer segmento del arma mientras es peligrosa (en la parte del golpe que hace daño),
+     * o {@code null}. Sigue al dibujo del golpe mediante {@code .arma}.
      */
     Line2D.Double weapon() {
-        return null;
+        List<Segment> segs = weaponSweep().current();
+        if (segs.isEmpty()) {
+            return null;
+        }
+        Segment s = segs.get(0);
+        return new Line2D.Double(s.x0(), s.y0(), s.x1(), s.y1());
     }
 
     /** Medio grosor del arma de {@link #weapon()}, en píxeles de pantalla. */
     double weaponRadius() {
-        return 0;
+        List<Segment> segs = weaponSweep().current();
+        return segs.isEmpty() ? 0 : segs.get(0).radius();
     }
 
     /** Daño del ataque cuerpo a cuerpo. */
