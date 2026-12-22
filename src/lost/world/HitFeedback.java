@@ -108,6 +108,29 @@ final class HitFeedback {
         pulse(-1, Rumble.Pulse.HEAVY_HIT);
     }
 
+    /** Rotura de un panel de cristal: destello cian y pulso breve en el mando. */
+    void onGlassBreak(double x, double y, double dirX, double dirY, int playerIndex) {
+        effects.deflect(x, y, dirX, dirY, true);
+        pulse(playerIndex, Rumble.Pulse.HIT);
+    }
+
+    /** Detonación de un nodo de combate (energía o pulso): parada ligera, chispas y vibración fuerte. */
+    void onPropBlast(double x, double y, boolean emp, int playerIndex) {
+        if (emp) {
+            effects.deflect(x, y, 0, -1, true);
+        } else {
+            effects.hitSparks(x, y, 0, -1, 14, true);
+        }
+        hitStop.trigger(HitStop.Kind.LIGHT);
+        pulse(playerIndex, Rumble.Pulse.HEAVY_HIT);
+    }
+
+    /** Contacto de un jugador con un peligro ambiental activo (láser o suelo electrificado). */
+    void onHazardHit(double x, double y, double dirX, double dirY, int playerIndex) {
+        effects.hitSparks(x, y, dirX, dirY, 10, true);
+        pulse(playerIndex, Rumble.Pulse.PLAYER_HIT);
+    }
+
     private void pulse(int playerIndex, Rumble.Pulse pulse) {
         if (pulse != null && GameOptions.vibration()) {
             rumble.play(playerIndex, pulse);

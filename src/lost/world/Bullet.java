@@ -102,6 +102,10 @@ final class Bullet {
         prevY = y;
         x += vx * dt;
         y += vy * dt;
+        if (world.interactive().hitBullet(world, this)) {
+            alive = false;
+            return;
+        }
         if (world.collidesWithSolid(bounds())) {
             alive = false;
             world.effects().impact(x, y, angle());
@@ -185,6 +189,14 @@ final class Bullet {
 
     double getX() {
         return x;
+    }
+
+    double prevX() {
+        return prevX;
+    }
+
+    double prevY() {
+        return prevY;
     }
 
     Enemy getShooter() {

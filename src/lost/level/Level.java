@@ -36,12 +36,19 @@ import java.util.List;
  * @param rains    tramos horizontales a la intemperie, donde llueve.
  * @param hideouts escondites donde Eclipse puede meterse (contenedor, armario, taquilla).
  * @param ducts    conductos de ventilación, con sus rejillas.
+ * @param covers   coberturas bajas tácticas (bloquean balas y vista al agacharse detrás).
+ * @param glasses  paneles de cristal rompibles (bloquean paso y balas hasta romperse).
+ * @param nodes    objetos de combate (nodos de energía o pulso que detonan al golpearlos o dispararles).
+ * @param lasers   haces láser que alternan encendido, apagado y aviso.
+ * @param electricFloors tramos de suelo electrificado cíclicos.
+ * @param steamJets chorros de vapor intermitentes (empujan y tapan visión).
  */
 public record Level(String name, String subtitle, double width, double height, String next, String far, Point2D.Double start,
         List<Block> blocks, List<CameraZone> cameras, List<Section> sections, List<Room> rooms,
         List<EnemySpawn> enemies, Elevator elevator, List<Backdrop> backdrops, List<Decor> decor,
         List<Ambient> ambients, List<Light> lights, Exit exit, List<Rain> rains, String music, List<Hideout> hideouts,
-        List<Duct> ducts) {
+        List<Duct> ducts, List<Cover> covers, List<Glass> glasses, List<CombatNode> nodes, List<Laser> lasers,
+        List<ElectricFloor> electricFloors, List<SteamJet> steamJets) {
 
     /** Cómo se ve un sólido. Las paredes y los suelos se distinguen por la textura; lo invisible no se pinta. */
     public enum Material { FLOOR, WALL, PLATFORM, CEILING, INVISIBLE }
@@ -161,5 +168,80 @@ public record Level(String name, String subtitle, double width, double height, S
      * {@code intensity}, de 0 a 1.
      */
     public record Light(LightType type, double x, double y, double radius, int rgb, double intensity, Flicker flicker) {
+    }
+
+    /** Cobertura baja táctica: bloquea balas y vista al agacharse detrás; se puede saltar encima. */
+    public record Cover(Rectangle2D.Double box) {
+    }
+
+    /** Panel de cristal rompible: bloquea paso y balas mientras está entero; deja ver a través. */
+    public record Glass(Rectangle2D.Double box) {
+    }
+
+    /** Tipo de objeto de combate: energía (descarga dañina + aturdimiento) o pulso (PEM rompe-estamina). */
+    public enum NodeType {
+        ENERGY("energia"), PULSE("pulso");
+
+        private final String word;
+
+        NodeType(String word) {
+            this.word = word;
+        }
+
+        public String word() {
+            return word;
+        }
+    }
+
+    /** Objeto de combate apoyado en el suelo en ({@code x}, {@code feetY}) (centro de la base). */
+    public record CombatNode(NodeType type, double x, double feetY) {
+    }
+
+    /**
+     * Haz láser entre ({@code x1}, {@code y1}) y ({@code x2}, {@code y2}).
+     * {@code offTime == 0} significa fijo; si es positivo, los últimos 0,50 s son aviso visible.
+     */
+    public record Laser(double x1, double y1, double x2, double y2, double onTime, double offTime, double phase) {
+    }
+
+    /**
+     * Tramo de suelo electrificado en la cara superior ({@code x}, {@code y}) de ancho {@code width}.
+     * {@code offTime == 0} significa fijo; si es positivo, los últimos 0,55 s son aviso visible.
+     */
+    public record ElectricFloor(double x, double y, double width, double onTime, double offTime, double phase) {
+    }
+
+    /** Dirección cardinal de un chorro de vapor. */
+    public enum Direction {
+        UP("arriba", 0, -1), DOWN("abajo", 0, 1), LEFT("izq", -1, 0), RIGHT("der", 1, 0);
+
+        private final String word;
+        private final int dx;
+        private final int dy;
+
+        Direction(String word, int dx, int dy) {
+            this.word = word;
+            this.dx = dx;
+            this.dy = dy;
+        }
+
+        public String word() {
+            return word;
+        }
+
+        public int dx() {
+            return dx;
+        }
+
+        public int dy() {
+            return dy;
+        }
+    }
+
+    /**
+     * Chorro de vapor desde la boquilla ({@code x}, {@code y}) en {@code direction} con alcance {@code length}.
+     * {@code offTime == 0} significa fijo; si es positivo, los últimos 0,50 s son aviso visible.
+     */
+    public record SteamJet(double x, double y, Direction direction, double length, double onTime, double offTime, double phase) {
     }
 }

@@ -813,6 +813,41 @@ final class Player extends Entity {
     }
 
     /**
+     * Daño ambiental (láser, suelo electrificado o nodo detonado por un enemigo):
+     * respeta invulnerabilidad, remates y ocultación; si {@code dashAvoids} es cierto,
+     * el dash atraviesa el peligro sin activar esquiva perfecta ni cámara lenta.
+     */
+    boolean receiveHazardDamage(double fromX, double damage, double pushX, double pushY, boolean dashAvoids) {
+        if (state == State.DEAD || isTakingDown() || isOutOfReach() || invulnerability > 0 || counterWindow > 0) {
+            return false;
+        }
+        if (dashAvoids && (state == State.DASH || state == State.SPECIAL_DASH)) {
+            return false;
+        }
+        health -= damage;
+        sounds.play(Sound.HIT);
+        if (state == State.HEAL) {
+            sounds.stop(Sound.HEAL);
+        }
+        invulnerability = HURT_INVULNERABILITY;
+        kickWindow = 0;
+        comboStep = 0;
+        comboTimer = 0;
+        parryChain = false;
+        if (state == State.SLIDE) {
+            endSlide();
+        }
+        attackBuffer.clear();
+        justFell = health <= 0;
+        setHitDirection(centerX() >= fromX ? 1 : -1, -0.4);
+        struck(justFell ? Impact.FATAL : Impact.HEAVY);
+        setState(justFell ? State.DEAD : State.NORMAL);
+        vx = pushX;
+        vy = pushY;
+        return true;
+    }
+
+    /**
      * Parry: la katana, mientras corta, ha tocado el arma peligrosa de
      * {@code source} o una de sus balas antes de que le diera. {@link World}
      * se encarga de lo que le pasa al enemigo y a la bala; aquí, lo que gana
