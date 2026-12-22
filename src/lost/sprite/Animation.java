@@ -4,6 +4,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.imageio.ImageIO;
@@ -24,25 +26,100 @@ import javax.imageio.ImageIO;
  */
 public final class Animation {
 
+    /** Identifica a qué animación y fotograma pertenece una imagen devuelta por {@link Animation}. */
+    public record Frame(Animation animation, int index) {
+    }
+
     private static final String FOLDER = "/sprites/";
     private static final String EXTENSION = ".png";
 
     /** Las ya leídas: cada enemigo que aparece pide las suyas, pero el fichero se lee una vez. */
     private static final Map<String, Animation> LOADED = new HashMap<>();
 
-    private final BufferedImage[] frames;
+    /** Mapa inverso de cada subimagen a su animación y fotograma, para alinear {@code .cuerpo} y {@code .arma}. */
+    private static final Map<BufferedImage, Frame> FRAMES = new IdentityHashMap<>();
 
-    private Animation(BufferedImage strip) {
+    private final String name;
+    private final BufferedImage[] frames;
+    private boolean bodyLoaded;
+    private SegmentTrack bodyTrack;
+    private boolean weaponLoaded;
+    private SegmentTrack weaponTrack;
+
+    private Animation(String name, BufferedImage strip) {
+        this.name = name;
         int size = strip.getHeight();
         frames = new BufferedImage[strip.getWidth() / size];
         for (int i = 0; i < frames.length; i++) {
             frames[i] = strip.getSubimage(i * size, 0, size, size);
+            FRAMES.put(frames[i], new Frame(this, i));
         }
     }
 
     /** @param name carpeta del personaje y nombre de la tira, como {@code "jugador/correr"}. */
     public static Animation load(String name) {
-        return LOADED.computeIfAbsent(name, key -> new Animation(read(FOLDER + key + EXTENSION)));
+        return LOADED.computeIfAbsent(name, key -> new Animation(key, read(FOLDER + key + EXTENSION)));
+    }
+
+    /** Identifica la animación y el índice de fotograma de una imagen devuelta por esta clase, o {@code null}. */
+    public static Frame frameOf(BufferedImage image) {
+        return FRAMES.get(image);
+    }
+
+    /**
+     * Escala de píxeles de arte a píxeles de pantalla para esa tira. Centralizada aquí para que
+     * cambiar la escala por personaje no toque el resto del combate ni las pistas.
+     */
+    public static double scaleFor(String name) {
+        return Sprite.SCALE;
+    }
+
+    /** Nombre de la tira, como {@code "jugador/correr"}. */
+    public String name() {
+        return name;
+    }
+
+    /** Número de fotogramas de la tira. */
+    public int frameCount() {
+        return frames.length;
+    }
+
+    /** Escala de píxeles de arte a pantalla de esta tira. */
+    public double scale() {
+        return scaleFor(name);
+    }
+
+    /** Pista de cuerpo ({@code .cuerpo}) con respaldo en {@code quieto.cuerpo}, o {@code null} si falta todo. */
+    public SegmentTrack body() {
+        if (!bodyLoaded) {
+            bodyTrack = SegmentTrack.loadBody(name);
+            bodyLoaded = true;
+        }
+        return bodyTrack;
+    }
+
+    /** Pista de arma ({@code .arma}) de esta tira, o {@code null} si no es un ataque. */
+    public SegmentTrack weapon() {
+        if (!weaponLoaded) {
+            weaponTrack = SegmentTrack.loadWeaponOptional(name);
+            weaponLoaded = true;
+        }
+        return weaponTrack;
+    }
+
+    /**
+     * Cápsulas de cuerpo en ese fotograma, en coordenadas de mundo, o {@code null}
+     * si el personaje no tiene ninguna pista {@code .cuerpo}.
+     */
+    public List<SegmentTrack.Segment> bodyAt(int frameIndex, double centerX, double feetY, int facing) {
+        SegmentTrack track = body();
+        return track == null ? null : track.atFrame(frameIndex, centerX, feetY, facing, scale());
+    }
+
+    /** Segmentos de arma en ese fotograma, en coordenadas de mundo (vacía si no hace daño). */
+    public List<SegmentTrack.Segment> weaponAt(int frameIndex, double centerX, double feetY, int facing) {
+        SegmentTrack track = weapon();
+        return track == null ? List.of() : track.atFrame(frameIndex, centerX, feetY, facing, scale());
     }
 
     /** Se repite sin parar a ese ritmo: respirar, estar aturdido... */
