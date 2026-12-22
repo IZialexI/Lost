@@ -1123,6 +1123,68 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
   enemigo que recibe un golpe y naranja (o cian, en el dash del ninja) en los avisos.
   El jugador 2 no lleva tinte: se distingue por el acento naranja (ver arriba).
 
+#### Resolución nativa y generador nuevo (22/12/2026, rama `dic22/arte-base`)
+Para ganar cuatro veces más píxeles de detalle sin cambiar el tamaño de los personajes en pantalla,
+el motor admite **escala por personaje** (`Sprite.scaleOf(String name)`): conviven las tiras viejas
+(escala 2 por defecto) con personajes nuevos a **resolución nativa** (1 px de arte = 1 px de pantalla,
+escala 1). Un personaje pasa a escala 1 poniendo un fichero `res/sprites/<personaje>/escala` con `1`
+(o en memoria con `Sprite.setScale`), sin tocar código de `Player`, `Enemy` ni las tiras que sigan a
+escala 2. `Animation` etiqueta cada fotograma con su personaje para que `Sprite.draw`, `Sprite.secondPlayer`
+y `Sprite.electricTip` apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo
+`Sprite.scaleOf(name)`.
+
+- **Decisión técnica (probada con `eclipse_lamina.png`)**: se han probado los dos caminos sobre las
+  mismas tres animaciones de Eclipse con dos espadas (`quieto` 8 f, `correr` 10 f, `ataque1` 10 f) y
+  comparado a 1× sobre salas oscuras de las tres pantallas y ampliados ×3 (capturas en
+  `orq/capturas/arte-base/`):
+  - **Camino elegido — por código usando las láminas de Nano Banana como referencia visual**:
+    ofrece pixel art nítido sin píxeles sueltos (`sueltos=0`), paleta cerrada estricta, separación
+    clara de placas de armadura y rostro sobre fondos oscuros a 1×, filos luminosos continuos en las
+    dos espadas a cualquier ángulo, flexión natural de tobillos/articulaciones y capa con inercia
+    sin costuras en cualquier postura extrema (pared, deslizamiento, voltereta, conductos). Además
+    escala a las 41 tiras de Eclipse y a todos los enemigos sin depender de láminas troceadas para
+    cada postura.
+  - **Camino descartado como base — recorte directo de piezas de la lámina (`piezas.py`)**:
+    incluso con recorte por inundación del magenta, pre-filtrado de caja, capa troceada con inercia
+    y cuantización a la misma paleta de 32 colores, reducir una ilustración de 672 px unas ×9 hasta
+    ~72 px y rotar las piezas apaga y motea las zonas oscuras del traje, rompe los filos finos en
+    ángulos diagonales, deja costuras entre franjas de capa al frenar y vuelve rígidos los tobillos
+    y uniones en posturas dinámicas. El módulo `piezas.py` (`--modo piezas`) se conserva operativo
+    para poder contrastar futuras láminas.
+- **Tamaños y medidas nativas de Eclipse** (*propuesta*):
+  - Altura de cuerpo: **74 px** de referencia (**70-72 px** de pie en guardia, dentro de 68-76 px).
+  - Celda cuadrada: **192×192 px** a escala 1 (misma huella en pantalla que el 96×96 anterior a escala 2;
+    deja margen completo a las dos espadas y sus estelas sin recortes).
+  - Dos espadas: principal de **35 px** de hoja + 8,5 de mango; secundaria de **32 px** de hoja + 8 de mango
+    (admite agarre `'normal'` y `'reves'`; grosor en `.arma` = **3,29 px** de arte).
+- **Paleta cerrada de Eclipse (32 colores opacos exactos, 0 fuera de paleta)**:
+  - Contorno exterior (1): `#0E0F1A` (`E_OUT`).
+  - Traje oscuro (4): `#42485C`, `#32374A`, `#242838`, `#191C2A` (`E_SUIT`).
+  - Placas tácticas acero-pizarra (4): `#747E94`, `#586076`, `#40465A`, `#2C3042` (`E_ARMOR` — hombreras, peto, brazales, rodilleras y grebas para separarse del fondo oscuro).
+  - Capucha y capa (4): `#3E3E52`, `#2E2D40`, `#201F30`, `#151422` (`E_CAPE`).
+  - Botas, guantes y cinturón (3): `#363A4A`, `#262937`, `#1A1C28` (`E_BOOT`).
+  - Fundas, pistolas en los muslos y empuñaduras (3): `#5E6476`, `#444858`, `#2C2E3C` (`E_GUN`).
+  - Pelo blanco (3): `#F6F8FF`, `#CED6EA`, `#96A0BA` (`E_HAIR`).
+  - Piel (3): `#F0C6AA`, `#D29C82`, `#A06C5C` (`E_SKIN`).
+  - Acento violeta (3) y filo energético (3) — **exactamente los 6 colores que `Sprite.secondPlayer` (`Sprite.RECOLOR_P2`) cambia a naranja para el jugador 2**:
+    `#C45CFF`→`#FF9628`, `#9640D6`→`#D66C18`, `#682A9E`→`#9E480E`, `#ECCEFF`→`#FFE0AA`, `#C48CF6`→`#FFB05C`, `#9660CC`→`#CE7C2E`.
+    Las estelas de tajo (`E_SMEAR_*`) usan esos mismos RGB con transparencia (alfa 220/165/105), así que
+    también pasan automáticamente a naranja en el jugador 2.
+  - Luz de borde fría (1): `#92D4FF` (`E_RIM`) en cantos expuestos hacia arriba y atrás de la ropa oscura.
+- **Uso del generador (`.sim/sprites/nativo/`)**:
+  - `paletas.py` (paletas cerradas, recoloreado J2 y cuantización), `esqueleto.py` (cinemática inversa de
+    dos huesos, soporte de dos espadas `w`/`w2` y `grip`/`grip2`, simulador de inercia de capa y pelo
+    `simular_secuencia`, conversor `desde_make` para partir de posturas del `make.py` antiguo y exportación
+    `.cuerpo`/`.arma`), `lienzo.py` (rasterizador de píxel nítido sin suavizado), `eclipse.py` (dibujo de
+    Eclipse y posturas), `piezas.py` (camino alternativo por lámina), `generar.py` (CLI) y `capturas_prueba.py`.
+  - Para generar una tira nueva basta con añadir una entrada en las posturas (describiendo `hip`, `lean`,
+    `hf`/`hb`, `ff`/`fb`, `w`/`w2`, `cut1`/`cut2`, `smear1`/`smear2`, `vel` y `cape_bias`) y ejecutar:
+    `python3 .sim/sprites/nativo/generar.py <carpeta_salida> [--modo codigo|piezas] [--debug hoja.png]`.
+  - Escribe `<anim>.png`, `<anim>.cuerpo` (6 cápsulas: cabeza, tronco y los cuatro tramos de pierna) y, en
+    ataques, `<anim>.arma` (un segmento por espada activa en cada fotograma, separados por ` | `, o `-` si
+    ese fotograma no corta) en píxeles de arte desde el centro de los pies. Las tiras de prueba aún no
+    sustituyen a `res/sprites/jugador/`.
+
 ### Sonido
 | Efecto (`audio/Sound`) | Cuándo suena |
 |---|---|
@@ -1295,3 +1357,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Revisión final de Atlas: en «HAS CAÍDO» la tilde es una tilde (dos bloques de la rejilla de la fuente; antes parecía la de una «ñ») y la sombra magenta vuelve a quedar detrás del cian, como en los demás títulos; la franja de abajo de la pausa crece a 120 px, como la del Entrenamiento, para tapar la ayuda del HUD, que ahora ocupa dos líneas.
 - 19/12/2026 — Teclado: un toque corto ya no se pierde en un PC lento (visto al probar el paquete en la máquina virtual de Windows, donde un Escape de 100 ms no abría la pausa). `Keyboard` guarda lo pulsado entre dos fotos. Los mandos no cambian: se leen una vez por paso.
 - 19/12/2026 — Conductos (rama dic19/conductos, pendiente de que Zia la pruebe): órdenes `conducto` y `rejilla`, regla general de «sin sitio no se levanta» (arregla el túnel de 60 px de la Pantalla 1), ocultación y espera en las salidas, remates «subirlo» y «caer encima» con rejillas que se quedan abiertas, y cuatro conductos en los niveles. El gancho a una boca acaba agachada dentro. En la primera sala de oficinas el cartel pasa de x 7500 a 7720 para no estorbar la rejilla. *Propuestas*: todos los números.
+- 22/12/2026 — Arte base (rama `dic22/arte-base`): escala por personaje en el motor (`Sprite.scaleOf`, `Animation.fromStrip`/etiquetado y fichero opcional `escala` por carpeta; conviven 1× y 2× con pies en su sitio y recoloreado J2 intacto, comprobado en Sim); generador nativo en `.sim/sprites/nativo/` con esqueleto de dos espadas, inercia de capa y pelo, paleta cerrada de 32 colores, luz de borde fría y exportación `.cuerpo`/`.arma` con un segmento por hoja activa; probados y comparados el camino por código y el de piezas recortadas de `eclipse_lamina.png` sobre fondos reales de las tres pantallas (`orq/capturas/arte-base/`), eligiendo el camino por código usando las láminas como referencia visual. *Propuestas*: alto de 74 px, celda 192×192, hojas 35/32 px y paleta de 32 colores.
