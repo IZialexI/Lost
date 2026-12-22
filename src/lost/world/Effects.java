@@ -37,12 +37,16 @@ final class Effects {
     /** Un destello de boca de arma dura esto (s). */
     private static final double MUZZLE_TIME = 0.09;
 
-    /** Paleta cacheada: no se crea ningún Color al pintar. 0-2 polvo, 3-5 sangre, 6-8 chispa. */
+    /** Paleta cacheada: no se crea ningún Color al pintar. 0-2 polvo, 3-5 sangre, 6-8 chispa cálida, 9-11 chispa cian. */
     private static final Color[] PALETTE = {
         new Color(150, 140, 135), new Color(120, 112, 118), new Color(175, 165, 160),
         new Color(170, 12, 28), new Color(120, 6, 20), new Color(210, 30, 40),
         new Color(255, 236, 160), new Color(255, 255, 255), new Color(255, 170, 70),
+        new Color(130, 235, 255), new Color(230, 250, 255), new Color(70, 190, 255),
     };
+    private static final java.awt.BasicStroke STROKE_1 = new java.awt.BasicStroke(1);
+    private static final java.awt.BasicStroke STROKE_2 = new java.awt.BasicStroke(2);
+    private static final java.awt.BasicStroke STROKE_4 = new java.awt.BasicStroke(4);
     private static final Color STAIN_COLOR = new Color(110, 6, 20);
     /** Un nivel de transparencia por cada paso de 1/16: así se cambia de AlphaComposite pocas veces. */
     private static final AlphaComposite[] ALPHAS = new AlphaComposite[17];
@@ -128,6 +132,34 @@ final class Effects {
             spawn(SPARK, x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 40, 0.12 + random.nextDouble() * 0.16,
                     2 + random.nextInt(2) * 2, 6 + random.nextInt(3));
         }
+    }
+
+    /** Chispas direccionales en la dirección 2D del golpe, con un pequeño destello en el contacto. */
+    void hitSparks(double x, double y, double dirX, double dirY, int count, boolean heavy) {
+        double baseAngle = Math.hypot(dirX, dirY) > 1e-6 ? Math.atan2(dirY, dirX) : 0;
+        double spread = heavy ? 0.85 : 0.65;
+        double minSpeed = heavy ? 240 : 170;
+        double maxAdd = heavy ? 480 : 340;
+        for (int i = 0; i < count; i++) {
+            double angle = baseAngle + random.nextGaussian() * spread;
+            double speed = minSpeed + random.nextDouble() * maxAdd;
+            spawn(SPARK, x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 30,
+                    (heavy ? 0.16 : 0.11) + random.nextDouble() * 0.14, 2, 6 + random.nextInt(3));
+        }
+        flash(x, y, baseAngle, heavy ? 0.075 : 0.05);
+    }
+
+    /** Chispas de parry o desvío de bala: con {@code cyan} salen en tonos de la espada/bala devuelta. */
+    void deflect(double x, double y, double dirX, double dirY, boolean cyan) {
+        double baseAngle = Math.hypot(dirX, dirY) > 1e-6 ? Math.atan2(dirY, dirX) : 0;
+        int paletteBase = cyan ? 9 : 6;
+        for (int i = 0; i < 12; i++) {
+            double angle = i < 8 ? baseAngle + random.nextGaussian() * 0.75 : random.nextDouble() * Math.PI * 2;
+            double speed = 220 + random.nextDouble() * 460;
+            spawn(SPARK, x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 20,
+                    0.14 + random.nextDouble() * 0.15, 2, paletteBase + random.nextInt(3));
+        }
+        flash(x, y, baseAngle, 0.08);
     }
 
     /** Chispas de una bala que da en un sólido: rebotan hacia atrás respecto a su trayectoria. */
@@ -321,7 +353,7 @@ final class Effects {
 
     /** Chispas y destellos: brillan por encima de la oscuridad. */
     void renderEmissive(Graphics2D g, Rectangle2D.Double view) {
-        g.setStroke(new java.awt.BasicStroke(2));
+        g.setStroke(STROKE_2);
         for (int i = 0; i < CAPACITY; i++) {
             if (life[i] <= 0 || kind[i] != SPARK || !inView(i, view)) {
                 continue;
@@ -330,7 +362,7 @@ final class Effects {
             double k = 0.035; // Un trazo corto en la dirección del movimiento.
             g.drawLine((int) px[i], (int) py[i], (int) (px[i] - pvx[i] * k), (int) (py[i] - pvy[i] * k));
         }
-        g.setStroke(new java.awt.BasicStroke(4));
+        g.setStroke(STROKE_4);
         for (int i = 0; i < FLASH_CAPACITY; i++) {
             if (fLife[i] <= 0) {
                 continue;
@@ -341,12 +373,12 @@ final class Effects {
             double sin = Math.sin(fAngle[i]);
             g.setColor(PALETTE[8]);
             g.drawLine((int) fx[i], (int) fy[i], (int) (fx[i] + cos * len), (int) (fy[i] + sin * len));
-            g.setStroke(new java.awt.BasicStroke(2));
+            g.setStroke(STROKE_2);
             g.setColor(PALETTE[7]);
             g.drawLine((int) fx[i], (int) fy[i], (int) (fx[i] + cos * len * 0.7), (int) (fy[i] + sin * len * 0.7));
-            g.setStroke(new java.awt.BasicStroke(4));
+            g.setStroke(STROKE_4);
         }
-        g.setStroke(new java.awt.BasicStroke());
+        g.setStroke(STROKE_1);
     }
 
     private boolean inView(int i, Rectangle2D.Double view) {

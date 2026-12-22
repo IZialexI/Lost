@@ -452,6 +452,8 @@ final class Player extends Entity {
 
     /** El jugador 2 lleva el mismo dibujo con el acento naranja ({@link Sprite#secondPlayer}). */
     private final boolean secondPlayer;
+    /** Pulsación adelantada de ataque, para que salga en cuanto el personaje pueda atacar. */
+    private final AttackBuffer attackBuffer = new AttackBuffer();
 
     Player(double x, double feetY, boolean secondPlayer, double health, SoundPlayer sounds) {
         super(x, feetY, WIDTH, HEIGHT, sounds);
@@ -459,8 +461,26 @@ final class Player extends Entity {
         this.health = health;
     }
 
+    /**
+     * Guarda pulsaciones de ataque y salto durante la parada al impacto, para que
+     * congelar el mundo unos milisegundos no se trague entradas del jugador.
+     */
+    void bufferInput(PlayerInput input) {
+        if (input == null || hidden || state == State.DEAD) {
+            return;
+        }
+        if (input.wasPressed(Action.ATTACK)) {
+            attackBuffer.press();
+        }
+        if (input.wasPressed(Action.JUMP)) {
+            jumpBuffer = JUMP_BUFFER_TIME;
+        }
+    }
+
     void update(PlayerInput input, World world, double dt) {
         stateTime += dt;
+        hitReaction.update(dt);
+        attackBuffer.update(dt);
         invulnerability -= dt;
         healFlash -= dt;
         attackLock -= dt;
@@ -491,10 +511,12 @@ final class Player extends Entity {
             vx = 0;
             vy = 0;
             stateTime = 0; // Dentro del escondite no pasa nada: ni curar, ni gancho, ni nada.
+            attackBuffer.clear();
             return;
         }
         if (state == State.DEAD) {
             hookAim = null;
+            attackBuffer.clear();
             vx = approach(vx, 0, GROUND_ACCELERATION * dt);
             applyGravity(dt);
             move(world, dt);
@@ -504,6 +526,10 @@ final class Player extends Entity {
         double moveX = input.moveX();
         double moveY = input.moveY();
         crouchHeld = input.isDown(Action.CROUCH);
+        // No se guarda la misma pulsación que acaba de iniciar un remate en este paso (stateTime == dt).
+        if (input.wasPressed(Action.ATTACK) && (!isTakingDown() || stateTime > dt * 1.5)) {
+            attackBuffer.press();
+        }
         if (input.wasPressed(Action.JUMP)) {
             jumpBuffer = JUMP_BUFFER_TIME;
         }
@@ -780,7 +806,9 @@ final class Player extends Entity {
         if (state == State.SLIDE) {
             endSlide();
         }
+        attackBuffer.clear();
         justFell = health <= 0;
+        setHitDirection(centerX() >= fromX ? 1 : -1, -0.35);
         struck(justFell ? Impact.FATAL : Impact.HEAVY);
         setState(justFell ? State.DEAD : State.NORMAL);
         vx = (centerX() >= fromX ? 1 : -1) * KNOCKBACK_X * push;
@@ -810,6 +838,7 @@ final class Player extends Entity {
     void attackParried() {
         sounds.play(Sound.PARRY);
         attackLock = ATTACK_LOCK_TIME;
+        attackBuffer.clear();
         if (state == State.ATTACK || state == State.RUN_ATTACK) {
             comboStep = 0;
             comboTimer = 0;
@@ -853,6 +882,7 @@ final class Player extends Entity {
 
     /** Empieza el remate: aparece con los pies en ese sitio, mirando hacia {@code side}, sin moverse. */
     void startTakedown(double centerX, double feetY, int side) {
+        attackBuffer.clear();
         setState(State.TAKEDOWN);
         x = centerX - width / 2;
         y = feetY - height;
@@ -876,6 +906,7 @@ final class Player extends Entity {
 
     /** Se aparta al borde del hueco, del lado en el que está, y tira de él. */
     void startDuctPull(Duct.Grate grate) {
+        attackBuffer.clear();
         boolean left = centerX() <= grate.x();
         setState(State.DUCT_PULL);
         x = left ? grate.box().x - width : grate.box().getMaxX();
@@ -887,6 +918,7 @@ final class Player extends Entity {
 
     /** Atraviesa la rejilla y cae sobre el que tiene debajo: acaba con los pies en el suelo de él. */
     void startDuctDrop(Duct.Grate grate, double targetX, double targetFeet) {
+        attackBuffer.clear();
         dropFromX = grate.x() - width / 2;
         dropFromFeet = grate.y();
         dropToX = targetX - width / 2;
@@ -1347,11 +1379,13 @@ final class Player extends Entity {
     }
 
     void render(Graphics2D g) {
-        // Parpadea mientras es invulnerable tras recibir daño.
-        if (invulnerability > 0 && state != State.DEAD && (int) (invulnerability * 20) % 2 == 0) {
+        // Parpadea mientras es invulnerable tras recibir daño, salvo durante el destello blanco inicial.
+        if (invulnerability > 0 && state != State.DEAD && !hitReaction.isWhiteFlash() && (int) (invulnerability * 20) % 2 == 0) {
             return;
         }
-        Sprite.draw(g, secondPlayer ? Sprite.secondPlayer(currentFrame()) : currentFrame(), centerX(), y + height, facing, currentTint());
+        Sprite.draw(g, secondPlayer ? Sprite.secondPlayer(currentFrame()) : currentFrame(),
+                centerX() + hitReaction.offsetX(), y + height + hitReaction.offsetY(), facing,
+                hitReaction.tint(currentTint()));
 
         Rectangle2D.Double hitbox = attackHitbox();
         if (hitbox != null) {
@@ -1590,9 +1624,9 @@ final class Player extends Entity {
         jumpHeld = true;
     }
 
-    /** ¿Se acaba de pulsar atacar y se puede? El bloqueo por parry enemigo lo impide. */
+    /** ¿Hay un ataque pedido (o guardado en ventana) y se puede atacar? El bloqueo por parry enemigo lo impide. */
     private boolean attackPressed(PlayerInput input) {
-        return attackLock <= 0 && !isCramped() && input.wasPressed(Action.ATTACK);
+        return attackLock <= 0 && !isCramped() && attackBuffer.isBuffered();
     }
 
     /** Duración del golpe en curso: el primero del combo es el rápido; los encadenados, más largos. */
@@ -1691,6 +1725,7 @@ final class Player extends Entity {
     }
 
     private void startAttack(double moveX, double moveY) {
+        attackBuffer.clear();
         // Con el combo caliente se encadena el siguiente golpe; si no, empieza de cero.
         comboStep = comboTimer > 0 ? (comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
         if (kickWindow > 0) {
@@ -1719,6 +1754,7 @@ final class Player extends Entity {
     }
 
     private void startRunAttack() {
+        attackBuffer.clear();
         facing = vx > 0 ? 1 : -1;
         attackDirX = facing;
         attackDirY = 0;
@@ -2006,6 +2042,7 @@ final class Player extends Entity {
         if (healCooldown > 0 || power <= 0 || health >= MAX_HEALTH) {
             return;
         }
+        attackBuffer.clear();
         healAmount = HEAL_AT_FULL_POWER * power / MAX_POWER;
         power = 0;
         healCooldown = HEAL_COOLDOWN;
@@ -2028,6 +2065,7 @@ final class Player extends Entity {
         if (dashCooldown > 0 || !(onGround || airDashAvailable)) {
             return;
         }
+        attackBuffer.clear();
         double length = Math.hypot(moveX, moveY);
         if (isCramped()) {
             if (onGround) { // Aquí el dash, con agacharse o sin él, es un deslizamiento.
@@ -2105,6 +2143,7 @@ final class Player extends Entity {
      * mismo frame; la barra se gasta al soltar.
      */
     private void startCharge() {
+        attackBuffer.clear();
         vx = 0;
         if (!onGround) {
             vy = 0; // En el aire, la carga empieza a flotar ya.

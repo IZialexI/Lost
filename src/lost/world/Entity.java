@@ -37,6 +37,11 @@ abstract class Entity {
 
     /** El golpe más fuerte recibido desde que {@link World} lo recogió por última vez. */
     private Impact impact = Impact.NONE;
+    /** Reacción visual al golpe (destello y retroceso en su dirección); no afecta a la física. */
+    final HitReaction hitReaction = new HitReaction();
+    /** Dirección 2D del último impacto recibido (vector no necesariamente unitario). */
+    private double hitDirX = 1;
+    private double hitDirY;
 
     /** Crea la entidad con los pies en {@code feetY}, que es lo cómodo al colocarla. */
     protected Entity(double x, double feetY, double width, double height, SoundPlayer sounds) {
@@ -151,6 +156,20 @@ abstract class Entity {
         Impact taken = impact;
         impact = Impact.NONE;
         return taken;
+    }
+
+    /** Apunta la dirección 2D del último golpe recibido para chispas y retroceso visual. */
+    void setHitDirection(double dirX, double dirY) {
+        hitDirX = dirX;
+        hitDirY = dirY;
+    }
+
+    double hitDirX() {
+        return hitDirX;
+    }
+
+    double hitDirY() {
+        return hitDirY;
     }
 
     /** Acerca {@code value} a {@code target} como mucho {@code step}, sin pasarse. */
