@@ -5,6 +5,8 @@ import java.awt.event.KeyEvent;
 import lost.audio.Sound;
 import lost.audio.SoundPlayer;
 import lost.input.Action;
+import lost.input.Button;
+import lost.input.Input;
 import lost.input.Keyboard;
 import lost.input.PlayerInput;
 
@@ -91,5 +93,32 @@ final class MenuNav {
     private void move(int delta) {
         selected = Math.floorMod(selected + delta, optionCount);
         sounds.play(Sound.DASH);
+    }
+
+    /**
+     * Atrás en los menús: Esc / Start ({@link Action#EXIT}) o botón B / Círculo
+     * ({@link Button#EAST}) en el mando, sin disparar con Ctrl en el teclado.
+     * Si se vuelve con B / Círculo, suena como confirmar (con {@code EXIT} ya
+     * lo reproduce {@code Game}).
+     */
+    static boolean isBack(PlayerInput input, Keyboard keyboard, SoundPlayer sounds) {
+        if (input.wasPressed(Action.EXIT)) {
+            return true;
+        }
+        if (isGamepadBack(input, keyboard)) {
+            if (sounds != null) {
+                sounds.play(Sound.PARRY);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Si se ha pulsado B (Xbox) o Círculo (PlayStation) en el mando en este paso. */
+    static boolean isGamepadBack(PlayerInput input, Keyboard keyboard) {
+        if (input instanceof Input in && in.justPressedButton() == Button.EAST) {
+            return true;
+        }
+        return input.wasPressed(Action.CROUCH) && !keyboard.wasPressed(Action.CROUCH.getKey());
     }
 }

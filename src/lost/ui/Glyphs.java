@@ -24,10 +24,12 @@ import lost.input.Keyboard;
  */
 public final class Glyphs {
 
-    private static final Color BUTTON_FILL = new Color(50, 50, 60);
-    private static final Color BUTTON_TEXT = new Color(235, 235, 235);
-    private static final Color KEY_FILL = new Color(220, 220, 225);
-    private static final Color KEY_TEXT = new Color(30, 30, 35);
+    private static final Color BUTTON_FILL = new Color(34, 38, 52);
+    private static final Color BUTTON_BORDER = new Color(110, 125, 160, 145);
+    private static final Color BUTTON_TEXT = new Color(238, 240, 248);
+    private static final Color KEY_FILL = new Color(224, 228, 238);
+    private static final Color KEY_BORDER = new Color(140, 150, 175);
+    private static final Color KEY_TEXT = new Color(20, 24, 34);
     /** El botón del ratón que hay que pulsar, sobre el cuerpo claro. */
     private static final Color MOUSE_PRESSED = new Color(220, 60, 70);
     private static final Color PROMPT_TEXT = new Color(235, 235, 235);
@@ -87,6 +89,45 @@ public final class Glyphs {
     }
 
     /**
+     * Dibuja un botón concreto del mando (o la tecla de {@code Action.EXIT} si
+     * el dispositivo es teclado) sin pasar por {@link Action}: sirve para
+     * indicar «Atrás» con B / Círculo en los menús.
+     */
+    public static int drawButton(Graphics2D g, Button button, DeviceType device, int x, int y, int size) {
+        Graphics2D copy = (Graphics2D) g.create();
+        try {
+            if (device == DeviceType.KEYBOARD) {
+                return drawLabel(copy, KeyEvent.getKeyText(Action.EXIT.getKey()), KEY_FILL, KEY_TEXT, x, y, size, 0);
+            }
+            return switch (button) {
+                case SOUTH, EAST, WEST, NORTH -> drawFaceButton(copy, button, device, x, y, size);
+                case DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT -> drawDpad(copy, button, x, y, size);
+                default -> drawLabel(copy, label(button, device), BUTTON_FILL, BUTTON_TEXT, x, y, size, 0);
+            };
+        } finally {
+            copy.dispose();
+        }
+    }
+
+    /**
+     * Aviso de «Volver» / «Atrás» adaptado al dispositivo: tecla Esc en teclado,
+     * botón B en Xbox y Círculo en PlayStation.
+     */
+    public static int drawBackPrompt(Graphics2D g, String label, DeviceType device, int x, int y, int size) {
+        int glyphWidth = drawButton(g, Button.EAST, device, x, y, size);
+        int gap = size / 4;
+        Graphics2D copy = (Graphics2D) g.create();
+        try {
+            copy.setFont(Fonts.text(size * 0.72f));
+            int textWidth = copy.getFontMetrics().stringWidth(label);
+            drawCenteredText(copy, label, PROMPT_TEXT, x + glyphWidth + gap, y, textWidth, size);
+            return glyphWidth + gap + textWidth;
+        } finally {
+            copy.dispose();
+        }
+    }
+
+    /**
      * Dibuja un aviso completo, glifo y texto: "[A] Saltar".
      *
      * @param label texto junto al glifo. Suele ser {@link Action#getLabel()},
@@ -100,7 +141,7 @@ public final class Glyphs {
 
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setFont(Fonts.text(size * 0.6f));
+            copy.setFont(Fonts.text(size * 0.72f));
             int textWidth = copy.getFontMetrics().stringWidth(label);
             drawCenteredText(copy, label, PROMPT_TEXT, x + glyphWidth + gap, y, textWidth, size);
             return glyphWidth + gap + textWidth;
@@ -113,6 +154,10 @@ public final class Glyphs {
     private static int drawFaceButton(Graphics2D g, Button button, DeviceType device, int x, int y, int size) {
         g.setColor(BUTTON_FILL);
         g.fillOval(x, y, size, size);
+        g.setColor(BUTTON_BORDER);
+        g.setStroke(new BasicStroke(1.3f));
+        g.drawOval(x, y, size, size);
+        g.setStroke(new BasicStroke());
 
         if (device == DeviceType.PLAYSTATION) {
             drawPlayStationSymbol(g, button, x, y, size);
@@ -248,7 +293,11 @@ public final class Glyphs {
         int width = Math.max(size, g.getFontMetrics().stringWidth(text) + size / 2);
 
         g.setColor(fill);
-        g.fillRoundRect(x, y, width, size, size / 2, size / 2);
+        g.fillRoundRect(x, y, width, size, size / 3, size / 3);
+        g.setColor(fill == KEY_FILL ? KEY_BORDER : BUTTON_BORDER);
+        g.setStroke(new BasicStroke(1.2f));
+        g.drawRoundRect(x, y, width, size, size / 3, size / 3);
+        g.setStroke(new BasicStroke());
         drawCenteredText(g, text, textColor, x, y, width, size);
         return width;
     }
