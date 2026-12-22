@@ -186,6 +186,14 @@ abstract class Enemy extends Entity {
     private static final Color BAR_BACKGROUND = new Color(0, 0, 0, 150);
 
     private final Size size;
+    private final String sprites;
+    /** Tambaleo al recibir golpes (solo dibujo). */
+    private final HitStagger stagger = new HitStagger();
+    // Cómo y dónde estaba al morir: decide cómo cae el cuerpo (ver fallen()).
+    private boolean diedAirborne;
+    private int deathFacing;
+    /** Su cuerpo no queda a la vista (se lo llevan por un conducto). */
+    private boolean noCorpse;
     private final Animation stunnedAnimation;
     private final Animation thrownAnimation;
     /** Caer, quedarse tumbado y levantarse: una sola tira que dura lo que el derribo. */
@@ -294,6 +302,7 @@ abstract class Enemy extends Entity {
         this.jumpCrouchAnimation = optionalAnimation(sprites, "salto_agacharse");
         this.jumpLandAnimation = optionalAnimation(sprites, "aterrizar");
         this.size = size;
+        this.sprites = sprites;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
         this.staminaWeakness = staminaWeakness;
@@ -865,6 +874,7 @@ abstract class Enemy extends Entity {
         age += dt;
         hurtFlash -= dt;
         hitReaction.update(dt);
+        stagger.update(world, this, dt);
         tickAwareness(dt);
 
         if (thrown) {
@@ -1273,7 +1283,9 @@ abstract class Enemy extends Entity {
         }
         hitDirection = direction;
         setHitDirection(direction, 0);
+        rememberDeath(isAirborne());
         health = 0;
+        diedAirborne = true; // La onda lo levanta del suelo.
         blood += 3;
         hurtFlash = HURT_FLASH_TIME;
         sounds.play(Sound.KILL);
@@ -1346,6 +1358,7 @@ abstract class Enemy extends Entity {
      */
     private void absorb(double damage, double staminaLoss, boolean heavy) {
         double before = health;
+        boolean airborne = isAirborne(); // Antes de que el golpe lo descuelgue o corte el salto.
         boolean quiet = !isAlert();
         // Escalando tampoco hay guardia: ese golpe también sangra.
         boolean unshielded = broken || isClimbing() && vulnerableWhileClimbing();
@@ -1364,6 +1377,10 @@ abstract class Enemy extends Entity {
                 dropTraversal(); // Un golpe en el aire corta el salto y cae con gravedad normal.
             }
         }
+        if (before > 0 && health <= 0) {
+            rememberDeath(airborne);
+        }
+        stagger.start();
         alert(); // Quien recibe un golpe ya sabe que hay alguien.
         loudKill |= quiet && health <= 0; // Matar de un golpe a quien no pelea hace ruido: avisa a los cercanos.
         // Todo lo que le quita vida pasa por aquí: también el golpe que lo mata.
@@ -1388,9 +1405,65 @@ abstract class Enemy extends Entity {
         }
         hitDirection = direction;
         setHitDirection(direction, 0);
+        rememberDeath(isAirborne());
         health = 0;
         blood += 1;
         hurtFlash = HURT_FLASH_TIME;
+    }
+
+    /** ¿Sin los pies en el suelo? Lanzado, saltando, colgado o cayendo. */
+    private boolean isAirborne() {
+        return thrown || isClimbing() || jumpPhase() == Traversal.JumpPhase.AIR || !onGround && traversal == null;
+    }
+
+    private void rememberDeath(boolean airborne) {
+        diedAirborne = airborne;
+        deathFacing = facing;
+    }
+
+    /** Hacia dónde le empujó el golpe que lo mató (1 o -1). */
+    private int deathPush() {
+        if (hitDirX() != 0) {
+            return (int) Math.signum(hitDirX());
+        }
+        return hitDirection != 0 ? hitDirection : -deathFacing;
+    }
+
+    /** Cómo ha muerto: en el aire, por la espalda (el golpe iba hacia donde miraba) o de frente. */
+    Fallen.DeathKind deathKind() {
+        if (diedAirborne) {
+            return Fallen.DeathKind.AIR;
+        }
+        return deathPush() == deathFacing ? Fallen.DeathKind.BACK : Fallen.DeathKind.FRONT;
+    }
+
+    /** Se lo llevan (por un conducto): no deja cuerpo. */
+    void leaveNoCorpse() {
+        noCorpse = true;
+    }
+
+    /** El cuerpo que deja al morir, o {@code null} si no deja (lo que vuela, o se lo han llevado). */
+    Fallen fallen() {
+        if (sprites == null || noCorpse) {
+            return null;
+        }
+        Fallen.DeathKind kind = deathKind();
+        int push = deathPush();
+        // De frente sale hacia atrás con impulso; por la espalda se desploma casi en el sitio; en el aire sigue
+        // con lo que llevaba.
+        double speed = switch (kind) {
+            case FRONT -> 220 * Math.min(1, pushScale);
+            case BACK -> 70;
+            case AIR -> 260 * Math.min(1, pushScale);
+        };
+        double speedX = push * Math.max(speed, vx * push);
+        double speedY = switch (kind) {
+            case FRONT -> -160;
+            case BACK -> 0;
+            case AIR -> Math.min(vy, -260);
+        };
+        return new Fallen(kind, centerX(), y + height, width, height, deathFacing, push, speedX, speedY, sprites,
+                sounds);
     }
 
     /** ¿Ha muerto de un golpe «ruidoso» sin estar en combate? Lo pone a falso: el mundo avisa a los cercanos una vez. */
@@ -1536,8 +1609,12 @@ abstract class Enemy extends Entity {
     }
 
     void render(Graphics2D g) {
-        Sprite.draw(g, visibleFrame(), centerX() + hitReaction.offsetX(), y + height + hitReaction.offsetY(),
-                drawFacing(), hitReaction.tint(hurtFlash > 0 ? HURT_TINT : warningTint()));
+        // Atacando no se dobla: el dibujo tiene que coincidir con el arma que hace daño.
+        boolean bent = stagger.isActive() && !isAttacking() && !thrown && knockdown <= 0;
+        int lean = bent ? stagger.lean() : jumpLean();
+        HitStagger.drawBent(g, visibleFrame(), centerX() + hitReaction.offsetX(), y + height + hitReaction.offsetY(),
+                drawFacing(), hitReaction.tint(hurtFlash > 0 ? HURT_TINT : warningTint()), height, lean,
+                bent ? stagger.squash() : 0);
 
         if (stun > 0 && !thrown) {
             // Estrellitas girando sobre la cabeza: aturdido.
@@ -1654,6 +1731,20 @@ abstract class Enemy extends Entity {
         return jumpAnimation.during(traversal.progress());
     }
 
+    /** El peso en el aire: el cuerpo se echa hacia donde salta, más al subir que al caer. */
+    private int jumpLean() {
+        return jumpPhase() == Traversal.JumpPhase.AIR && vx != 0 ? (int) Math.signum(vx) * (vy < 0 ? 8 : 4) : 0;
+    }
+
+    /** Tambaleo en curso (para las comprobaciones). */
+    HitStagger stagger() {
+        return stagger;
+    }
+
+    Size size() {
+        return size;
+    }
+
     /** En pleno vuelo, el fotograma sigue a la velocidad vertical real (impulso, cima encogido, caída). */
     private BufferedImage jumpAirFrame() {
         double progress = vy < -180 ? 0.1 : vy <= 180 ? 0.35 : 0.62;
@@ -1679,6 +1770,7 @@ abstract class Enemy extends Entity {
             return;
         }
         stamina -= amount * staminaWeakness;
+        stagger.start();
         staminaRegenDelay = STAMINA_REGEN_DELAY;
         if (stamina <= 0) {
             breakStamina();
@@ -1709,9 +1801,9 @@ abstract class Enemy extends Entity {
 
     /** Fin del vuelo: se estrella, se hace daño y queda aturdido un momento. */
     void land() {
-        thrown = false;
         vx = 0;
         absorb(THROW_IMPACT_DAMAGE, THROW_IMPACT_STAMINA_LOSS, true); // Sin empujón: ya se ha parado.
+        thrown = false; // Después: si este golpe lo mata, muere en el aire.
         stun = Math.max(stun, THROW_LANDING_STUN);
     }
 }
