@@ -1145,7 +1145,7 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 
 | Personaje | Alto del cuerpo | Lado del fotograma | Animaciones |
 |---|---|---|---|
-| `jugador` | 32 | 96 | `quieto`, `andar`, `andar_atras`, `girar`, `correr`, `saltar`, `caer`, `voltereta`, `agacharse`, `agachado_andar`, `deslizar`, seis `dash…` y `dash_atras` (pirueta), `ataque1`-`3`, `ataque1b`, `ataque2b`, `ataque_arriba`, `ataque_abajo`, `ataque_pared`, `pared`, `pared_subir`, `pared_bajar`, `cargar`, `curar`, `lanzar`, `golpeado`, `abatido`, `ataque_carrera`, `gancho_lanzar`, `gancho_tiron`, `patada` |
+| `jugador` | 40 (38-39 en guardia, escala 2) | 112 | 41 tiras con dos espadas (`.sim/sprites/nativo/`): `quieto` (8), `andar` (10), `andar_atras` (8), `girar` (6), `correr` (10), `saltar` (8), `caer` (8), `voltereta` (10), `agacharse` (5), `agachado_andar` (8), `deslizar` (8), `dash` / `dash_arriba` / `dash_diagonal_arriba` / `dash_diagonal_abajo` / `dash_abajo` / `dash_sitio` (6) y `dash_atras` (8), `ataque1`-`3` / `ataque1b` / `ataque2b` / `ataque_arriba` / `ataque_abajo` / `ataque_pared` (10), `ataque_carrera` (12), `patada` (6), `pared` (6), `pared_subir` (10), `pared_bajar` (6), `cargar` (6), `curar` (8), `lanzar` (6), `golpeado` (5), `abatido` (8), `conducto_agarrar` (8), `conducto_caer` (6), `conducto_rematar` (6), `gancho_lanzar` (4), `gancho_tiron` (6) |
 | `tirador` | 31 | 64 | `quieto`, `andar`, `apuntar`, `disparar`, `apuntar_agachado`, `disparar_agachado`, `aviso_culatazo`, `culatazo`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar` |
 | `espadachin` | 35 | 144 | `quieto`, `andar`, `aviso1`-`3`, `tajo1`-`3`, `recuperar`, `aviso_dash`, `dash`, `dash_arriba`, `dash_abajo`, `dash_diagonal_arriba`, `dash_diagonal_abajo`, `aviso_salto`, `salto_ataque`, `tajo_salto`, `parry`, `aturdido`, `lanzado`, `derribado`, `trepar`, `saltar`, `pared_subir` |
 | `dron` | 14 (48×28 px) | 32 | `volando` (luz cian), `combate` (roja), `disparo`, `cayendo`; los dibuja `.sim/sprites/dron.py` |
@@ -1233,8 +1233,30 @@ apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo `Spr
     `python3 .sim/sprites/nativo/generar.py <carpeta_salida> --escala 2 [--debug hoja.png]`
     (o `--escala 1`).
   - Escribe `escala`, `<anim>.png`, `<anim>.cuerpo` (6 cápsulas) y, en ataques, `<anim>.arma` (un segmento por
-    espada activa separados por ` | `, o `-` si no corta) en píxeles de arte desde el centro de los pies. Las
-    tiras de prueba aún no sustituyen a `res/sprites/jugador/`.
+    espada activa separados por ` | `, o `-` si no corta) en píxeles de arte desde el centro de los pies.
+- **Eclipse completa a Escala 2 con dos espadas (22/12/2026, rama `dic22/eclipse`)**:
+  - Las **41 tiras** de `res/sprites/jugador/` (más `res/sprites/jugador/escala` = `2`, 41 `.cuerpo` y 10 `.arma`)
+    pasan al generador nuevo (`.sim/sprites/nativo/eclipse_movimiento.py` para las 31 de movimiento/estados y
+    `eclipse_ataques.py` para los 10 ataques; se generan con
+    `python3 .sim/sprites/nativo/generar.py res/sprites --escala 2 --conjunto todas --validar`).
+  - **Celda y grano**: `112×112` px de arte × escala `2` (`76–80 px` de alto en pantalla), alfa estrictamente
+    `0` o `255` (incluidas todas las estelas), paleta cerrada de 32 colores (`0` fuera de paleta, `0` píxeles
+    sueltos) y recoloreado naranja completo del jugador 2 en las 41 tiras (incluidas las estelas de tajo).
+  - **Dos espadas en todas las acciones**: en guardia/movimiento/pared/gancho/curar/abatido se distinguen las
+    dos hojas (agarre normal y revés); en los 9 ataques de espada (`ataque1`–`3`, `1b`, `2b`, `_arriba`, `_abajo`,
+    `_pared`, `_carrera`) trabajan en cortes alternos, tijera cruzada y doble simultáneo exportando **2 segmentos
+    simultáneos** en `.arma` (` | `) en los fotogramas de cruce. En `patada` (6 f), ambas hojas van recogidas atrás
+    y `.arma` sigue la pierna delantera (`cut_kick`).
+  - **Estelas externas `efectos/tajo_*.png` (*propuesta*)**: `Player.render()` deja de pintar la estela externa
+    semitransparente (`alpha = 150, 235`) encima de Eclipse, porque duplicaba la estela sobre las nuevas tiras
+    (que ya integran estelas sólidas 0/255 alineadas a ambas hojas y recoloreables en J2). Los PNG de
+    `res/sprites/efectos/` se conservan en disco sin romper `Sim.STRIPS`.
+  - **Alturas de `.cuerpo` y tiempos verificados**: agachada (`agacharse`, `agachado_andar`) mantiene la cabeza
+    en ≤ 38 px de pantalla (esquiva balas al pecho a 44,8 px y la estocada del pesado a 39 px); `deslizar`
+    mantiene todos sus 8 fotogramas en ≤ 42 px; `dash_atras` usa 8 fotogramas para caber entera en los 9 pasos de
+    `DASH_TIME = 0,15 s`; `ataque_carrera` (12 f) separa sus dos tajos dobles en f5 justo en `RUN_SECOND_SLASH`.
+  - **Rendimiento**: 5,71 ms/fotograma en la sala final de Pantalla 1 (media de 300 f, dentro de los +2 ms de
+    margen sobre la base de 5,1 ms). Capturas de verificación en `orq/capturas/eclipse/`.
 
 ### Sonido
 | Efecto (`audio/Sound`) | Cuándo suena |
@@ -1431,3 +1453,4 @@ apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo `Spr
 - 22/12/2026 — Menús, portada, tarjetas y HUD (rama `dic22/menus`): portada asimétrica con `ui/TitleArtwork`, logotipo geométrico propio `ui/LostLogo` (con eclipse y tajo en la «O», destello y fallo de señal) y transiciones cortas no bloqueantes `ui/MenuTransition` (0,20 s entre menús, 0,25 s hacia partida); todos los submenús, pausa, menú de enemigos y tarjetas (`LevelTransition`, `GameOverScreen`, `StoryOverScreen`, `DemoEndScreen`, `StoryMenuScreen`, `LevelSelectScreen`, `OptionsScreen` con pastillas `SÍ/NO` incluyendo «Vibración», `SoundScreen`, `ControlsScreen`, `InputTestScreen`) unificados con paneles en chaflán, barra inferior fija de ayuda y atrás con **B / Círculo** además de Esc / Start; HUD extraído de `World` a `world/Hud` (placas por jugador en solo y coop, celdas de vida inclinadas, barras `ESP`/`LAN`, pastillas de recarga de 96×28 px solo activas al recargar, franja inferior compacta de 38 px sin tapar el suelo, avisos contextuales en pastilla y tarjeta de ronda `RONDA N` en Supervivencia). Rendimiento medido en la sala final de Pantalla 1: 4,99 ms/fotograma. *Propuestas*: todas las medidas, colores y tiempos visuales.
 - 22/12/2026 — Portada en pixel art estricto a grano 2×2 (`dic22/menus`): generador reproducible `.sim/ui/portada_pixel.py` que convierte la referencia de portada a `res/portada.png` en **640×360** opacos (sin alfa, paleta cyberpunk cerrada de 42 colores, dithering Bayer 4×4 selectivo en cielo/niebla/neón, limpieza de píxeles huérfanos y oscurecimiento izquierdo integrado para el contraste del menú); `TitleArtwork` pinta a 1280×720 con `NEAREST_NEIGHBOR` y sin antialiasing, con lluvia, chispas y composición provisional estrictamente en bloques 2×2 alineados a pares.
 - 22/12/2026 — Escenarios y arte (rama `dic22/escenarios-arte`): todos los escenarios, decorados, escondites, conductos y cinemática rehechos en **pixel art estricto a escala 2** (`Scenery.SCALE = 2`, grano único 2×2 con alfa binario 0/255, paletas acotadas según `zonas_concepto.png` —P1 azul acero con tornos y conductos, P2 verde-cian industrial con tríos de tanques bio, brazos robóticos y franjas de peligro, P3 ejecutiva cálida ámbar/madera y azotea lluviosa— y tramado Bayer 4×4); cuarta capa de parallax (`profundo_<tema>` a 0,30×/0,25×, opaca en salas cerradas); 12 familias de texturas por zona (`SceneryTheme`), remates metálicos, luminarias de techo por zona, lluvia en 3 capas con salpicaduras 2×2, ascensor y helipuerto alineados a la rejilla 2×2, y aspecto propio para Entrenamiento distinto de Supervivencia sin modificar `.nivel`. Rendimiento mejorado (~4,2 ms en `Capturas`, antes ~5,4 ms; ~4,8 ms en azotea con lluvia). *Propuestas*: paletas por zona, 12 familias de texturas, capa profunda 0,30×/0,25× y diferenciación visual de Entrenamiento.
+- 22/12/2026 — Eclipse con dos espadas a Escala 2 (rama `dic22/eclipse`): sustituidas las **41 tiras** de `res/sprites/jugador/` (celda `112×112`, `escala` = `2`, 41 `.cuerpo` y 10 `.arma`) generadas en `.sim/sprites/nativo/` (`eclipse_movimiento.py` y `eclipse_ataques.py`) en pixel art estricto (alfa 0/255 incluidas estelas, paleta cerrada de 32 colores, 0 sueltos y recoloreado J2 naranja completo); los 9 ataques de espada alternan cortes, tijeras y dobles simultáneos con 2 segmentos en `.arma` (` | `) y `patada` sigue la pierna con las hojas recogidas. *Propuesta*: retirada en `Player.render()` la estela externa semitransparente `efectos/tajo_*` (las tiras ya integran estelas 0/255 en paleta de Eclipse/J2). Comprobaciones nuevas en `Sim.checksEclipseDosEspadas()` (1160 comprobaciones OK), capturas en `orq/capturas/eclipse/` (`CapturasEclipse` + `CapturasGolpes`) y rendimiento en sala final de 5,71 ms/fotograma.
