@@ -975,23 +975,28 @@ eclipse → fundido y «FIN DE LA DEMO». Sin diálogos.
   `make.py` (`images_cine`). Los personajes usan las animaciones que ya había.
 - Se probó fuera de la ventana: las capturas las hace `.sim/lost/world/CapturasP3.java` en `/tmp/pantalla3-*.png`.
 
-### Escenarios (`world/Scenery`, `res/escenarios/`)
-Tres capas con parallax, pixel art generado por código (`.sim/escenarios/make.py`, numpy + Pillow; los
-PNG se commitean). 1 píxel de arte = 2 de pantalla.
+### Escenarios (`world/Scenery`, `world/SceneryTheme`, `res/escenarios/`)
+Cuatro capas con parallax, pixel art a **resolución nativa 1×** (`Scenery.SCALE = 1`, 1 px de arte = 1 px de
+pantalla; antes ×2), generado por código modular en `.sim/escenarios/` (`make.py`, `art.py`, `tex.py`,
+`p1.py`, `p1_props.py`, `p23.py`, `p23_props.py`, `modos.py`, numpy + Pillow; los PNG se commitean).
 
 | Capa | Parallax | Qué es |
 |---|---|---|
-| Fondo lejano (`lejano_ciudad`) | 0,15 horizontal, 0,1 vertical | Ciudad de noche: tres franjas de rascacielos con ventanas cian/magenta/ámbar muy apagadas, neones, antenas, niebla violeta y **un eclipse** (disco negro con anillo de luz). Cinco vehículos aéreos (lucecitas con piloto de cola) la cruzan |
-| Fondo medio (`medio_<tema>`) | 0,5 | Interior de la torre: pilares cada 320 px, forjados y ventanales (transparentes: se ve la ciudad). Un tema por tramo: `vestibulo` (inicio de la Pantalla 1, ventanales y hologramas cian), `mantenimiento` (tuberías, escalera de gato y rejillas ámbar), `almacen` (estanterías y puente grúa), `galeria` (paneles y bandas rojas), `atrio` (pasarela y hologramas), `oficinas` (mesas y mamparas), `servidores` (racks con LEDs, cables), `pasillo` (paneles, tuberías, puerta), `sala_final` (ventanal y hueco de ascensor magenta) y `arena` (Supervivencia: ventiladores). Se repite en los dos ejes y se alinea con el suelo de su tramo |
-| Juego | 1,0 | Sólidos con textura (chapa de suelo arriba y estructura dentro, paneles de pared, plataformas, techo) y bordes: **cian** arriba de lo que se pisa, **magenta** en las caras de las paredes, **acero apagado** si no se agarra. Decorado sin colisión: cajas, terminales, servidores, plantas, mesas, puertas, carteles de neón, máquinas expendedoras, estanterías, barriles, vallas de obra y tuberías |
+| Fondo lejano (`lejano_ciudad`, `lejano_cima`) | 0,15 horizontal, 0,10 vertical | `lejano_ciudad` (1920×800): ciudad nocturna en 4 planos con reflectores, pasarelas aéreas, neones discretos y el eclipse. `lejano_cima` (1920×840): cielo estrellado sobre nubes, gran eclipse en (500, 260) con corona tramada y agujas de torres. Dos carriles de tráfico aéreo |
+| Fondo profundo (`profundo_<tema>`) | 0,30 horizontal, 0,25 vertical | Arquitectura interior lejana propia de cada tramo (960×560; 960×800 en `atico`, 960×1520 en `fachada`/`azotea`): galerías altas, huecos de ascensor, pasillos traseros de racks, estanterías, torres vecinas o cuadrícula de entrenamiento. En salas cerradas (`mantenimiento`, `servidores`, `almacen`, `galeria`, `pasillo`, `hueco`) es **opaco**, evitando pintar la ciudad detrás |
+| Fondo medio (`medio_<tema>`) | 0,50 | Estructura arquitectónica de 3 vanos (960 px de ancho antes de repetir) con identidad por tramo: `vestibulo`, `atrio`, `mantenimiento`, `oficinas`, `servidores`, `almacen`, `galeria`, `pasillo`, `sala_final`, `laboratorio`, `hueco`, `patio`, `ejecutiva`, `atico`, `fachada`, `azotea`, `arena` (Supervivencia) y `entrenamiento` (resuelto por `SceneryTheme` sin tocar `entrenamiento.nivel`) |
+| Juego | 1,0 | Sólidos con **12 familias de texturas por zona** (`tex_<familia>_suelo/relleno/pared/plataforma/techo`, `SceneryTheme`), remates metálicos en plataformas (escuadras laterales y nervios inferiores), grapas en tiras de pared, sombra bajo la chapa del suelo y bordes legibles (**cian** arriba agarrable, **magenta** en paredes agarrables, **acero apagado** si no se agarra). Decorado, escondites, conductos y cinemática a 1× nativo con el mismo tamaño en pantalla |
 
-- **Legibilidad**: brillo medio del lejano ~15/255, del medio ≤ 28 y de la capa de juego ~54: los
-  personajes (claros) siempre destacan. Solo la capa de juego lleva neón a tope.
-- **Rendimiento**: las imágenes se amplían ×2 una sola vez al cargarlas, a formato compatible con la
-  pantalla; cada fotograma solo copia lo visible (fondos recortados al tramo, sólidos y decorado
-  fuera de la vista se saltan). Unos **3,3 ms por fotograma** en la sala final, sin tarjeta gráfica.
-- **Pantalla 3**: fondo lejano `cima` (la ciudad desde arriba, con el eclipse grande) y medios `ejecutiva`, `atico`,
-  `fachada` y `azotea` (los dos últimos, torres vecinas con el cielo transparente).
+- **Legibilidad**: brillo medio de `lejano_ciudad` ~14/255 (`lejano_cima` ~22), de todos los `profundo_*` y
+  `medio_*` ≤ 30/255 y de las superficies pisables de la capa de juego ~64–74/255 (sin grandes manchas
+  saturadas de los colores de personaje: violeta, naranja, rojo o ámbar).
+- **Rendimiento**: las imágenes opacas se cargan en `TYPE_INT_RGB` / `Transparency.OPAQUE` (copia directa
+  sin mezcla) y las translúcidas en `TYPE_INT_ARGB_PRE`; las salas cerradas saltan el fondo lejano. Medido
+  con `Capturas`: **~5,0 ms por fotograma** en la sala final (antes ~5,4 ms), sin tarjeta gráfica.
+- **Lluvia y remates**: `Rain` pinta tres capas de profundidad más salpicaduras deterministas sobre los
+  bordes superiores expuestos en tramos con `lluvia`; `Lighting.renderFixtures` adapta la carcasa de las
+  lámparas de techo al estilo de la zona y refleja su parpadeo; `Elevator` y `RooftopExit` añaden detalle
+  arquitectónico en marco, puertas, pistas y balizas enjauladas.
 - **Propuesta, no hecho**: capa de primer plano (> 1,0); se dejó fuera para no tapar la acción.
 
 ### Efectos y luz (`world/Effects`, `world/Lighting`, `world/GameOptions`)
@@ -1295,3 +1300,4 @@ cambiar un diseño se edita `draw()` y las paletas de arriba del fichero, y se r
 - 19/12/2026 — Revisión final de Atlas: en «HAS CAÍDO» la tilde es una tilde (dos bloques de la rejilla de la fuente; antes parecía la de una «ñ») y la sombra magenta vuelve a quedar detrás del cian, como en los demás títulos; la franja de abajo de la pausa crece a 120 px, como la del Entrenamiento, para tapar la ayuda del HUD, que ahora ocupa dos líneas.
 - 19/12/2026 — Teclado: un toque corto ya no se pierde en un PC lento (visto al probar el paquete en la máquina virtual de Windows, donde un Escape de 100 ms no abría la pausa). `Keyboard` guarda lo pulsado entre dos fotos. Los mandos no cambian: se leen una vez por paso.
 - 19/12/2026 — Conductos (rama dic19/conductos, pendiente de que Zia la pruebe): órdenes `conducto` y `rejilla`, regla general de «sin sitio no se levanta» (arregla el túnel de 60 px de la Pantalla 1), ocultación y espera en las salidas, remates «subirlo» y «caer encima» con rejillas que se quedan abiertas, y cuatro conductos en los niveles. El gancho a una boca acaba agachada dentro. En la primera sala de oficinas el cartel pasa de x 7500 a 7720 para no estorbar la rejilla. *Propuestas*: todos los números.
+- 22/12/2026 — Escenarios y arte (rama `dic22/escenarios-arte`): todos los escenarios, decorados, escondites, conductos y cinemática pasan a **resolución nativa 1×** (`Scenery.SCALE = 1`, 4× más píxeles, mismo tamaño en pantalla); cuarta capa de parallax (`profundo_<tema>` a 0,30×/0,25×, opaca en salas cerradas para saltar el lejano); 12 familias de texturas por zona (`SceneryTheme`), remates metálicos en plataformas y paredes, luminarias de techo por zona reactivas al parpadeo (`Lighting.renderFixtures`), lluvia en 3 capas con salpicaduras sobre superficies expuestas (`Rain`), ascensor y salida del helipuerto detallados, y aspecto propio para Entrenamiento distinto de Supervivencia sin modificar `.nivel`. Rendimiento mejorado con imágenes opacas `RGB` y premultiplicadas `ARGB_PRE` (~5,0 ms en `Capturas`, antes ~5,4 ms). *Propuestas*: paletas por zona, 12 familias de texturas, capa profunda 0,30×/0,25× y diferenciación visual de Entrenamiento.
