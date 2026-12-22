@@ -30,19 +30,35 @@ public final class Animation {
     /** Las ya leídas: cada enemigo que aparece pide las suyas, pero el fichero se lee una vez. */
     private static final Map<String, Animation> LOADED = new HashMap<>();
 
+    private final String owner;
     private final BufferedImage[] frames;
 
-    private Animation(BufferedImage strip) {
+    private Animation(String owner, BufferedImage strip) {
+        this.owner = owner;
         int size = strip.getHeight();
         frames = new BufferedImage[strip.getWidth() / size];
         for (int i = 0; i < frames.length; i++) {
             frames[i] = strip.getSubimage(i * size, 0, size, size);
+            Sprite.tag(frames[i], owner);
         }
     }
 
     /** @param name carpeta del personaje y nombre de la tira, como {@code "jugador/correr"}. */
     public static Animation load(String name) {
-        return LOADED.computeIfAbsent(name, key -> new Animation(read(FOLDER + key + EXTENSION)));
+        return LOADED.computeIfAbsent(name, key -> new Animation(key, read(FOLDER + key + EXTENSION)));
+    }
+
+    /**
+     * Crea una animación desde una tira ya cargada en memoria, asociada a ese personaje para su escala.
+     * No entra en la caché global {@link #LOADED}.
+     */
+    public static Animation fromStrip(String owner, BufferedImage strip) {
+        return new Animation(owner, strip);
+    }
+
+    /** Escala de pantalla de los fotogramas de esta animación (consulta {@link Sprite#scaleOf}). */
+    public int scale() {
+        return Sprite.scaleOf(owner);
     }
 
     /** Se repite sin parar a ese ritmo: respirar, estar aturdido... */
