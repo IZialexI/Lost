@@ -1079,14 +1079,14 @@ public final class World {
         }
     }
 
-    /** ¿Se ve de un punto a otro sin que lo tape ningún sólido opaco? */
+    /** ¿Se ve de un punto a otro sin que lo tape ningún sólido opaco ni un chorro de vapor activo? */
     boolean lineOfSight(double x1, double y1, double x2, double y2) {
         for (Rectangle2D.Double solid : solids) {
             if (!transparentSolids.contains(solid) && solid.intersectsLine(x1, y1, x2, y2)) {
                 return false;
             }
         }
-        return true;
+        return !interactive.blocksSight(x1, y1, x2, y2);
     }
 
     /**
@@ -1125,7 +1125,7 @@ public final class World {
                 best = tMin;
             }
         }
-        return best;
+        return interactive.clipRayLength(x, y, dx, dy, best);
     }
 
     /** Todo lo sólido del nivel actual. */

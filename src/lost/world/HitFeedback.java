@@ -125,10 +125,9 @@ final class HitFeedback {
         pulse(playerIndex, Rumble.Pulse.HEAVY_HIT);
     }
 
-    /** Contacto de un jugador con un peligro ambiental activo (láser o suelo electrificado). */
+    /** Contacto de un jugador con un peligro ambiental activo (chispas en el punto; vibración y parada las aplica resolveImpacts). */
     void onHazardHit(double x, double y, double dirX, double dirY, int playerIndex) {
         effects.hitSparks(x, y, dirX, dirY, 10, true);
-        pulse(playerIndex, Rumble.Pulse.PLAYER_HIT);
     }
 
     private void pulse(int playerIndex, Rumble.Pulse pulse) {

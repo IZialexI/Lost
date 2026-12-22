@@ -42,6 +42,9 @@ final class LevelInteractive {
     private final List<Cover> covers = new ArrayList<>();
     private final List<BreakableGlass> glasses = new ArrayList<>();
     private final List<CombatProp> props = new ArrayList<>();
+    private final List<LaserHazard> lasers = new ArrayList<>();
+    private final List<ElectricFloor> electricFloors = new ArrayList<>();
+    private final List<SteamJet> steamJets = new ArrayList<>();
     private final boolean empty;
 
     // Pool fijo de esquirlas de cristal pixel art 2×2.
@@ -90,7 +93,17 @@ final class LevelInteractive {
             materials.put(prop.box(), Level.Material.INVISIBLE);
             notGrabbable.add(prop.box());
         }
-        this.empty = covers.isEmpty() && glasses.isEmpty() && props.isEmpty();
+        for (Level.Laser data : level.lasers()) {
+            lasers.add(new LaserHazard(data));
+        }
+        for (Level.ElectricFloor data : level.electricFloors()) {
+            electricFloors.add(new ElectricFloor(data));
+        }
+        for (Level.SteamJet data : level.steamJets()) {
+            steamJets.add(new SteamJet(data));
+        }
+        this.empty = covers.isEmpty() && glasses.isEmpty() && props.isEmpty()
+                && lasers.isEmpty() && electricFloors.isEmpty() && steamJets.isEmpty();
     }
 
     boolean isEmpty() {
@@ -107,6 +120,67 @@ final class LevelInteractive {
 
     List<CombatProp> props() {
         return props;
+    }
+
+    List<LaserHazard> lasers() {
+        return lasers;
+    }
+
+    List<ElectricFloor> electricFloors() {
+        return electricFloors;
+    }
+
+    List<SteamJet> steamJets() {
+        return steamJets;
+    }
+
+    /** ¿Algún chorro de vapor activo corta la línea de visión entre dos puntos? */
+    boolean blocksSight(double x1, double y1, double x2, double y2) {
+        if (steamJets.isEmpty()) {
+            return false;
+        }
+        for (SteamJet jet : steamJets) {
+            if (jet.isActive() && jet.plume().intersectsLine(x1, y1, x2, y2)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Acorta un rayo de visión (conos enemigos) contra chorros de vapor activos. */
+    double clipRayLength(double x, double y, double dx, double dy, double best) {
+        if (steamJets.isEmpty()) {
+            return best;
+        }
+        for (SteamJet jet : steamJets) {
+            if (!jet.isActive()) {
+                continue;
+            }
+            Rectangle2D.Double s = jet.plume();
+            if (s.x > x + best || s.x + s.width < x - best || s.y > y + best || s.y + s.height < y - best) {
+                continue;
+            }
+            double tMin = 0;
+            double tMax = best;
+            double[][] axes = { { x, dx, s.x, s.getMaxX() }, { y, dy, s.y, s.getMaxY() } };
+            boolean misses = false;
+            for (double[] a : axes) {
+                if (Math.abs(a[1]) < 1e-9) {
+                    if (a[0] < a[2] || a[0] > a[3]) {
+                        misses = true;
+                    }
+                    continue;
+                }
+                double t1 = (a[2] - a[0]) / a[1];
+                double t2 = (a[3] - a[0]) / a[1];
+                tMin = Math.max(tMin, Math.min(t1, t2));
+                tMax = Math.min(tMax, Math.max(t1, t2));
+            }
+            if (!misses && tMin <= tMax) {
+                best = tMin;
+            }
+        }
+        return best;
     }
 
     /**
@@ -210,6 +284,15 @@ final class LevelInteractive {
         resolveEnemyHits(world, enemies);
         for (CombatProp prop : props) {
             prop.update(world, dt, props, this);
+        }
+        for (LaserHazard laser : lasers) {
+            laser.update(world, players, enemies, dt);
+        }
+        for (ElectricFloor floor : electricFloors) {
+            floor.update(world, players, enemies, dt);
+        }
+        for (SteamJet jet : steamJets) {
+            jet.update(players, enemies, dt);
         }
         updateShards(dt);
         updateRings(dt);
@@ -352,11 +435,29 @@ final class LevelInteractive {
         for (CombatProp prop : props) {
             prop.render(g, view, clock);
         }
+        for (LaserHazard laser : lasers) {
+            laser.renderScene(g, view);
+        }
+        for (ElectricFloor floor : electricFloors) {
+            floor.renderScene(g, view);
+        }
+        for (SteamJet jet : steamJets) {
+            jet.renderScene(g, view);
+        }
     }
 
     void renderEmissive(Graphics2D g, Rectangle2D.Double view) {
         if (empty) {
             return;
+        }
+        for (LaserHazard laser : lasers) {
+            laser.renderEmissive(g, view);
+        }
+        for (ElectricFloor floor : electricFloors) {
+            floor.renderEmissive(g, view);
+        }
+        for (SteamJet jet : steamJets) {
+            jet.renderEmissive(g, view);
         }
         // Esquirlas brillantes de cristal en bloques 2×2.
         for (int i = 0; i < SHARD_CAPACITY; i++) {
@@ -394,6 +495,15 @@ final class LevelInteractive {
         }
         for (CombatProp prop : props) {
             prop.collectLights(lighting, view, clock);
+        }
+        for (LaserHazard laser : lasers) {
+            laser.collectLights(lighting, view);
+        }
+        for (ElectricFloor floor : electricFloors) {
+            floor.collectLights(lighting, view);
+        }
+        for (SteamJet jet : steamJets) {
+            jet.collectLights(lighting, view);
         }
         for (int i = 0; i < RING_CAPACITY; i++) {
             if (rAge[i] > 0) {
