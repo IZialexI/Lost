@@ -6,8 +6,8 @@ import java.awt.geom.Rectangle2D;
 
 /**
  * La salida al aire libre (el helipuerto): una zona pintada en el suelo con
- * balizas rojas mientras queden enemigos en su tramo y verdes, con una flecha
- * encima, cuando se puede salir. Entrar en ella basta.
+ * marcas de pista y balizas enjauladas rojas mientras queden enemigos en su
+ * tramo y verdes, con una flecha encima, cuando se puede salir. Entrar basta.
  * <p>
  * Como {@link Elevator}, solo es lógica y su dibujo: qué pasa al entrar lo
  * decide {@link StoryRules}.
@@ -16,7 +16,10 @@ final class RooftopExit {
 
     private static final Color LOCKED = new Color(255, 50, 90);
     private static final Color OPEN = new Color(60, 255, 170);
-    private static final Color PAINT = new Color(150, 140, 120);
+    private static final Color PAINT = new Color(185, 168, 128);
+    private static final Color PAINT_DARK = new Color(92, 84, 70);
+    private static final Color HOUSING = new Color(48, 50, 74);
+    private static final Color HOUSING_HI = new Color(90, 94, 128);
     private static final int BEACONS = 5;
 
     private final Rectangle2D.Double area;
@@ -53,16 +56,38 @@ final class RooftopExit {
         int x = (int) area.x;
         int floor = (int) area.getMaxY();
         int w = (int) area.width;
-        // La marca del helipuerto vista de canto: una franja con muescas.
+        // Marca de pista de helipuerto vista de canto: base oscura + franja pintada segmentada
+        g.setColor(PAINT_DARK);
+        g.fillRect(x - 4, floor, w + 8, 6);
         g.setColor(PAINT);
-        g.fillRect(x, floor, w, 4);
+        g.fillRect(x, floor + 1, w, 3);
+        g.setColor(new Color(44, 42, 56));
+        for (int sx = x + 16; sx < x + w - 12; sx += 24) {
+            g.fillRect(sx, floor + 1, 6, 3);
+        }
+        // Balizas perimetrales enjauladas encendidas en cadena
+        Color light = open ? OPEN : LOCKED;
+        Color dimLight = light.darker().darker();
         for (int i = 0; i < BEACONS; i++) {
-            int bx = x + i * (w - 8) / (BEACONS - 1);
-            // Se encienden en cadena, de fuera adentro y vuelta.
+            int bx = x + i * (w - 12) / (BEACONS - 1);
             boolean lit = ((int) (clock * 6) + i) % BEACONS != 0;
-            Color light = open ? OPEN : LOCKED;
-            g.setColor(lit ? light : light.darker().darker());
-            g.fillRect(bx, floor - 6, 8, 6);
+            g.setColor(HOUSING);
+            g.fillRect(bx, floor - 4, 12, 4);
+            g.setColor(HOUSING_HI);
+            g.fillRect(bx + 1, floor - 4, 10, 1);
+            g.setColor(lit ? light : dimLight);
+            g.fillRect(bx + 2, floor - 9, 8, 5);
+            if (lit) {
+                g.setColor(new Color(255, 255, 255, 170));
+                g.fillRect(bx + 4, floor - 8, 4, 2);
+                g.setColor(new Color(light.getRed(), light.getGreen(), light.getBlue(), 44));
+                g.fillRect(bx - 3, floor - 12, 18, 12);
+            }
+            // Barrotes de la jaula
+            g.setColor(HOUSING_HI);
+            g.fillRect(bx + 1, floor - 10, 10, 1);
+            g.fillRect(bx + 1, floor - 9, 1, 5);
+            g.fillRect(bx + 10, floor - 9, 1, 5);
         }
         if (!open) {
             return;

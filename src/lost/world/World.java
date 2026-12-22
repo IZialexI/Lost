@@ -340,7 +340,7 @@ public final class World {
         camera = new Camera(width, height, level.width(), level.height(), zones);
         scenery = new Scenery(level, width, height);
         lighting = new Lighting(level, width, height);
-        rain = new Rain(level.rains(), width, height);
+        rain = new Rain(level.rains(), level.blocks(), width, height);
 
         for (Level.Hideout hideout : level.hideouts()) {
             hideouts.add(new Hideout(hideout));
