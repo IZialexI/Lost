@@ -26,6 +26,7 @@ import lost.ui.LevelSelectScreen;
 import lost.ui.MenuBackdrop;
 import lost.ui.LevelTransition;
 import lost.ui.MenuScreen;
+import lost.ui.MenuTransition;
 import lost.ui.OptionsScreen;
 import lost.ui.PauseScreen;
 import lost.ui.SoundScreen;
@@ -95,6 +96,8 @@ public final class Game implements Runnable {
     private final LastLevelStore lastLevelStore = LastLevelStore.defaults();
     /** El fondo en movimiento de todos los menús (la última pantalla jugada); lo avanza y lo pinta {@code Game}. */
     private MenuBackdrop backdrop;
+    /** Transiciones cortas entre menús y hacia la partida (≤ 0,3 s, sin retrasar nunca la entrada). */
+    private MenuTransition menuTransition = new MenuTransition();
     private final MenuScreen menu = new MenuScreen(WIDTH, HEIGHT, mixer);
     private final Window window;
 
@@ -233,6 +236,8 @@ public final class Game implements Runnable {
         if (onBackdrop(state)) {
             backdrop.advance(SECONDS_PER_UPDATE); // El fondo se mueve en todos los menús, sin saltos entre ellos.
         }
+        transitionFX().update(SECONDS_PER_UPDATE);
+        State before = state;
         switch (state) {
             case MENU -> updateMenu();
             case OPTIONS -> updateOptions();
@@ -249,6 +254,7 @@ public final class Game implements Runnable {
             case STORY_MENU -> updateStoryMenu();
             case LEVEL_SELECT -> updateLevelSelect();
         }
+        triggerMenuTransition(before, state);
         mixer.playMusic(currentMusic());
         mixer.duckMusic(state == State.PAUSED || state == State.TRAINING_MENU);
         // Solo jugando: en la pausa los menús suenan normales aunque el mundo esté a cámara lenta.
@@ -675,43 +681,79 @@ public final class Game implements Runnable {
         state = State.GAMEOVER;
     }
 
+    /** Dispara la transición visual corta al cambiar de pantalla, sin interferir con el fundido entre niveles. */
+    private void triggerMenuTransition(State from, State to) {
+        if (from == to || to == State.TRANSITION || from == State.TRANSITION) {
+            return;
+        }
+        if (to == State.PLAYING) {
+            // Al reanudar pausa/entrenamiento o arrancar partida desde un menú: destello ágil sin frenar el control.
+            if (from != State.PAUSED && from != State.TRAINING_MENU) {
+                transitionFX().triggerToGame();
+            }
+        } else {
+            transitionFX().triggerMenuSwap();
+        }
+    }
+
+    /** Acceso seguro incluso si las pruebas instancian {@code Game} sin constructor. */
+    private MenuTransition transitionFX() {
+        if (menuTransition == null) {
+            menuTransition = new MenuTransition();
+        }
+        return menuTransition;
+    }
+
     /** Dibuja el estado actual. No debe cambiar nada del juego, solo pintarlo. */
     private void render(Graphics2D g) {
         g.setFont(Fonts.text(16)); // La fuente del juego: el HUD y quien no ponga fuente propia heredan esta.
         DeviceType device = input.getActiveDevice();
-        if (onBackdrop(state)) {
-            backdrop.render(g); // Detrás de la pantalla: el fondo es el mismo en todos los menús.
+        if (onBackdrop(state) && state != State.MENU) {
+            backdrop.render(g); // Detrás de cada submenú: la última pantalla en movimiento. En MENU manda la portada.
         }
-        switch (state) {
-            case MENU -> menu.render(g, device);
-            case OPTIONS -> options.render(g, device, window.isFullscreen(), GameOptions.blood(), GameOptions.vibration());
-            case CONTROLS -> controls.render(g, device);
-            case SOUND -> soundScreen.render(g, device);
-            case INPUT_TEST -> inputTest.render(g, device, input.deviceStates());
-            case PLAYING -> {
-                world.render(g, device);
-                if (transition != null) {
-                    transition.render(g); // El fundido desde negro.
+        MenuTransition fx = transitionFX();
+        double slideX = state == State.PLAYING || state == State.TRANSITION ? 0 : fx.slideOffsetX();
+        Graphics2D ui = slideX == 0 ? g : (Graphics2D) g.create();
+        if (slideX != 0) {
+            ui.translate(slideX, 0);
+        }
+        try {
+            switch (state) {
+                case MENU -> menu.render(ui, device);
+                case OPTIONS -> options.render(ui, device, window.isFullscreen(), GameOptions.blood(), GameOptions.vibration());
+                case CONTROLS -> controls.render(ui, device);
+                case SOUND -> soundScreen.render(ui, device);
+                case INPUT_TEST -> inputTest.render(ui, device, input.deviceStates());
+                case PLAYING -> {
+                    world.render(g, device);
+                    if (transition != null) {
+                        transition.render(g); // El fundido desde negro.
+                    }
                 }
+                case TRAINING_MENU -> {
+                    world.render(g, device);
+                    trainingScreen.render(ui, device);
+                }
+                case TRANSITION -> {
+                    world.render(g, device);
+                    transition.render(g);
+                }
+                case PAUSED -> {
+                    world.render(g, device);
+                    pause.render(ui, device);
+                }
+                case GAMEOVER -> gameOver.render(ui, device);
+                case STORY_OVER -> storyOver.render(ui, device);
+                case DEMO_END -> demoEnd.render(ui, device);
+                case STORY_MENU -> storyMenu.render(ui, device);
+                case LEVEL_SELECT -> levelSelect.render(ui, device);
             }
-            case TRAINING_MENU -> {
-                world.render(g, device);
-                trainingScreen.render(g, device);
+        } finally {
+            if (ui != g) {
+                ui.dispose();
             }
-            case TRANSITION -> {
-                world.render(g, device);
-                transition.render(g);
-            }
-            case PAUSED -> {
-                world.render(g, device);
-                pause.render(g, device);
-            }
-            case GAMEOVER -> gameOver.render(g, device);
-            case STORY_OVER -> storyOver.render(g, device);
-            case DEMO_END -> demoEnd.render(g, device);
-            case STORY_MENU -> storyMenu.render(g, device);
-            case LEVEL_SELECT -> levelSelect.render(g, device);
         }
+        fx.renderOverlay(g, WIDTH, HEIGHT);
     }
 
     private void sleep(long nanos) {

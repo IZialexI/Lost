@@ -11,6 +11,7 @@ import lost.input.Action;
 import lost.input.DeviceType;
 import lost.level.Level;
 import lost.ui.Glyphs;
+import lost.ui.MenuPainter;
 
 /**
  * Entrenamiento: una arena sin rondas donde el jugador pide enemigos con el
@@ -170,8 +171,14 @@ final class TrainingRules implements GameRules {
 
     @Override
     public void renderHud(Graphics2D g, DeviceType device, int width) {
-        // Debajo del texto del modo, a la derecha: el botón que abre el menú de enemigos.
-        Glyphs.drawPrompt(g, Action.ENEMY_MENU, "Enemigos", device, width - 170, 44, 26);
+        // Debajo de la placa del modo, arriba a la derecha: botón del menú de enemigos en pastilla legible.
+        int pillW = 190;
+        int pillH = 38;
+        int px = width - pillW - 18;
+        int py = 58;
+        MenuPainter.chamferPanel(g, px, py, pillW, pillH, 7,
+                new java.awt.Color(0x06, 0x09, 0x14, 196), MenuPainter.BORDER_VIOLET);
+        Glyphs.drawPrompt(g, Action.ENEMY_MENU, "Enemigos", device, px + 14, py + 6, 26);
     }
 
     @Override
