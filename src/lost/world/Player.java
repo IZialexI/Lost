@@ -130,14 +130,6 @@ final class Player extends Entity {
     private static final double COMBO_CHAIN_MIN = 0.18;
     /** ...y duran más que el primero, que sigue en {@link #ATTACK_TIME}. */
     private static final double COMBO_ATTACK_TIME = 0.3;
-    /**
-     * Zona de golpe de la katana, pegada al cuerpo hacia donde se ataca: tan
-     * larga como esto en la dirección del golpe (64 px antes de la katana;
-     * 86 con la primera; 94 al alargar la hoja 4 px de arte, 8 de pantalla)...
-     */
-    private static final double ATTACK_REACH = 94;
-    /** ...y así de ancha de lado. */
-    private static final double ATTACK_THICKNESS = 64;
     private static final double ATTACK_DAMAGE = 1;
     private static final double ATTACK_STAMINA_LOSS = 10;
     /**
@@ -1287,25 +1279,6 @@ final class Player extends Entity {
         return weaponSweep().bounds();
     }
 
-    /** Por dónde va el tajo que está cortando, de 0 a 1 (para la estela visual); -1 si no corta ahora. */
-    private double slashProgress() {
-        if (weaponSweep().isEmpty()) {
-            return -1;
-        }
-        if (state == State.ATTACK) {
-            double frac = stateTime / attackTime();
-            return Math.clamp((frac - 1.0 / 7) / (3.0 / 7), 0, 1);
-        }
-        if (state == State.RUN_ATTACK) {
-            double frac = stateTime / RUN_ATTACK_TIME;
-            if (frac < 5.5 / 12) {
-                return Math.clamp((frac - 1.0 / 12) / (4.0 / 12), 0, 1);
-            }
-            return Math.clamp((frac - 6.0 / 12) / (4.0 / 12), 0, 1);
-        }
-        return -1;
-    }
-
     /** Daño del golpe normal en curso, según el paso del combo (×1, ×1,25 o ×1,5). */
     double attackDamage() {
         return ATTACK_DAMAGE * COMBO_MULTIPLIERS[comboStep];
@@ -1463,17 +1436,11 @@ final class Player extends Entity {
         if (invulnerability > 0 && state != State.DEAD && !hitReaction.isWhiteFlash() && (int) (invulnerability * 20) % 2 == 0) {
             return;
         }
+        // Las nuevas tiras de ataque ya llevan integradas sus estelas de pixel art 0/255 en paleta de Eclipse/J2,
+        // alineadas a las dos hojas; pintar encima efectos/tajo_* duplicaría la estela y mezclaría semitransparencia.
         Sprite.draw(g, secondPlayer ? Sprite.secondPlayer(currentFrame()) : currentFrame(),
                 centerX() + hitReaction.offsetX(), y + height + hitReaction.offsetY(), facing,
                 hitReaction.tint(currentTint()));
-
-        double slashAt = slashProgress();
-        if (slashAt >= 0) {
-            Rectangle2D.Double zone = attackZone();
-            BufferedImage slash = PlayerAnimations.slash(attackDirX, attackDirY).during(slashAt);
-            double bottom = zone.getCenterY() + slash.getHeight() * Sprite.SCALE / 2.0;
-            Sprite.draw(g, slash, zone.getCenterX(), bottom, facing, null);
-        }
         if (state == State.HEAL) {
             // Barra de progreso de la curación sobre la cabeza.
             int barWidth = 40;
@@ -2096,25 +2063,6 @@ final class Player extends Entity {
         if (Math.abs(attackDirX) >= DIAGONAL_THRESHOLD) {
             facing = attackDirX > 0 ? 1 : -1;
         }
-    }
-
-    /**
-     * Zona de golpe de la katana, pegada al cuerpo en la dirección del ataque:
-     * larga ({@link #ATTACK_REACH}) hacia donde se golpea y más estrecha
-     * ({@link #ATTACK_THICKNESS}) de lado. En diagonal, cada lado mezcla las
-     * dos medidas según lo inclinado que vaya. Su centro se aleja del centro
-     * del cuerpo lo que mide el cuerpo hasta su borde en esa dirección, más
-     * medio alcance.
-     */
-    private Rectangle2D.Double attackZone() {
-        double ax = Math.abs(attackDirX);
-        double ay = Math.abs(attackDirY);
-        double zoneWidth = ATTACK_THICKNESS + (ATTACK_REACH - ATTACK_THICKNESS) * ax;
-        double zoneHeight = ATTACK_THICKNESS + (ATTACK_REACH - ATTACK_THICKNESS) * ay;
-        double reach = ax * width / 2 + ay * height / 2 + ATTACK_REACH / 2;
-        double centerX = centerX() + attackDirX * reach;
-        double centerY = centerY() + attackDirY * reach;
-        return new Rectangle2D.Double(centerX - zoneWidth / 2, centerY - zoneHeight / 2, zoneWidth, zoneHeight);
     }
 
     /**
