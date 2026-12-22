@@ -1,7 +1,9 @@
 package lost.ui;
 
 import java.awt.Color;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -14,12 +16,10 @@ import lost.input.PlayerInput;
 import lost.level.Level;
 
 /**
- * Menú de enemigos del modo Entrenamiento, encima de la partida congelada.
- * Cada fila de enemigo guarda una cantidad (0 a {@link #MAX_COUNT}) que se
- * cambia con izquierda/derecha; «Generar» los pide todos de una vez y
- * cierra. Mismo aspecto que la pausa: velo y franja opaca abajo.
- * <p>
- * Se conserva entre reintentos del modo: quien llama la guarda y la reutiliza.
+ * Menú de enemigos del modo Entrenamiento, en tarjeta centrada encima de la
+ * partida congelada. Cada fila de enemigo guarda una cantidad (0 a
+ * {@link #MAX_COUNT}) que se cambia con izquierda/derecha; «Generar» los pide
+ * todos de una vez y cierra.
  */
 public final class TrainingScreen {
 
@@ -28,19 +28,16 @@ public final class TrainingScreen {
 
     /** Las filas de enemigo, en el orden de sus cantidades. */
     private static final String[] LABELS = { "Guardia pesado", "Guardia ligero", "Ninja", "Dron", "Generar", "Volver" };
-    /** Las cuatro primeras filas son de enemigo; las demás son acciones. */
+    /** Colores de acento por tipo de enemigo (coherentes con el juego). */
+    private static final Color[] TYPE_COLORS = {
+        MenuPainter.AMBER, MenuPainter.AMBER, MenuPainter.CRIMSON, MenuPainter.CYAN
+    };
     private static final int ENEMY_ROWS = 4;
     private static final int SPAWN_ROW = 4;
-    /** Máximo por tipo: más que no caben en la arena o se amontonan. */
     private static final int MAX_COUNT = 6;
-    /** Al empezar: un pesado y un ligero; los ninjas, a petición. */
     private static final int[] DEFAULT_COUNTS = { 1, 1, 0, 0 };
     private static final int ROW_SPACING = 54;
-    private static final int FIRST_ROW_Y = 300;
-    /** Velo oscuro para que la partida congelada se vea pero no distraiga. */
-    private static final Color VEIL = new Color(0, 0, 0, 170);
-    /** Franja opaca de abajo: tapa los controles del HUD para que no se pisen con la ayuda del menú. */
-    private static final int FOOTER_HEIGHT = 120;
+    private static final Color VEIL = new Color(0x05, 0x07, 0x12, 185);
 
     private final int width;
     private final int height;
@@ -50,27 +47,18 @@ public final class TrainingScreen {
     private final SelectionBand band = new SelectionBand(ROW_SPACING);
     /** Cantidad de cada fila de enemigo: pesado, ligero, ninja y dron. */
     private final int[] counts = DEFAULT_COUNTS.clone();
-    /** Columnas fijas: nombres a la izquierda y cantidades alineadas entre sí. */
-    private final int nameX;
-    private final int countLeftX;
-    private final int countX;
-    private final int countRightX;
 
     public TrainingScreen(int width, int height, SoundPlayer sounds) {
         this.width = width;
         this.height = height;
         this.sounds = sounds;
-        this.list = new MenuList(sounds, LABELS);
-        this.nameX = width / 2 - 300;
-        this.countLeftX = width / 2 + 60;
-        this.countX = width / 2 + 110;
-        this.countRightX = width / 2 + 190;
+        this.list = new MenuList(sounds, LABELS, new boolean[] { true, true, true, true, true, true }, "", ROW_SPACING);
     }
 
     /** Avanza la navegación un paso y dice qué decidió el jugador. */
     public Result update(PlayerInput input, Keyboard keyboard, double dt) {
-        if (input.wasPressed(Action.EXIT) || input.wasPressed(Action.ENEMY_MENU)) {
-            return Result.CLOSE; // ESC, Start o el propio botón del menú cierran.
+        if (MenuNav.isBack(input, keyboard, sounds) || input.wasPressed(Action.ENEMY_MENU)) {
+            return Result.CLOSE; // Esc, Start, B/Círculo o el botón del menú cierran.
         }
         int chosen = list.update(input, keyboard, dt);
         band.select(list.selected());
@@ -110,7 +98,7 @@ public final class TrainingScreen {
         }
         int next = Math.clamp(counts[row] + delta, 0, MAX_COUNT);
         if (next == counts[row]) {
-            return; // Ya se estaba en el extremo: el cambio no es real y no suena.
+            return;
         }
         counts[row] = next;
         sounds.play(Sound.DASH);
@@ -120,37 +108,72 @@ public final class TrainingScreen {
         return counts[0] + counts[1] + counts[2] + counts[3];
     }
 
-    /** Dibuja el velo, el menú y la ayuda sobre lo que ya haya pintado (la partida). */
+    /** Dibuja el velo, la tarjeta de enemigos y la barra inferior de ayuda. */
     public void render(Graphics2D g, DeviceType device) {
         g.setColor(VEIL);
         g.fillRect(0, 0, width, height);
-        g.setColor(MenuPainter.BACKGROUND);
-        g.fillRect(0, height - FOOTER_HEIGHT, width, FOOTER_HEIGHT);
-        band.layoutAndDraw(g, width, FIRST_ROW_Y);
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            MenuPainter.title(copy, width, "ENEMIGOS", 56f, 230);
-            renderRows(copy);
+            copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int cardW = 720;
+            int cardH = 510;
+            int cardX = (width - cardW) / 2;
+            int cardY = (height - MenuPainter.HINT_BAR_HEIGHT - cardH) / 2;
+
+            MenuPainter.chamferPanel(copy, cardX, cardY, cardW, cardH, 16,
+                    MenuPainter.SURFACE_DARK, MenuPainter.BORDER_CYAN);
+            copy.setPaint(new GradientPaint(cardX + 20, cardY, MenuPainter.CYAN,
+                    cardX + cardW - 20, cardY, MenuPainter.VIOLET));
+            copy.fillRect(cardX + 24, cardY + 2, cardW - 48, 3);
+
+            MenuPainter.title(copy, width, "ENEMIGOS", 46f, cardY + 78);
+
+            // Insignia con el total pedido en la esquina superior derecha de la tarjeta.
+            copy.setFont(Fonts.text(24f));
+            MenuPainter.badge(copy, cardX + cardW - 142, cardY + 26, 116, 32,
+                    "TOTAL: " + total(), total() > 0 ? MenuPainter.CYAN : MenuPainter.DIM, total() > 0);
+
+            int firstRowY = cardY + 162;
+            band.layoutAndDraw(copy, cardX + 24, cardW - 48, firstRowY);
+            renderRows(copy, cardX, cardW, firstRowY);
         } finally {
             copy.dispose();
         }
-        int end = MenuPainter.hints(g, height, device, "Volver");
+        int end = MenuPainter.hints(g, width, height, device, "Volver", true);
         MenuPainter.adjustHint(g, height, device, "Cantidad", end);
     }
 
-    /** Nombres en su columna y cantidades alineadas entre sí; no cada texto centrado por su lado. */
-    private void renderRows(Graphics2D g) {
-        g.setFont(Fonts.text(44f));
+    private void renderRows(Graphics2D g, int cardX, int cardW, int firstRowY) {
+        int nameX = cardX + 86;
+        int controlRight = cardX + cardW - 58;
+        int countW = 66;
+        int countX = controlRight - countW - 28;
+
         for (int row = 0; row < LABELS.length; row++) {
             boolean selected = row == list.selected();
-            int y = FIRST_ROW_Y + row * ROW_SPACING;
-            g.setColor(selected ? MenuPainter.TEXT : MenuPainter.IDLE);
-            g.drawString(LABELS[row], nameX, y);
+            int y = firstRowY + row * ROW_SPACING;
+            boolean disabledSpawn = row == SPAWN_ROW && total() == 0;
+            g.setFont(Fonts.text(40f));
             if (row < ENEMY_ROWS) {
-                g.setColor(MenuPainter.IDLE);
-                MenuPainter.arrow(g, countLeftX, y - 12, 20, -1);
-                g.drawString("x" + counts[row], countX, y);
-                MenuPainter.arrow(g, countRightX, y - 12, 20, 1);
+                g.setColor(TYPE_COLORS[row]);
+                g.fillRect(nameX - 18, y - 22, 6, 20);
+                g.setColor(selected ? MenuPainter.TEXT : MenuPainter.IDLE);
+                g.drawString(LABELS[row], nameX, y);
+
+                // Selector ◀  xN  ▶
+                g.setColor(selected && counts[row] > 0 ? MenuPainter.CYAN : MenuPainter.DIM);
+                MenuPainter.arrow(g, countX - 24, y - 12, 14, -1);
+
+                g.setFont(Fonts.text(30f));
+                MenuPainter.badge(g, countX, y - 29, countW, 34, "x" + counts[row],
+                        counts[row] > 0 ? MenuPainter.CYAN : MenuPainter.DIM, counts[row] > 0);
+
+                g.setColor(selected && counts[row] < MAX_COUNT ? MenuPainter.CYAN : MenuPainter.DIM);
+                MenuPainter.arrow(g, countX + countW + 10, y - 12, 14, 1);
+            } else {
+                g.setColor(disabledSpawn ? MenuPainter.DIM : selected ? MenuPainter.TEXT : MenuPainter.IDLE);
+                int tx = cardX + (cardW - g.getFontMetrics().stringWidth(LABELS[row])) / 2;
+                g.drawString(LABELS[row], tx, y);
             }
         }
     }

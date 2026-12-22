@@ -147,10 +147,10 @@ public final class MenuPainter {
         g.drawString(text, (width - metrics.stringWidth(text)) / 2, baselineY);
     }
 
-    /** Franja inferior oscura translúcida sobre la que descansan los glifos de ayuda. */
+    /** Franja inferior oscura sobre la que descansan los glifos de ayuda (tapa los del HUD en pausa). */
     static void hintBar(Graphics2D g, int width, int height) {
         int top = height - HINT_BAR_HEIGHT;
-        g.setColor(new Color(0x05, 0x07, 0x10, 205));
+        g.setColor(new Color(0x05, 0x07, 0x10, 244));
         g.fillRect(0, top, width, HINT_BAR_HEIGHT);
         g.setPaint(new GradientPaint(0, top, new Color(0x40, 0xF0, 0xFF, 110),
                 width, top, new Color(0xA8, 0x55, 0xFF, 60)));

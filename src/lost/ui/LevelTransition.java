@@ -1,14 +1,19 @@
 package lost.ui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
+import java.awt.geom.Point2D;
 
 /**
- * El paso de una pantalla de Historia a la siguiente: fundido a negro, rótulo
- * con el nombre de la pantalla que llega y fundido desde negro. Solo lleva la
- * cuenta del tiempo y pinta la capa negra con el rótulo; quien la usa
- * ({@code Game}) carga la pantalla nueva en cuanto empieza el rótulo, que es
- * cuando todo está tapado.
+ * El paso de una pantalla de Historia a la siguiente: fundido a negro, tarjeta
+ * cinematográfica de capítulo con el nombre de la pantalla que llega y su
+ * subtítulo, y fundido desde negro. Quien la usa ({@code Game}) carga la
+ * pantalla nueva en cuanto empieza el rótulo, con todo tapado.
  */
 public final class LevelTransition {
 
@@ -63,32 +68,74 @@ public final class LevelTransition {
         };
     }
 
-    /** La capa negra y el rótulo, por encima de lo que haya pintado. */
+    /** La capa negra y la tarjeta de inicio de pantalla, por encima de lo que haya pintado. */
     public void render(Graphics2D g) {
         double cover = Math.clamp(coverage(), 0, 1);
-        g.setColor(new Color(0, 0, 0, (int) Math.round(255 * cover)));
+        g.setColor(new Color(0x04, 0x06, 0x0D, (int) Math.round(255 * cover)));
         g.fillRect(0, 0, width, height);
         double into = time - FADE_OUT_TIME;
         if (title.isEmpty() || into < 0 || into > TITLE_TIME) {
             return;
         }
         double alpha = Math.min(Math.min(into, TITLE_TIME - into) / TITLE_FADE, 1);
+        double expand = Math.min(1, into / 0.45);
+        double easedExpand = 1 - Math.pow(1 - expand, 3);
         int a = (int) Math.round(255 * Math.max(alpha, 0));
+
         Graphics2D copy = (Graphics2D) g.create();
         try {
-            copy.setFont(Fonts.title(48f));
-            java.awt.FontMetrics fm = copy.getFontMetrics();
-            int x = (width - fm.stringWidth(title.toUpperCase())) / 2;
-            int baseline = height / 2;
-            copy.setColor(new Color(0xFF, 0x40, 0xC0, a)); // Sombra magenta, como en los menús.
-            copy.drawString(title.toUpperCase(), x + 4, baseline + 4);
+            copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            // Resplandor ambiental violeta-cian muy sutil detrás de la tarjeta.
+            copy.setPaint(new RadialGradientPaint(new Point2D.Float(width / 2f, height / 2f), 460f,
+                    new float[] { 0f, 0.6f, 1f },
+                    new Color[] {
+                        new Color(0x6E, 0x2E, 0xDC, (int) (48 * alpha)),
+                        new Color(0x20, 0x90, 0xB8, (int) (22 * alpha)),
+                        new Color(0x04, 0x06, 0x0D, 0)
+                    }));
+            copy.fillRect(0, 0, width, height);
+
+            // Tarjeta central con corchetes de esquina y reglas luminosas que se expanden.
+            int cardW = 860;
+            int cardH = subtitle.isEmpty() ? 160 : 210;
+            int cardX = (width - cardW) / 2;
+            int cardY = (height - cardH) / 2;
+            MenuPainter.chamferPanel(copy, cardX, cardY, cardW, cardH, 16,
+                    new Color(0x08, 0x0C, 0x18, (int) (210 * alpha)),
+                    new Color(0x40, 0xF0, 0xFF, (int) (130 * alpha)));
+
+            int ruleW = (int) (cardW * 0.78 * easedExpand);
+            int cx = width / 2;
+            copy.setPaint(new GradientPaint(cx - ruleW / 2, cardY + 26, new Color(0x40, 0xF0, 0xFF, 0),
+                    cx, cardY + 26, new Color(0x40, 0xF0, 0xFF, (int) (200 * alpha))));
+            copy.fillRect(cx - ruleW / 2, cardY + 26, ruleW / 2, 2);
+            copy.setPaint(new GradientPaint(cx, cardY + 26, new Color(0xA8, 0x55, 0xFF, (int) (200 * alpha)),
+                    cx + ruleW / 2, cardY + 26, new Color(0xA8, 0x55, 0xFF, 0)));
+            copy.fillRect(cx, cardY + 26, ruleW / 2, 2);
+
+            // Título en mayúsculas con sombra magenta.
+            String upper = title.toUpperCase();
+            copy.setFont(Fonts.title(46f));
+            FontMetrics fm = copy.getFontMetrics();
+            int tx = (width - fm.stringWidth(upper)) / 2;
+            int baseline = subtitle.isEmpty() ? height / 2 + 16 : height / 2 - 4;
+            copy.setColor(new Color(0xFF, 0x40, 0xC0, a));
+            copy.drawString(upper, tx + 4, baseline + 4);
             copy.setColor(new Color(0x40, 0xF0, 0xFF, a));
-            copy.drawString(title.toUpperCase(), x, baseline);
+            copy.drawString(upper, tx, baseline);
+
             if (!subtitle.isEmpty()) {
-                copy.setFont(Fonts.text(34f));
-                copy.setColor(new Color(0xEB, 0xEB, 0xEB, (int) (a * 0.8f)));
-                MenuPainter.centered(copy, width, subtitle, baseline + 50);
+                copy.setFont(Fonts.text(36f));
+                copy.setColor(new Color(0xEB, 0xF0, 0xFA, (int) (a * 0.9)));
+                MenuPainter.centered(copy, width, subtitle, baseline + 54);
             }
+
+            // Regla inferior simétrica.
+            copy.setColor(new Color(0xA8, 0x55, 0xFF, (int) (140 * alpha)));
+            copy.setStroke(new BasicStroke(1.5f));
+            copy.drawLine(cx - ruleW / 3, cardY + cardH - 22, cx + ruleW / 3, cardY + cardH - 22);
+            copy.setStroke(new BasicStroke());
         } finally {
             copy.dispose();
         }
