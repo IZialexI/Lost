@@ -281,6 +281,31 @@ final class Brute extends Enemy {
     }
 
     @Override
+    protected double jumpCrouchTime() {
+        return 0.14;
+    }
+
+    @Override
+    protected double jumpLandTime() {
+        return 0.16;
+    }
+
+    @Override
+    int takeoffDustCount() {
+        return 5;
+    }
+
+    @Override
+    int landingDustCount(double impactVy) {
+        return 9 + (int) Math.clamp((impactVy - 380) / 140, 0, 4);
+    }
+
+    @Override
+    protected BufferedImage fallbackJumpCrouchFrame(double progress) {
+        return RECOVERING.during(0);
+    }
+
+    @Override
     protected double turnTime() {
         return TURN_TIME;
     }

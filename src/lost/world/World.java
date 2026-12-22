@@ -153,6 +153,8 @@ public final class World {
     private final List<Hideout> hideouts = new ArrayList<>();
     /** Los que se están llevando desde un conducto. */
     private final List<DuctTakedown.Victim> victims = new ArrayList<>();
+    /** Los cuerpos de los caídos: solo adorno, no cuentan como enemigos. */
+    private final List<Fallen> fallen = new ArrayList<>();
     /** Los conductos de ventilación; sus sólidos están en {@link #solids}. */
     private final List<Duct> ducts = new ArrayList<>();
     /** Sólidos que no sirven de suelo a los enemigos: los de los conductos. */
@@ -431,7 +433,15 @@ public final class World {
                 rules.loudKill(this, enemy); // Matar de un golpe «con ruido»: avisa a los cercanos.
             }
         }
+        for (Enemy enemy : enemies) {
+            Fallen body = enemy.isAlive() ? null : enemy.fallen();
+            if (body != null) {
+                fallen.add(body);
+            }
+        }
         enemies.removeIf(enemy -> !enemy.isAlive());
+        fallen.forEach(body -> body.update(this, dt));
+        fallen.removeIf(Fallen::isGone);
         bullets.removeIf(bullet -> !bullet.isAlive());
         popups.removeIf(popup -> clock - popup.createdAt() > POPUP_TIME);
         sparks.removeIf(spark -> clock - spark.createdAt() > SPARK_TIME);
@@ -609,6 +619,9 @@ public final class World {
 
         // Cada uno dibuja sobre su propia copia del contexto: así el grosor
         // de línea o el color que deje uno no le llegan al siguiente.
+        for (Fallen body : fallen) {
+            body.render(g); // Los caídos, por debajo de los que siguen en pie.
+        }
         for (Enemy enemy : enemies) {
             Graphics2D copy = (Graphics2D) g.create();
             enemy.render(copy);
@@ -886,6 +899,7 @@ public final class World {
             openGrate(option.grate());
         }
         target.takeDown(target.centerX() >= option.grate().x() ? 1 : -1);
+        target.leaveNoCorpse(); // Su caída ya la pinta el remate (o se lo lleva arriba).
         victims.add(victim);
         return true;
     }
@@ -1161,9 +1175,15 @@ public final class World {
         return new EscapeCutscene(this, exit, width, height);
     }
 
+    /** Los cuerpos que hay ahora mismo cayendo o en el suelo. */
+    List<Fallen> fallen() {
+        return fallen;
+    }
+
     /** Fuera enemigos y balas, sin más: lo que viene ahora es una cinemática. */
     void clearCombat() {
         enemies.clear();
+        fallen.clear();
         bullets.clear();
     }
 

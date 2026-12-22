@@ -559,8 +559,8 @@ números son *propuestas*.
   (corre pared arriba a 700 px/s y pasa por encima).
 - **Ruta**: Dijkstra de la cara donde está a la del jugador (la que tiene debajo si salta). Si no se
   puede llegar, va a la cara alcanzable más cercana: **nunca se queda quieto a su altura**. Se
-  recalcula cada **0,4 s** (a destiempo entre enemigos), no en cada fotograma. Subir y saltar van por
-  un camino fijo (sin física), con sus animaciones `trepar` y `saltar` (y `pared_subir` el ninja).
+  recalcula cada **0,4 s** (a destiempo entre enemigos), no en cada fotograma. Subir va por un camino
+  fijo (sin física), con sus animaciones `trepar` (y `pared_subir` el ninja). **Saltar es física real.**
 - Pesado y ninja siguen la ruta mientras el jugador está en otra cara; en la misma, pelean como
   siempre. El **ligero** la sigue cuando lleva **0,5 s sin línea de tiro** (un sólido en medio), y ya no
   empieza a apuntar sin verle (antes vaciaba la ráfaga contra la pared).
@@ -581,6 +581,46 @@ números son *propuestas*.
   aturdimiento o derribo también los descuelga. **El ninja no**: colgado **para todos los golpes**
   (aunque tenga el parry en recarga) y **aparta al jugador** de un empujón (600 px/s).
 - Saltando un hueco no se le pilla sin guardia: solo al subir.
+
+**Saltos** (22/12, *propuestas*): agacharse, despegar con `(vx, vy)` calculados para `World.GRAVITY` (el arco
+más bajo que no toca techos ni esquinas), vuelo y aterrizaje con polvo 2×2 y una recuperación corta. En el
+aire el cuerpo se inclina hacia donde va (8 px subiendo, 4 bajando). Un golpe en el aire corta el salto: cae
+desde donde esté, con su escudo. Si una pared lo frena o tarda 0,55 s más de lo previsto, se suelta y la IA
+vuelve a calcular la ruta.
+
+| | Agachado | Recuperación | Polvo al caer |
+|---|---|---|---|
+| Ninja | 0,08 s | 0,08 s | 4–6 |
+| Ligero | 0,11 s | 0,11 s | 5–8 |
+| Pesado | 0,14 s | 0,16 s | 9–13 |
+
+Tiras opcionales `salto_agacharse` y `aterrizar`: se usan solas en cuanto existan; mientras, posturas de
+`saltar` (el ninja, `aviso_salto`; el pesado, `recuperar`).
+
+#### Reacciones al golpe y muertes (`world/HitStagger`, `world/Fallen`, 22/12)
+**Tambaleo** (solo dibujo: no cambia caja, física ni tiempos; números *propuestas*). El cuerpo se dobla por
+franjas desplazadas de 2 en 2 px, sin girar ni interpolar: de **frente** se echa atrás, por la **espalda** se
+va de bruces (×1,25), desde **arriba** se hunde y desde **abajo** se estira. Salta al recibir un golpe o perder
+estamina. No se dobla atacando (el arma dibujada tiene que coincidir con la que hace daño).
+
+| | Cabeza | Dura |
+|---|---|---|
+| Ligero | 12 px | 0,30 s |
+| Ninja | 8 px | 0,16 s |
+| Pesado con estamina | 2 px | 0,10 s |
+| Pesado roto | 12 px | 0,40 s |
+
+Sin estamina, ligero y ninja también ×1,5 en distancia y ×1,6 en tiempo.
+
+**Muertes**. El enemigo sale de la lista al momento (no estorba ni cuenta) y deja un **cuerpo** (`Fallen`) con
+física, que dura **6 s** y parpadea el último 1,2 s:
+- **De frente**: sale hacia atrás con impulso y queda boca arriba.
+- **Por la espalda** (también el remate silencioso por detrás): se dobla y cae de bruces, casi en el sitio.
+- **En el aire** (saltando, cayendo, colgado, lanzado o por una explosión): arco con gravedad, rebota contra
+  paredes y una vez contra el suelo si cae fuerte, con polvo y un golpe seco.
+
+Tiras opcionales `abatido_frente`, `abatido_espalda` y `abatido_aire`; mientras no existan, `derribado`,
+`lanzado` y `quieto`. No dejan cuerpo el dron ni los remates desde un conducto.
 
 - Los empujones (golpes, onda) se frenan solos: los enemigos no fijan su
   velocidad de golpe, se acercan a la que quieren andar. El empujón se
@@ -1431,3 +1471,4 @@ apliquen su escala solos, y las pistas `.arma`/`.cuerpo` consultan el mismo `Spr
 - 22/12/2026 — Menús, portada, tarjetas y HUD (rama `dic22/menus`): portada asimétrica con `ui/TitleArtwork`, logotipo geométrico propio `ui/LostLogo` (con eclipse y tajo en la «O», destello y fallo de señal) y transiciones cortas no bloqueantes `ui/MenuTransition` (0,20 s entre menús, 0,25 s hacia partida); todos los submenús, pausa, menú de enemigos y tarjetas (`LevelTransition`, `GameOverScreen`, `StoryOverScreen`, `DemoEndScreen`, `StoryMenuScreen`, `LevelSelectScreen`, `OptionsScreen` con pastillas `SÍ/NO` incluyendo «Vibración», `SoundScreen`, `ControlsScreen`, `InputTestScreen`) unificados con paneles en chaflán, barra inferior fija de ayuda y atrás con **B / Círculo** además de Esc / Start; HUD extraído de `World` a `world/Hud` (placas por jugador en solo y coop, celdas de vida inclinadas, barras `ESP`/`LAN`, pastillas de recarga de 96×28 px solo activas al recargar, franja inferior compacta de 38 px sin tapar el suelo, avisos contextuales en pastilla y tarjeta de ronda `RONDA N` en Supervivencia). Rendimiento medido en la sala final de Pantalla 1: 4,99 ms/fotograma. *Propuestas*: todas las medidas, colores y tiempos visuales.
 - 22/12/2026 — Portada en pixel art estricto a grano 2×2 (`dic22/menus`): generador reproducible `.sim/ui/portada_pixel.py` que convierte la referencia de portada a `res/portada.png` en **640×360** opacos (sin alfa, paleta cyberpunk cerrada de 42 colores, dithering Bayer 4×4 selectivo en cielo/niebla/neón, limpieza de píxeles huérfanos y oscurecimiento izquierdo integrado para el contraste del menú); `TitleArtwork` pinta a 1280×720 con `NEAREST_NEIGHBOR` y sin antialiasing, con lluvia, chispas y composición provisional estrictamente en bloques 2×2 alineados a pares.
 - 22/12/2026 — Escenarios y arte (rama `dic22/escenarios-arte`): todos los escenarios, decorados, escondites, conductos y cinemática rehechos en **pixel art estricto a escala 2** (`Scenery.SCALE = 2`, grano único 2×2 con alfa binario 0/255, paletas acotadas según `zonas_concepto.png` —P1 azul acero con tornos y conductos, P2 verde-cian industrial con tríos de tanques bio, brazos robóticos y franjas de peligro, P3 ejecutiva cálida ámbar/madera y azotea lluviosa— y tramado Bayer 4×4); cuarta capa de parallax (`profundo_<tema>` a 0,30×/0,25×, opaca en salas cerradas); 12 familias de texturas por zona (`SceneryTheme`), remates metálicos, luminarias de techo por zona, lluvia en 3 capas con salpicaduras 2×2, ascensor y helipuerto alineados a la rejilla 2×2, y aspecto propio para Entrenamiento distinto de Supervivencia sin modificar `.nivel`. Rendimiento mejorado (~4,2 ms en `Capturas`, antes ~5,4 ms; ~4,8 ms en azotea con lluvia). *Propuestas*: paletas por zona, 12 familias de texturas, capa profunda 0,30×/0,25× y diferenciación visual de Entrenamiento.
+- 22/12/2026 — Enemigos (rama `dic22/enemigos-saltos`): saltos con física real (agacharse, arco con `World.GRAVITY`, aterrizaje con polvo; interrumpibles), tambaleo según de dónde viene el golpe (`HitStagger`) y muertes de frente, por la espalda y en el aire con cuerpo que se queda unos segundos (`Fallen`). Capturas en `CapturasEnemigosSaltos`. No cambian daño, vida, estamina ni sigilo.

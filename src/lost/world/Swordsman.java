@@ -521,6 +521,31 @@ final class Swordsman extends Enemy {
     }
 
     @Override
+    protected double jumpCrouchTime() {
+        return 0.08;
+    }
+
+    @Override
+    protected double jumpLandTime() {
+        return 0.08;
+    }
+
+    @Override
+    int takeoffDustCount() {
+        return 3;
+    }
+
+    @Override
+    int landingDustCount(double impactVy) {
+        return 4 + (int) Math.clamp((impactVy - 380) / 220, 0, 2);
+    }
+
+    @Override
+    protected BufferedImage fallbackJumpCrouchFrame(double progress) {
+        return JUMP_READY.during(progress);
+    }
+
+    @Override
     protected Animation wallRunAnimation() {
         return WALL_RUN;
     }
